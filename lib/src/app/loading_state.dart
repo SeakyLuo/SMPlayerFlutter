@@ -12,17 +12,19 @@ class SmPlayerLoadingState extends StatelessWidget {
     super.key,
     this.compact = false,
     this.layout = SmPlayerLoadingLayout.list,
+    this.shimmer = false,
   });
 
   final bool compact;
   final SmPlayerLoadingLayout layout;
+  final bool shimmer;
 
   @override
   Widget build(BuildContext context) {
     final i18n =
         context.maybeSmPlayerI18n ??
         const SmPlayerI18n(locale: smPlayerFallbackLocale, messages: {});
-    return Semantics(
+    final skeleton = Semantics(
       container: true,
       liveRegion: true,
       label: i18n.t('nowPlaying.loading'),
@@ -67,6 +69,9 @@ class SmPlayerLoadingState extends StatelessWidget {
         ),
       ),
     );
+    return shimmer && !MediaQuery.disableAnimationsOf(context)
+        ? _SkeletonShimmer(child: skeleton)
+        : skeleton;
   }
 
   Widget _form(int count) => Column(
@@ -192,6 +197,57 @@ class SmPlayerLoadingState extends StatelessWidget {
   }
 }
 
+class _SkeletonShimmer extends StatefulWidget {
+  const _SkeletonShimmer({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SkeletonShimmer> createState() => _SkeletonShimmerState();
+}
+
+class _SkeletonShimmerState extends State<_SkeletonShimmer>
+    with SingleTickerProviderStateMixin {
+  late final _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _animation,
+      child: _SkeletonShimmerScope(child: widget.child),
+      builder:
+          (context, child) => ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) {
+              final bandWidth = bounds.width * 0.6;
+              final left =
+                  (bounds.width + bandWidth) * _animation.value - bandWidth;
+              return const LinearGradient(
+                colors: [Color(0x80FFFFFF), Colors.white, Color(0x80FFFFFF)],
+              ).createShader(Rect.fromLTWH(left, 0, bandWidth, bounds.height));
+            },
+            child: child,
+          ),
+    ),
+  );
+}
+
+class _SkeletonShimmerScope extends InheritedWidget {
+  const _SkeletonShimmerScope({required super.child});
+
+  @override
+  bool updateShouldNotify(_SkeletonShimmerScope oldWidget) => false;
+}
+
 class SmPlayerSkeletonBlock extends StatelessWidget {
   const SmPlayerSkeletonBlock({
     super.key,
@@ -209,7 +265,16 @@ class SmPlayerSkeletonBlock extends StatelessWidget {
     width: width,
     height: height,
     decoration: BoxDecoration(
-      color: ShellThemeColors.of(context).headerText.withValues(alpha: 0.08),
+      color: ShellThemeColors.of(context).headerText.withValues(
+        alpha:
+            context
+                        .dependOnInheritedWidgetOfExactType<
+                          _SkeletonShimmerScope
+                        >() ==
+                    null
+                ? 0.08
+                : 0.16,
+      ),
       borderRadius: BorderRadius.circular(radius),
     ),
   );
