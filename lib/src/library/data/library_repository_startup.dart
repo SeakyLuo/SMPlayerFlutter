@@ -17,10 +17,18 @@ Future<_StartupSettings> _readStartupSettings(String path) async {
     try {
       final db = LibraryDatabaseService.openQueuedWriteDatabase(path);
       try {
-        stage = 'probeSchema';
-        final shouldCheck = _hasLegacyStartupArtistSplitCandidates(db);
-        stage = 'initializeSchema';
-        LibraryRepository._database.initializeLibrarySchema(db);
+        stage = 'readSchemaVersion';
+        var shouldCheck = false;
+        LibraryRepository._database.initializeLibrarySchema(
+          db,
+          beforeMigration: (version) {
+            stage = 'probeSchema';
+            shouldCheck =
+                version < LibraryDatabaseService.schemaVersion &&
+                _hasLegacyStartupArtistSplitCandidates(db);
+            stage = 'initializeSchema';
+          },
+        );
         stage = 'cleanPlaylistItems';
         LibraryRepository._playlistService.cleanupInvalidPlaylistItems(db);
         stage = 'cleanPlaybackHistory';
@@ -55,7 +63,9 @@ Future<_StartupSettings> _readStartupSettings(String path) async {
       }
     } on SqliteException catch (error, stackTrace) {
       // Retry only the initial connection and probe, before any mutations.
-      if ((stage != 'openConnection' && stage != 'probeSchema') ||
+      if ((stage != 'openConnection' &&
+              stage != 'readSchemaVersion' &&
+              stage != 'probeSchema') ||
           error.extendedResultCode != SqlExtendedError.SQLITE_IOERR_TRUNCATE ||
           retry == delays.length) {
         throw _StartupSqliteFailure(
@@ -75,6 +85,15 @@ Future<_StartupSettings> _readStartupSettings(String path) async {
       await Future<void>.delayed(delay);
     }
   }
+}
+
+bool _hasLegacyStartupArtistSplitCandidates(Database db) {
+  final tables = db.select(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('Music', 'MusicArtist')",
+  );
+  return tables.length == 1 &&
+      tables.single['name'] == 'Music' &&
+      db.select('SELECT 1 FROM Music LIMIT 1').isNotEmpty;
 }
 
 // Log in the caller isolate, where desktop log path resolution is available.

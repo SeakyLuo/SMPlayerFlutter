@@ -272,26 +272,7 @@ class LibraryRepository
 
   Future<bool> shouldCheckStartupArtistSplits() async {
     final databaseFile = await _resolveDatabaseFile();
-    if (!databaseFile.existsSync()) {
-      return false;
-    }
-
-    final checkPending = _startupArtistSplitPendingDatabasePaths.remove(
-      databaseFile.path,
-    );
-    return LibraryDatabaseService.runWrite(databaseFile.path, () {
-      final db = LibraryDatabaseService.openQueuedWriteDatabase(
-        databaseFile.path,
-      );
-      try {
-        final shouldCheck =
-            checkPending || _hasLegacyStartupArtistSplitCandidates(db);
-        _database.initializeLibrarySchema(db);
-        return shouldCheck;
-      } finally {
-        db.dispose();
-      }
-    });
+    return _startupArtistSplitPendingDatabasePaths.remove(databaseFile.path);
   }
 
   Future<settings.SettingsSnapshot?> getSettingsSnapshot() async {
@@ -704,13 +685,4 @@ class LibraryRepository
     final databaseFile = await _resolveDatabaseFile();
     return _paths.resolvePendingSongDeletesFile(databaseFile);
   }
-}
-
-bool _hasLegacyStartupArtistSplitCandidates(Database db) {
-  final tables = db.select(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('Music', 'MusicArtist')",
-  );
-  return tables.length == 1 &&
-      tables.single['name'] == 'Music' &&
-      db.select('SELECT 1 FROM Music LIMIT 1').isNotEmpty;
 }

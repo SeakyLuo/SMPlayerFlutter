@@ -85,11 +85,16 @@ class LibraryDatabaseService {
     }
   }
 
-  void initializeLibrarySchema(Database db) {
-    if (db.select('PRAGMA user_version').single['user_version'] ==
-        schemaVersion) {
+  void initializeLibrarySchema(
+    Database db, {
+    void Function(int version)? beforeMigration,
+  }) {
+    final currentVersion =
+        db.select('PRAGMA user_version').single['user_version'] as int;
+    if (currentVersion == schemaVersion) {
       return;
     }
+    beforeMigration?.call(currentVersion);
     // Background snapshots must not block playback/settings writes.
     db.execute('PRAGMA journal_mode = WAL');
     db.execute('BEGIN IMMEDIATE');
