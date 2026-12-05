@@ -6,6 +6,8 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import 'library_database_service.dart';
+
 part 'library_local_move_task.dart';
 
 const _activeState = 1;
@@ -89,7 +91,10 @@ class LibraryLocalMoveService {
     File databaseFile,
     LocalItemsMoveResult result,
   ) {
-    return Isolate.run(_UndoLocalMoveTask(databaseFile.path, result).call);
+    return LibraryDatabaseService.runWrite(
+      databaseFile.path,
+      _UndoLocalMoveTask(databaseFile.path, result).call,
+    );
   }
 
   Future<LocalItemsMoveResult> _moveLocalItemsToFolderInBackground(
@@ -98,12 +103,16 @@ class LibraryLocalMoveService {
     List<String> folderPaths,
     String targetFolderPath, {
     LocalMoveConflictResolver? resolveConflict,
+    required Future<LocalItemsMoveResult> Function(_LocalMoveChanges) commit,
   }) async {
     if (songIds.isEmpty && folderPaths.isEmpty) {
       return const LocalItemsMoveResult(songs: [], folders: []);
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final targetDirectory = Directory(targetFolderPath);
       if (targetDirectory.statSync().type != FileSystemEntityType.directory) {
@@ -188,13 +197,36 @@ class LibraryLocalMoveService {
         );
       }
 
+      return await commit((
+        songs: movedSongs,
+        folders: movedFolders,
+        files: movedFiles,
+        inactiveFolders: inactiveFolders,
+      ));
+    } finally {
+      db.dispose();
+    }
+  }
+
+  LocalItemsMoveResult _commitMove(
+    String databasePath,
+    _LocalMoveChanges changes,
+  ) {
+    final (
+      songs: movedSongs,
+      folders: movedFolders,
+      files: movedFiles,
+      :inactiveFolders,
+    ) = changes;
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(databasePath);
+    try {
       final overwrittenSongIds = <int>{};
       final touchedPaths = {
         for (final file in movedFiles) file.oldPath,
         for (final file in movedFiles)
           if (file.replacedPath case final path?) path,
       };
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         final folderIds = _readActiveFolderIds(
           db,
@@ -318,7 +350,9 @@ class LibraryLocalMoveService {
     File databaseFile,
     LocalItemsMoveResult result,
   ) async {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       for (final movedFolder in result.folders.reversed) {
         Directory(p.dirname(movedFolder.oldPath)).createSync(recursive: true);
@@ -329,7 +363,7 @@ class LibraryLocalMoveService {
         await File(movedSong.newPath).rename(movedSong.oldPath);
       }
 
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         for (final inactiveFolder in result.inactiveFolders) {
           db.execute(

@@ -270,11 +270,9 @@ class _MusicDialogState extends ConsumerState<MusicDialog> {
   }
 
   Future<void> _recordBrowse(int songId) async {
-    final recentBrowses = ref.read(recentBrowsesProvider.notifier);
-    final entry = await ref
-        .read(libraryRepositoryProvider)
-        .recordRecentBrowse(RecentBrowseType.song, '$songId');
-    await recentBrowses.record(entry);
+    await ref
+        .read(recentBrowsesProvider.notifier)
+        .recordBrowse(RecentBrowseType.song, '$songId');
   }
 
   void _addControllerListeners() {

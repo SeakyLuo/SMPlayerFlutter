@@ -21,11 +21,9 @@ extension _ArtistsBrowseHistory on _ArtistsPageState {
   }
 
   Future<void> _recordBrowse(String artistName) async {
-    final recentBrowses = ref.read(recentBrowsesProvider.notifier);
-    final entry = await ref
-        .read(libraryRepositoryProvider)
-        .recordRecentBrowse(RecentBrowseType.artist, artistName);
-    await recentBrowses.record(entry);
+    await ref
+        .read(recentBrowsesProvider.notifier)
+        .recordBrowse(RecentBrowseType.artist, artistName);
   }
 
   void _clearAppBarPortalOwner() {

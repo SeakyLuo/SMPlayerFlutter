@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'artist_split_model.dart' as artist_split_model;
+import 'library_database_service.dart';
 import 'library_models.dart';
 import 'library_read_service.dart' show normalizeTagText;
 import 'library_local_scan_service.dart';
@@ -115,7 +116,8 @@ class LibraryArtistSplitService {
       return;
     }
 
-    await Isolate.run(
+    await LibraryDatabaseService.runWrite(
+      databaseFile.path,
       _ApplyArtistSplitsTask(
         databasePath: databaseFile.path,
         splits: splits,
@@ -124,10 +126,10 @@ class LibraryArtistSplitService {
   }
 
   Future<void> applyValues(File file, Map<int, List<String>> values) =>
-      Isolate.run(() {
-        final db = sqlite3.open(file.path);
+      LibraryDatabaseService.runWrite(file.path, () {
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(file.path);
         try {
-          db.execute('BEGIN');
+          db.execute('BEGIN IMMEDIATE');
           applyValuesInsideTransaction(db, values);
           db.execute('COMMIT');
         } finally {
@@ -248,9 +250,9 @@ void _applyArtistSplits(
   const service = LibraryArtistSplitService(
     songPropertiesService: LibrarySongPropertiesService(),
   );
-  final db = sqlite3.open(databasePath);
+  final db = LibraryDatabaseService.openQueuedWriteDatabase(databasePath);
   try {
-    db.execute('BEGIN');
+    db.execute('BEGIN IMMEDIATE');
     try {
       service.applySplitsInsideTransaction(db, splits);
       db.execute('COMMIT');

@@ -1,8 +1,8 @@
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'library_database_service.dart';
 import 'library_models.dart';
 
 const _activeState = 1;
@@ -13,38 +13,46 @@ const _parentHiddenState = -2;
 class LibraryHiddenStorageService {
   const LibraryHiddenStorageService();
 
-  Future<void> hideSong(File databaseFile, int songId) async {
-    final db = sqlite3.open(databaseFile.path);
-    try {
-      final songPath = _readActiveSongPath(db, songId);
-      db.execute('BEGIN');
-      try {
-        db.execute('UPDATE Music SET State = ? WHERE Id = ?', [
-          _hiddenState,
-          songId,
-        ]);
-        db.execute('UPDATE File SET State = ? WHERE Path = ?', [
-          _hiddenState,
-          songPath,
-        ]);
-        _upsertHiddenStorageItem(db, 'file', songPath);
-        db.execute('COMMIT');
-      } on Object {
-        db.execute('ROLLBACK');
-        rethrow;
-      }
-    } finally {
-      db.dispose();
-    }
-  }
+  Future<void> hideSong(File databaseFile, int songId) =>
+      LibraryDatabaseService.runWrite(databaseFile.path, () {
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
+        try {
+          final songPath = _readActiveSongPath(db, songId);
+          db.execute('BEGIN IMMEDIATE');
+          try {
+            db.execute('UPDATE Music SET State = ? WHERE Id = ?', [
+              _hiddenState,
+              songId,
+            ]);
+            db.execute('UPDATE File SET State = ? WHERE Path = ?', [
+              _hiddenState,
+              songPath,
+            ]);
+            _upsertHiddenStorageItem(db, 'file', songPath);
+            db.execute('COMMIT');
+          } on Object {
+            db.execute('ROLLBACK');
+            rethrow;
+          }
+        } finally {
+          db.dispose();
+        }
+      });
 
   Future<void> hideFolder(File databaseFile, String folderPath) =>
-      Isolate.run(() => _hideFolder(databaseFile, folderPath));
+      LibraryDatabaseService.runWrite(
+        databaseFile.path,
+        () => _hideFolder(databaseFile, folderPath),
+      );
 
   void _hideFolder(File databaseFile, String folderPath) {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         _hideFolderPathStateInsideTransaction(db, folderPath);
         _upsertHiddenStorageItem(db, 'folder', folderPath);
@@ -58,46 +66,54 @@ class LibraryHiddenStorageService {
     }
   }
 
-  Future<void> unhideSong(File databaseFile, int songId) async {
-    final db = sqlite3.open(databaseFile.path);
-    try {
-      final songPath = _readSongPath(db, songId);
-      db.execute('BEGIN');
-      try {
-        db.execute('UPDATE Music SET State = ? WHERE Id = ?', [
-          _activeState,
-          songId,
-        ]);
-        db.execute('UPDATE File SET State = ? WHERE Path = ?', [
-          _activeState,
-          songPath,
-        ]);
-        db.execute(
-          '''
+  Future<void> unhideSong(File databaseFile, int songId) =>
+      LibraryDatabaseService.runWrite(databaseFile.path, () {
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
+        try {
+          final songPath = _readSongPath(db, songId);
+          db.execute('BEGIN IMMEDIATE');
+          try {
+            db.execute('UPDATE Music SET State = ? WHERE Id = ?', [
+              _activeState,
+              songId,
+            ]);
+            db.execute('UPDATE File SET State = ? WHERE Path = ?', [
+              _activeState,
+              songPath,
+            ]);
+            db.execute(
+              '''
           UPDATE HiddenStorageItem
           SET State = ?
           WHERE Type = ?
             AND Path = ?
         ''',
-          [_inactiveState, 'file', songPath],
-        );
-        db.execute('COMMIT');
-      } on Object {
-        db.execute('ROLLBACK');
-        rethrow;
-      }
-    } finally {
-      db.dispose();
-    }
-  }
+              [_inactiveState, 'file', songPath],
+            );
+            db.execute('COMMIT');
+          } on Object {
+            db.execute('ROLLBACK');
+            rethrow;
+          }
+        } finally {
+          db.dispose();
+        }
+      });
 
   Future<void> unhideFolder(File databaseFile, String folderPath) =>
-      Isolate.run(() => _unhideFolder(databaseFile, folderPath));
+      LibraryDatabaseService.runWrite(
+        databaseFile.path,
+        () => _unhideFolder(databaseFile, folderPath),
+      );
 
   void _unhideFolder(File databaseFile, String folderPath) {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         updateFolderPathStateInsideTransaction(db, [folderPath], _activeState);
         db.execute(
@@ -120,16 +136,21 @@ class LibraryHiddenStorageService {
   }
 
   Future<List<HiddenStorageItem>> getHiddenStorageItems(File databaseFile) =>
-      Isolate.run(() => _getHiddenStorageItems(databaseFile));
+      LibraryDatabaseService.runWrite(
+        databaseFile.path,
+        () => _getHiddenStorageItems(databaseFile),
+      );
 
   List<HiddenStorageItem> _getHiddenStorageItems(File databaseFile) {
     if (!databaseFile.existsSync()) {
       return const [];
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         _syncStorageStateFromHiddenItems(db);
         _syncHiddenItemsFromStorageState(db);
@@ -163,12 +184,17 @@ class LibraryHiddenStorageService {
   Future<void> resumeHiddenStorageItem(
     File databaseFile,
     HiddenStorageItem item,
-  ) => Isolate.run(() => _resumeHiddenStorageItem(databaseFile, item));
+  ) => LibraryDatabaseService.runWrite(
+    databaseFile.path,
+    () => _resumeHiddenStorageItem(databaseFile, item),
+  );
 
   void _resumeHiddenStorageItem(File databaseFile, HiddenStorageItem item) {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         if (item.type == 'folder') {
           _resumeHiddenFolderInsideTransaction(db, item.path);

@@ -32,12 +32,15 @@ class LibrarySettingsService {
   Future<settings.SettingsSnapshot?> getSettingsSnapshot(
     File databaseFile, {
     required SettingsDatabaseCleanup cleanupInvalidLastPlaylist,
-  }) async {
+  }) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return null;
     }
 
-    final db = _database.openInitializedLibraryDatabase(databaseFile);
+    final db = _database.openInitializedLibraryDatabase(
+      databaseFile,
+      busyTimeout: LibraryDatabaseService.queuedWriteBusyTimeout,
+    );
     try {
       cleanupInvalidLastPlaylist(db);
       final rows = db.select('SELECT * FROM Settings ORDER BY Id DESC LIMIT 1');
@@ -48,7 +51,7 @@ class LibrarySettingsService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Future<void> updateSettings(
     File databaseFile,
@@ -213,12 +216,15 @@ class LibrarySettingsService {
   Future<void> updateMusicLibrarySort(
     File databaseFile,
     MusicLibrarySortCriterion criterion,
-  ) async {
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = _database.openInitializedLibraryDatabase(databaseFile);
+    final db = _database.openInitializedLibraryDatabase(
+      databaseFile,
+      busyTimeout: LibraryDatabaseService.queuedWriteBusyTimeout,
+    );
     try {
       db.execute('UPDATE Settings SET MusicLibraryCriterion = ? WHERE Id = ?', [
         toStoredSortCriterion(criterion),
@@ -227,17 +233,19 @@ class LibrarySettingsService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Future<void> updateAlbumsSort(
     File databaseFile,
     AlbumSortCriterion criterion,
-  ) async {
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       db.execute('UPDATE Settings SET AlbumsCriterion = ? WHERE Id = ?', [
         toStoredAlbumSortCriterion(criterion),
@@ -246,18 +254,20 @@ class LibrarySettingsService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Future<void> updateLocalFolderSort(
     File databaseFile,
     String folderPath,
     LocalFolderSortCriterion criterion,
-  ) async {
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       db.execute(
         '''
@@ -271,7 +281,7 @@ class LibrarySettingsService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Future<void> saveViewState(
     File databaseFile, {

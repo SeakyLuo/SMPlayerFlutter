@@ -10,6 +10,8 @@ import 'package:smplayer_flutter/src/settings/settings_model.dart'
         PreferenceSectionKey,
         PreferenceSettingsSnapshot;
 
+import 'library_database_service.dart';
+
 part 'library_preference_values.dart';
 
 const _activeState = 1;
@@ -24,8 +26,10 @@ class LibraryPreferenceService {
     String itemId,
     String name,
     String level,
-  ) async {
-    final db = sqlite3.open(databaseFile.path);
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final entityValue = _toPreferenceEntityValue(type);
       final levelValue = _toPreferenceLevelValue(level);
@@ -54,7 +58,7 @@ class LibraryPreferenceService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Future<String?> getPreferenceLevel(
     File databaseFile,
@@ -65,7 +69,10 @@ class LibraryPreferenceService {
       return null;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final rows = db.select(
         '''
@@ -92,12 +99,14 @@ class LibraryPreferenceService {
     File databaseFile,
     String type,
     String itemId,
-  ) async {
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       db.execute(
         '''
@@ -112,18 +121,45 @@ class LibraryPreferenceService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Future<PreferenceSettingsSnapshot> getPreferenceSettings(
     File databaseFile, {
     required String unknownAlbumName,
     bool initialize = true,
   }) async {
+    if (initialize) {
+      return LibraryDatabaseService.runWrite(databaseFile.path, () {
+        return _readPreferenceSettings(
+          databaseFile,
+          unknownAlbumName,
+          initialize: true,
+        );
+      });
+    }
+    return _readPreferenceSettings(
+      databaseFile,
+      unknownAlbumName,
+      initialize: false,
+    );
+  }
+
+  PreferenceSettingsSnapshot _readPreferenceSettings(
+    File databaseFile,
+    String unknownAlbumName, {
+    required bool initialize,
+  }) {
     if (!databaseFile.existsSync()) {
       return PreferenceSettingsSnapshot.defaults();
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db =
+        initialize
+            ? LibraryDatabaseService.openQueuedWriteDatabase(databaseFile.path)
+            : LibraryDatabaseService.openDatabase(
+              databaseFile.path,
+              mode: OpenMode.readOnly,
+            );
     try {
       if (initialize && unknownAlbumName.isNotEmpty) {
         _migrateUnknownAlbumPreference(db, unknownAlbumName);
@@ -224,12 +260,14 @@ class LibraryPreferenceService {
   Future<void> updatePreferenceSettings(
     File databaseFile,
     Map<PreferenceSectionKey, bool> enabled,
-  ) async {
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final setting = _ensurePreferenceSetting(db);
       db.execute(
@@ -266,19 +304,21 @@ class LibraryPreferenceService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Future<void> updatePreferenceItem(
     File databaseFile,
     int itemId, {
     bool? isEnabled,
     PreferenceLevel? level,
-  }) async {
+  }) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final rows = db.select(
         '''
@@ -315,33 +355,38 @@ class LibraryPreferenceService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
-  Future<void> removePreferenceItemById(File databaseFile, int itemId) async {
-    if (!databaseFile.existsSync()) {
-      return;
-    }
+  Future<void> removePreferenceItemById(File databaseFile, int itemId) =>
+      LibraryDatabaseService.runWrite(databaseFile.path, () {
+        if (!databaseFile.existsSync()) {
+          return;
+        }
 
-    final db = sqlite3.open(databaseFile.path);
-    try {
-      db.execute('UPDATE PreferenceItem SET State = ? WHERE Id = ?', [
-        _inactiveState,
-        itemId,
-      ]);
-    } finally {
-      db.dispose();
-    }
-  }
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
+        try {
+          db.execute('UPDATE PreferenceItem SET State = ? WHERE Id = ?', [
+            _inactiveState,
+            itemId,
+          ]);
+        } finally {
+          db.dispose();
+        }
+      });
 
   Future<void> clearInvalidPreferenceItems(
     File databaseFile,
     PreferenceEntityType type,
-  ) async {
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final entityValue = _toPreferenceEntityValue(
         _preferenceEntityTypeName(type),
@@ -395,7 +440,7 @@ class LibraryPreferenceService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Row _ensurePreferenceSetting(Database db) {
     var rows = db.select('''

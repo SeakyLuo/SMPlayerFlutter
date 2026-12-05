@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:sqlite3/sqlite3.dart';
+import 'library_database_service.dart';
 
 import 'library_playback_history_service.dart';
 
@@ -15,7 +15,7 @@ class LibraryQueueBackup {
   final double progress;
 
   static LibraryQueueBackup capture(File database, File queueFile) {
-    final db = sqlite3.open(database.path);
+    final db = LibrarySnapshotService.openReadDatabase(database.path);
     try {
       final settings =
           db.select('SELECT * FROM Settings ORDER BY Id DESC LIMIT 1').single;
@@ -67,9 +67,9 @@ class LibraryQueueBackup {
   }
 
   void writeToBackup(File database) {
-    final db = sqlite3.open(database.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(database.path);
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       db.execute(
         'CREATE TABLE IF NOT EXISTS BackupPlayback (Paths TEXT NOT NULL, SelectedPath TEXT, Progress REAL NOT NULL)',
       );
@@ -95,7 +95,7 @@ class LibraryQueueBackup {
         oldRoot != null && newRoot != null && p.isWithin(oldRoot, path)
             ? p.join(newRoot, p.relative(path, from: oldRoot))
             : path;
-    final db = sqlite3.open(database.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(database.path);
     try {
       final ids = {
         for (final row in db.select(

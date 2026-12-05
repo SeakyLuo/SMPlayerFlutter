@@ -3,8 +3,11 @@ import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'library_database_service.dart';
 import 'library_models.dart';
 import 'library_snapshot_service.dart';
+
+part 'library_playlist_sort_values.dart';
 
 const _activeState = 1;
 const _inactiveState = 0;
@@ -13,6 +16,10 @@ const _playlistTypeMyFavorites = 1;
 const _playlistTypeNowPlaying = 2;
 const _playlistTypeHistory = 3;
 const _nowPlayingPlaylistName = 'Now Playing';
+
+class PlaylistNameConflict extends ArgumentError {
+  PlaylistNameConflict(String name) : super('Playlist "$name" already exists.');
+}
 
 class LibraryPlaylistService {
   const LibraryPlaylistService();
@@ -163,12 +170,14 @@ class LibraryPlaylistService {
     File databaseFile,
     String name,
     List<int> songIds,
-  ) => LibrarySnapshotService.run(() {
-    final db = sqlite3.open(databaseFile.path);
+  ) => LibrarySnapshotService.runWrite(databaseFile.path, () {
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final settings = _readPlaylistSettings(db);
       final nextName = _validatePlaylistName(db, name);
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         db.execute(
           '''
@@ -216,12 +225,14 @@ class LibraryPlaylistService {
   });
 
   Future<void> deletePlaylist(File databaseFile, int playlistId) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (!databaseFile.existsSync()) {
           return;
         }
 
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           final settings = _readPlaylistSettings(db);
           if (playlistId == settings.myFavoritesId ||
@@ -229,7 +240,7 @@ class LibraryPlaylistService {
             throw StateError('Built-in playlists cannot be deleted.');
           }
 
-          db.execute('BEGIN');
+          db.execute('BEGIN IMMEDIATE');
           try {
             db.execute('UPDATE Playlist SET State = ? WHERE Id = ?', [
               _inactiveState,
@@ -250,12 +261,14 @@ class LibraryPlaylistService {
       });
 
   Future<void> restorePlaylist(File databaseFile, LibraryPlaylist playlist) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (!databaseFile.existsSync()) {
           return;
         }
 
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           final settings = _readPlaylistSettings(db);
           if (playlist.id == settings.myFavoritesId ||
@@ -263,7 +276,7 @@ class LibraryPlaylistService {
             throw StateError('Built-in playlists cannot be restored.');
           }
 
-          db.execute('BEGIN');
+          db.execute('BEGIN IMMEDIATE');
           try {
             db.execute(
               '''
@@ -321,12 +334,14 @@ class LibraryPlaylistService {
       });
 
   Future<void> renamePlaylist(File databaseFile, int playlistId, String name) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (!databaseFile.existsSync()) {
           return;
         }
 
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           final settings = _readPlaylistSettings(db);
           if (playlistId == settings.myFavoritesId ||
@@ -353,7 +368,9 @@ class LibraryPlaylistService {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final settings = _readPlaylistSettings(db);
       final rows = db.select(
@@ -445,12 +462,14 @@ class LibraryPlaylistService {
     File databaseFile,
     List<int> songIds,
     bool favorite,
-  ) => LibrarySnapshotService.run(() {
+  ) => LibrarySnapshotService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return <int>[];
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final settings = _readPlaylistSettings(db);
       db.execute('BEGIN IMMEDIATE');
@@ -490,14 +509,16 @@ class LibraryPlaylistService {
     File databaseFile,
     int playlistId,
     List<int> songIds,
-  ) => LibrarySnapshotService.run(() {
+  ) => LibrarySnapshotService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         _setPlaylistSongsState(db, playlistId, songIds, true);
         db.execute('COMMIT');
@@ -514,14 +535,16 @@ class LibraryPlaylistService {
     File databaseFile,
     int playlistId,
     List<int> songIds,
-  ) => LibrarySnapshotService.run(() {
+  ) => LibrarySnapshotService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         _setPlaylistSongsState(db, playlistId, songIds, false);
         db.execute('COMMIT');
@@ -539,12 +562,14 @@ class LibraryPlaylistService {
     int playlistId,
     List<int> songIds, [
     PlaylistSortCriterion? sortCriterion,
-  ]) => LibrarySnapshotService.run(() {
+  ]) => LibrarySnapshotService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final nextSongIds = _uniqueSongIds(songIds);
       final currentSongIds = _readPlaylistSongIds(db, playlistId);
@@ -560,7 +585,7 @@ class LibraryPlaylistService {
         );
       }
 
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         db.execute('UPDATE PlaylistItem SET State = ? WHERE PlaylistId = ?', [
           _inactiveState,
@@ -620,7 +645,7 @@ class LibraryPlaylistService {
       [nextName, _activeState],
     );
     if (rows.isNotEmpty && rows.first['Id'] != currentPlaylistId) {
-      throw ArgumentError('Playlist "$nextName" already exists.');
+      throw PlaylistNameConflict(nextName);
     }
 
     return nextName;
@@ -750,40 +775,6 @@ class _PlaylistSettings {
 
   final int myFavoritesId;
   final int nowPlayingId;
-}
-
-PlaylistSortCriterion _fromStoredPlaylistSortCriterion(int value) {
-  switch (value) {
-    case 1:
-      return PlaylistSortCriterion.artist;
-    case 2:
-      return PlaylistSortCriterion.album;
-    case 3:
-      return PlaylistSortCriterion.duration;
-    case 4:
-      return PlaylistSortCriterion.playCount;
-    case 5:
-      return PlaylistSortCriterion.dateAdded;
-    default:
-      return PlaylistSortCriterion.title;
-  }
-}
-
-int _toStoredPlaylistSortCriterion(PlaylistSortCriterion value) {
-  switch (value) {
-    case PlaylistSortCriterion.artist:
-      return 1;
-    case PlaylistSortCriterion.album:
-      return 2;
-    case PlaylistSortCriterion.duration:
-      return 3;
-    case PlaylistSortCriterion.playCount:
-      return 4;
-    case PlaylistSortCriterion.dateAdded:
-      return 5;
-    case PlaylistSortCriterion.title:
-      return 0;
-  }
 }
 
 List<int> _uniqueSongIds(List<int> songIds) {

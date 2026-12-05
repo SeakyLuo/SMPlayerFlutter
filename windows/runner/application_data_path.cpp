@@ -2,7 +2,7 @@
 
 #include <windows.h>
 #include <appmodel.h>
-#include <roapi.h>
+#include <future>
 #include <string>
 #include <winrt/Windows.Storage.h>
 #include <winrt/base.h>
@@ -25,18 +25,25 @@ void GetApplicationDataPath(
     result.Error("package_identity_error", std::to_string(status));
     return;
   }
-  const HRESULT initialized = RoInitialize(RO_INIT_MULTITHREADED);
-  if (FAILED(initialized)) {
-    result.Error("application_data_runtime_error", std::to_string(initialized));
-    return;
-  }
+  // ApplicationData uses MTA. The runner's platform thread already uses STA.
   try {
-    const auto path =
-        winrt::Windows::Storage::ApplicationData::Current().LocalFolder().Path();
-    result.Success(flutter::EncodableValue(winrt::to_string(path)));
+    const auto path = std::async(std::launch::async, [] {
+      winrt::init_apartment(winrt::apartment_type::multi_threaded);
+      try {
+        auto path = winrt::to_string(
+            winrt::Windows::Storage::ApplicationData::Current().LocalFolder().Path());
+        winrt::uninit_apartment();
+        return path;
+      } catch (...) {
+        winrt::uninit_apartment();
+        throw;
+      }
+    }).get();
+    result.Success(flutter::EncodableValue(path));
   } catch (const winrt::hresult_error& error) {
     result.Error("application_data_path_error", winrt::to_string(error.message()));
+  } catch (const std::exception& error) {
+    result.Error("application_data_path_error", error.what());
   }
-  RoUninitialize();
 #endif
 }

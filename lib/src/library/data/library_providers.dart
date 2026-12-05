@@ -4,6 +4,7 @@ import '../../remote/remote_history.dart';
 import '../../platform/system_log.dart';
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import 'library_models.dart';
 import 'library_queries.dart';
@@ -283,6 +284,21 @@ class RecentBrowsesNotifier extends AsyncNotifier<List<RecentBrowseEntry>> {
   Future<List<RecentBrowseEntry>> build() => ref.watch(
     recentPageDataProvider.selectAsync((data) => data.recentBrowses),
   );
+
+  Future<void> recordBrowse(RecentBrowseType type, String itemId) async {
+    try {
+      final entry = await ref
+          .read(libraryRepositoryProvider)
+          .recordRecentBrowse(type, itemId);
+      await record(entry);
+    } on SqliteException catch (error, stackTrace) {
+      if (error.resultCode != SqlError.SQLITE_BUSY &&
+          error.resultCode != SqlError.SQLITE_LOCKED) {
+        rethrow;
+      }
+      SystemLog.error('Could not record recent browse', error, stackTrace);
+    }
+  }
 
   Future<void> record(RecentBrowseEntry entry) async {
     final entries = await future;

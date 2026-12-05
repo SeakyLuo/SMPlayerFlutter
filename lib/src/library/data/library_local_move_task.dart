@@ -1,12 +1,37 @@
 part of 'library_local_move_service.dart';
 
+typedef _LocalMoveChanges =
+    ({
+      List<LocalSongMove> songs,
+      List<LocalFolderMove> folders,
+      List<_LocalFileMove> files,
+      List<String> inactiveFolders,
+    });
+
 Future<LocalItemsMoveResult> _runLocalMoveTask(
   _LocalMoveTask task,
   LocalMoveConflictResolver? resolveConflict,
 ) async {
   final port = ReceivePort();
-  task.conflictPort = resolveConflict == null ? null : port.sendPort;
+  task.replyChannel = port.sendPort;
+  task.canResolveConflict = resolveConflict != null;
   final subscription = port.listen((message) async {
+    if (message case (
+      final _LocalMoveChanges changes,
+      final SendPort replyPort,
+    )) {
+      try {
+        replyPort.send(
+          await LibraryDatabaseService.runWrite(
+            task.databasePath,
+            _LocalMoveCommit(task.databasePath, changes).call,
+          ),
+        );
+      } catch (error, stackTrace) {
+        replyPort.send((error, stackTrace));
+      }
+      return;
+    }
     final (sourcePath, targetPath, replyPort) =
         message as (String, String, SendPort);
     try {
@@ -35,7 +60,8 @@ class _LocalMoveTask {
   final List<int> songIds;
   final List<String> folderPaths;
   final String targetFolderPath;
-  SendPort? conflictPort;
+  late final SendPort replyChannel;
+  late final bool canResolveConflict;
 
   Future<LocalItemsMoveResult> call() {
     return const LibraryLocalMoveService()._moveLocalItemsToFolderInBackground(
@@ -43,8 +69,22 @@ class _LocalMoveTask {
       songIds,
       folderPaths,
       targetFolderPath,
-      resolveConflict: conflictPort == null ? null : _resolveConflict,
+      resolveConflict: canResolveConflict ? _resolveConflict : null,
+      commit: _commit,
     );
+  }
+
+  Future<LocalItemsMoveResult> _commit(_LocalMoveChanges changes) async {
+    final reply = ReceivePort();
+    try {
+      replyChannel.send((changes, reply.sendPort));
+      final response = await reply.first;
+      if (response is LocalItemsMoveResult) return response;
+      final (error, stackTrace) = response as (Object, StackTrace);
+      Error.throwWithStackTrace(error, stackTrace);
+    } finally {
+      reply.close();
+    }
   }
 
   Future<LocalMoveConflictResolution> _resolveConflict(
@@ -53,7 +93,7 @@ class _LocalMoveTask {
   ) async {
     final replyPort = ReceivePort();
     try {
-      conflictPort!.send((sourcePath, targetPath, replyPort.sendPort));
+      replyChannel.send((sourcePath, targetPath, replyPort.sendPort));
       final response = await replyPort.first;
       if (response is LocalMoveConflictResolution) return response;
       final (error, stackTrace) = response as (Object, StackTrace);
@@ -62,6 +102,16 @@ class _LocalMoveTask {
       replyPort.close();
     }
   }
+}
+
+class _LocalMoveCommit {
+  const _LocalMoveCommit(this.databasePath, this.changes);
+
+  final String databasePath;
+  final _LocalMoveChanges changes;
+
+  LocalItemsMoveResult call() =>
+      const LibraryLocalMoveService()._commitMove(databasePath, changes);
 }
 
 class _UndoLocalMoveTask {

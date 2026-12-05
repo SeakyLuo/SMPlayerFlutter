@@ -67,7 +67,8 @@ final class LocalLibraryDataSource
   @override
   Future<void> reorderPlaylists(List<int> ids) async {
     final file = await repository._resolveDatabaseFile();
-    await LibrarySnapshotService.run(
+    await LibrarySnapshotService.runWrite(
+      file.path,
       () => LibraryRepository._playlistService.reorderPlaylists(file, ids),
     );
     activeMusicShareAccess?.localDataChanged('playlists');

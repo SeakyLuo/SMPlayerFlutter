@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:sqlite3/sqlite3.dart' show SqlError, SqliteException;
 import 'package:smplayer_flutter/src/app/app_appearance_model.dart';
 import 'package:smplayer_flutter/src/app/app_route_model.dart';
 import 'package:smplayer_flutter/src/app/input_dialog.dart';
@@ -61,6 +62,7 @@ import 'package:smplayer_flutter/src/settings/settings_controller.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart';
 
 part 'shell_page_playback_methods.dart';
+part 'shell_page_audio_source.dart';
 part 'shell_page_player_actions.dart';
 part 'shell_page_navigation_methods.dart';
 part 'shell_page_desktop_methods.dart';
@@ -142,6 +144,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   var _isWindowMaximized = false;
   var _syncingAudioPlayer = false;
   var _audioLoadSerial = 0;
+  Future<void> _pendingAudioSourceOperation = Future.value();
   int? _loadingAudioTrackId;
   String? _loadingAudioPath;
   var _pendingAudioAutoplay = false;
@@ -303,7 +306,8 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
     for (final subscription in _audioSubscriptions) {
       unawaited(subscription.cancel());
     }
-    unawaited(_audioPlayer.dispose());
+    _audioLoadSerial += 1;
+    unawaited(_runAudioSourceOperation('dispose', _audioPlayer.dispose));
     _stopPlaybackStallTimer();
     _desktopFeatureService.dispose();
     if (_ownsSettingsController) {

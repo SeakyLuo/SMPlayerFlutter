@@ -89,8 +89,8 @@ extension LibrarySongReferences on LibraryRepository {
     final paths = jsonEncode(
       hostIds.map((id) => remoteMusicPath(device, id)).toList(),
     );
-    await LibrarySnapshotService.run(() {
-      final db = sqlite3.open(file.path);
+    await LibrarySnapshotService.runWrite(file.path, () {
+      final db = LibraryDatabaseService.openQueuedWriteDatabase(file.path);
       try {
         db.execute('BEGIN IMMEDIATE');
         final ids =
@@ -119,8 +119,8 @@ extension LibrarySongReferences on LibraryRepository {
   ) async {
     final file = await _resolveDatabaseFile();
     final paths = hostIds.map((id) => remoteMusicPath(device, id)).toList();
-    return LibrarySnapshotService.run(() {
-      final db = sqlite3.open(file.path);
+    return LibrarySnapshotService.runWrite(file.path, () {
+      final db = LibraryDatabaseService.openQueuedWriteDatabase(file.path);
       try {
         db.execute('BEGIN IMMEDIATE');
         db.execute(

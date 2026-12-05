@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../remote/music_share_access.dart';
 import '../../remote/music_share_models.dart';
 import 'dart:io';
@@ -38,7 +39,10 @@ class LibraryArtworkService {
     File databaseFile,
     int songId,
   ) async {
-    final db = LibraryDatabaseService.openDatabase(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final rows = db.select(
         '''
@@ -75,7 +79,10 @@ class LibraryArtworkService {
     }
 
     final placeholders = List.filled(uniqueIds.length, '?').join(', ');
-    final db = LibraryDatabaseService.openDatabase(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final rows = db.select(
         '''
@@ -139,7 +146,10 @@ class LibraryArtworkService {
     int songId,
     String sourcePath,
   ) async {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final songRows = db.select(
         '''
@@ -160,7 +170,8 @@ class LibraryArtworkService {
         ),
       );
 
-      db.execute(
+      await _updateArtwork(
+        databaseFile.path,
         '''
         UPDATE Music
         SET ThumbnailPath = ?
@@ -180,7 +191,10 @@ class LibraryArtworkService {
     String? sourcePath,
   ) async {
     final selected = songIds.toSet();
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final rows =
           db
@@ -197,16 +211,20 @@ class LibraryArtworkService {
                 data: await File(sourcePath).readAsBytes(),
                 format: _getArtworkMimeType(sourcePath),
               );
-      final update = db.prepare(
-        'UPDATE Music SET ThumbnailPath = ? WHERE Id = ?',
-      );
+      final updatedIds = <int>[];
       try {
         for (final row in rows) {
           await _id3TagService.writeSongArtwork(row['Path'] as String, picture);
-          update.execute([sourcePath ?? '', row['Id']]);
+          updatedIds.add(row['Id'] as int);
         }
       } finally {
-        update.dispose();
+        if (updatedIds.isNotEmpty) {
+          await _updateArtwork(
+            databaseFile.path,
+            'UPDATE Music SET ThumbnailPath = ? WHERE Id IN (SELECT value FROM json_each(?))',
+            [sourcePath ?? '', jsonEncode(updatedIds)],
+          );
+        }
       }
     } finally {
       db.dispose();
@@ -218,7 +236,10 @@ class LibraryArtworkService {
     String albumName,
     String sourcePath,
   ) async {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final songRows = db.select(
         '''
@@ -237,7 +258,8 @@ class LibraryArtworkService {
         await _id3TagService.writeSongArtwork(row['path'] as String, picture);
       }
 
-      db.execute(
+      await _updateArtwork(
+        databaseFile.path,
         '''
         UPDATE Music
         SET ThumbnailPath = ?
@@ -252,7 +274,10 @@ class LibraryArtworkService {
   }
 
   Future<void> deleteSongArtwork(File databaseFile, int songId) async {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final songRows = db.select(
         '''
@@ -269,7 +294,8 @@ class LibraryArtworkService {
         null,
       );
 
-      db.execute(
+      await _updateArtwork(
+        databaseFile.path,
         '''
         UPDATE Music
         SET ThumbnailPath = ''
@@ -284,7 +310,10 @@ class LibraryArtworkService {
   }
 
   Future<void> deleteAlbumArtwork(File databaseFile, String albumName) async {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final songRows = db.select(
         '''
@@ -299,7 +328,8 @@ class LibraryArtworkService {
         await _id3TagService.writeSongArtwork(row['path'] as String, null);
       }
 
-      db.execute(
+      await _updateArtwork(
+        databaseFile.path,
         '''
         UPDATE Music
         SET ThumbnailPath = ''
@@ -312,6 +342,19 @@ class LibraryArtworkService {
       db.dispose();
     }
   }
+
+  Future<void> _updateArtwork(
+    String databasePath,
+    String statement,
+    List<Object?> parameters,
+  ) => LibraryDatabaseService.runWrite(databasePath, () {
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(databasePath);
+    try {
+      db.execute(statement, parameters);
+    } finally {
+      db.dispose();
+    }
+  });
 
   Future<String> cacheSongArtwork(String filePath, Id3Picture? picture) async {
     if (picture != null && _isLikelyImage(picture.data)) {

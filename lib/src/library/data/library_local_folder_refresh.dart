@@ -48,7 +48,10 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
     void Function(LocalFolderRefreshProgress progress)? onProgress,
     LocalFolderScanCancellation? cancellation,
   }) async {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final settings = _readService.readLibrarySettings(db);
       final hiddenPaths = _hiddenStorageService.readActiveHiddenStoragePaths(

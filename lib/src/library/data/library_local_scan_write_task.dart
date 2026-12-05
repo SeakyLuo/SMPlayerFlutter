@@ -78,7 +78,7 @@ class _FolderScanWriteTask extends _ScanWriteTask {
   Future<_ScanWriteResult> call() async {
     final db = LibraryDatabaseService.openQueuedWriteDatabase(databasePath);
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         service.markScannedFoldersInactive(db, folderPath);
         for (final movedSong in movedSongs) {
@@ -256,7 +256,7 @@ class _LibraryScanWriteTask extends _ScanWriteTask {
   Future<_ScanWriteResult> call() async {
     final db = LibraryDatabaseService.openQueuedWriteDatabase(databasePath);
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         for (final movedSong in movedSongs) {
           service.updateMovedSongPathInsideTransaction(db, movedSong);

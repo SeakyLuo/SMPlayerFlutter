@@ -18,7 +18,7 @@ class LibrarySearchHistoryService {
       return const [];
     }
 
-    final db = _database.openInitializedLibraryDatabase(databaseFile);
+    final db = LibrarySnapshotService.openReadDatabase(databaseFile.path);
     try {
       return readRecentSearches(db);
     } finally {
@@ -27,7 +27,7 @@ class LibrarySearchHistoryService {
   }
 
   Future<void> removeRecentSearches(File databaseFile, List<int> entryIds) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (entryIds.isEmpty) {
           return;
         }
@@ -36,7 +36,9 @@ class LibrarySearchHistoryService {
         }
 
         final placeholders = List.filled(entryIds.length, '?').join(', ');
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           db.execute('DELETE FROM SearchHistory WHERE Id IN ($placeholders)', [
             ...entryIds,
@@ -49,7 +51,7 @@ class LibrarySearchHistoryService {
   Future<void> restoreRecentSearches(
     File databaseFile,
     List<SearchHistoryEntry> entries,
-  ) => LibrarySnapshotService.run(() {
+  ) => LibrarySnapshotService.runWrite(databaseFile.path, () {
     if (entries.isEmpty) {
       return;
     }
@@ -57,9 +59,11 @@ class LibrarySearchHistoryService {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         final deleteStatement = db.prepare('''
           DELETE FROM SearchHistory
@@ -96,12 +100,14 @@ class LibrarySearchHistoryService {
   });
 
   Future<void> clearRecentSearches(File databaseFile) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (!databaseFile.existsSync()) {
           return;
         }
 
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           db.execute('DELETE FROM SearchHistory');
         } finally {
@@ -113,7 +119,7 @@ class LibrarySearchHistoryService {
     File databaseFile,
     String query, [
     SearchHistoryType type = SearchHistoryType.sidebar,
-  ]) => LibrarySnapshotService.run(() {
+  ]) => LibrarySnapshotService.runWrite(databaseFile.path, () {
     final nextQuery = query.trim();
     if (nextQuery.isEmpty) {
       return null;
@@ -122,10 +128,13 @@ class LibrarySearchHistoryService {
       return null;
     }
 
-    final db = _database.openInitializedLibraryDatabase(databaseFile);
+    final db = _database.openInitializedLibraryDatabase(
+      databaseFile,
+      busyTimeout: LibraryDatabaseService.queuedWriteBusyTimeout,
+    );
     try {
       final searchedAt = LibraryTimeCodec.nowUnixMillisecondsString();
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         db.execute(
           '''

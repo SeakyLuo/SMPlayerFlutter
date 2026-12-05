@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'library_database_service.dart';
 import 'library_models.dart';
 import 'library_snapshot_service.dart';
 import 'library_time_codec.dart';
@@ -21,10 +22,12 @@ class LibraryBrowseHistoryService {
     File databaseFile,
     RecentBrowseType type,
     String itemId,
-  ) => LibrarySnapshotService.run(() {
-    final db = sqlite3.open(databaseFile.path);
+  ) => LibrarySnapshotService.runWrite(databaseFile.path, () {
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         final storedType = _storedType(type);
         final browsedAt = LibraryTimeCodec.nowUnixMillisecondsString();
@@ -91,9 +94,11 @@ class LibraryBrowseHistoryService {
   }
 
   Future<void> remove(File databaseFile, List<int> entryIds) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         final placeholders = List.filled(entryIds.length, '?').join(', ');
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           db.execute(
             '''
@@ -109,11 +114,13 @@ class LibraryBrowseHistoryService {
       });
 
   Future<void> restore(File databaseFile, List<int> entryIds) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         final placeholders = List.filled(entryIds.length, '?').join(', ');
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
-          db.execute('BEGIN');
+          db.execute('BEGIN IMMEDIATE');
           try {
             db.execute(
               '''
@@ -154,11 +161,14 @@ class LibraryBrowseHistoryService {
         }
       });
 
-  Future<void> clear(File databaseFile) => LibrarySnapshotService.run(() {
-    final db = sqlite3.open(databaseFile.path);
-    try {
-      db.execute(
-        '''
+  Future<void> clear(File databaseFile) =>
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
+        try {
+          db.execute(
+            '''
         UPDATE RecentRecord
         SET State = ?
         WHERE Type IN (
@@ -168,12 +178,12 @@ class LibraryBrowseHistoryService {
           $_recentBrowseTypePlaylist
         )
       ''',
-        [_inactiveState],
-      );
-    } finally {
-      db.dispose();
-    }
-  });
+            [_inactiveState],
+          );
+        } finally {
+          db.dispose();
+        }
+      });
 }
 
 void _trimActiveBrowseRecords(Database db) {

@@ -11,6 +11,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'id3_tag_service.dart';
 import 'library_lyrics_encoding.dart';
+import 'library_database_service.dart';
 import 'library_models.dart';
 import 'library_snapshot_service.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart' as settings;
@@ -99,8 +100,6 @@ class LibraryLyricsService {
           ? _resolveAutomaticLyrics(song, localSnapshot)
           : localSnapshot;
     }
-    final sidecarLyrics = await _getSidecarLyrics(song.path);
-
     if (mode == settings.LyricsRequestMode.embedded) {
       final embeddedLyrics = await _id3TagService.readEmbeddedLyrics(song.path);
       return _createLyricsSnapshot(
@@ -111,6 +110,7 @@ class LibraryLyricsService {
       );
     }
 
+    final sidecarLyrics = await _getSidecarLyrics(song.path);
     if (mode == settings.LyricsRequestMode.auto) {
       final embeddedLyrics = await _id3TagService.readEmbeddedLyrics(song.path);
       final localSnapshot =
@@ -183,8 +183,10 @@ class LibraryLyricsService {
     File databaseFile,
     int songId,
     int offsetMs,
-  ) async {
-    final db = sqlite3.open(databaseFile.path);
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       db.execute(
         '''
@@ -198,7 +200,7 @@ class LibraryLyricsService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   Future<LyricsSnapshot> getInternetLyrics(
     File databaseFile,
@@ -245,7 +247,7 @@ class LibraryLyricsService {
       return;
     }
     final songPathKeys = songPaths.map(_pathComparisonKey).toSet();
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibrarySnapshotService.openReadDatabase(databaseFile.path);
     final songs = <LibrarySong>[];
     try {
       final rows = db.select(
@@ -408,19 +410,20 @@ class LibraryLyricsService {
   }
 
   Future<LyricsSnapshot?> _getSidecarLyrics(String songPath) async {
-    final lrcFile = File(p.setExtension(songPath, '.lrc'));
-    if (await lrcFile.exists()) {
-      final lrcText = await readLocalLyricsText(lrcFile);
-      if (lrcText.trim().isNotEmpty) {
-        return _createLyricsSnapshot(lrcText, LyricsSource.lrcFile);
-      }
-    }
-
-    final textFile = File(p.setExtension(songPath, '.txt'));
-    if (await textFile.exists()) {
-      final text = await readLocalLyricsText(textFile);
-      if (text.trim().isNotEmpty) {
-        return _createLyricsSnapshot(text, LyricsSource.textFile);
+    for (final (extension, source) in const [
+      ('.lrc', LyricsSource.lrcFile),
+      ('.txt', LyricsSource.textFile),
+    ]) {
+      final file = File(p.setExtension(songPath, extension));
+      if (!await file.exists()) continue;
+      try {
+        final text = await readLocalLyricsText(file);
+        if (text.trim().isNotEmpty) {
+          return _createLyricsSnapshot(text, source);
+        }
+      } on FormatException {
+        // An undecodable sidecar does not prevent reading other lyrics sources.
+        continue;
       }
     }
 

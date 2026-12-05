@@ -14,11 +14,27 @@ class LibraryDatabaseService {
 
   static const queuedWriteBusyTimeout = Duration(seconds: 3);
   static const _defaultBusyTimeout = Duration(milliseconds: 150);
+  // Queue writes submitted by this isolate. SQLite arbitrates between engines
+  // and processes through the write connection’s busy timeout.
   static final _pendingWrites = <String, Future<void>>{};
 
-  static Future<T> runWrite<T>(String path, FutureOr<T> Function() operation) {
+  static Future<T> runWrite<T>(String path, FutureOr<T> Function() operation) =>
+      _enqueueWrite(path, () => Isolate.run(operation));
+
+  static Future<void> runWriteIfCurrent(
+    String path,
+    void Function() operation,
+    bool Function() isCurrent,
+  ) => _enqueueWrite(path, () async {
+    if (isCurrent()) await Isolate.run(operation);
+  });
+
+  static Future<T> _enqueueWrite<T>(
+    String path,
+    Future<T> Function() operation,
+  ) {
     final previous = _pendingWrites[path] ?? Future<void>.value();
-    final result = previous.then((_) => Isolate.run(operation));
+    final result = previous.then((_) => operation());
     final settled = result.then<void>(
       (_) {},
       onError: (Object _, StackTrace __) {},
@@ -40,10 +56,15 @@ class LibraryDatabaseService {
     Duration busyTimeout = _defaultBusyTimeout,
   }) {
     final db = sqlite3.open(path, mode: mode);
-    // WAL recovery/checkpoint can briefly hold a lock when concurrent readers
-    // open the file. Keep lock waiting bounded within the query time budget.
-    db.execute('PRAGMA busy_timeout = ${busyTimeout.inMilliseconds}');
-    return db;
+    try {
+      // WAL recovery/checkpoint can briefly hold a lock when concurrent readers
+      // open the file. Keep lock waiting bounded within the query time budget.
+      db.execute('PRAGMA busy_timeout = ${busyTimeout.inMilliseconds}');
+      return db;
+    } catch (_) {
+      db.dispose();
+      rethrow;
+    }
   }
 
   static Database openQueuedWriteDatabase(String path) =>
@@ -65,13 +86,20 @@ class LibraryDatabaseService {
   }
 
   void initializeLibrarySchema(Database db) {
-    final version =
-        db.select('PRAGMA user_version').single['user_version'] as int;
-    if (version == schemaVersion) return;
+    if (db.select('PRAGMA user_version').single['user_version'] ==
+        schemaVersion) {
+      return;
+    }
     // Background snapshots must not block playback/settings writes.
     db.execute('PRAGMA journal_mode = WAL');
     db.execute('BEGIN IMMEDIATE');
     try {
+      final version =
+          db.select('PRAGMA user_version').single['user_version'] as int;
+      if (version == schemaVersion) {
+        db.execute('COMMIT');
+        return;
+      }
       if (version < 6) _migrateLibrarySchema(db);
       // Version 6 databases exist with and without this cache-only column.
       final musicColumns = db.select('PRAGMA table_info(Music)');

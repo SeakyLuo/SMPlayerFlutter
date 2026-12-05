@@ -4,7 +4,8 @@ mixin _LibraryLocalRefreshOperations {
   LibrarySongPropertiesService get _songPropertiesService;
 
   Future<void> renameFolder(File databaseFile, String folderPath, String name) {
-    return Isolate.run(
+    return LibraryDatabaseService.runWrite(
+      databaseFile.path,
       _RenameLocalFolderTask(this, databaseFile.path, folderPath, name).call,
     );
   }
@@ -17,9 +18,11 @@ mixin _LibraryLocalRefreshOperations {
     final targetPath = p.join(p.dirname(folderPath), name);
     await Directory(folderPath).rename(targetPath);
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         updatePathPrefixInsideTransaction(
           db,

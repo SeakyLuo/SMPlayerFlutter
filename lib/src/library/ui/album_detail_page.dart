@@ -46,11 +46,9 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
   }
 
   Future<void> _recordBrowse(String albumName) async {
-    final recentBrowses = ref.read(recentBrowsesProvider.notifier);
-    final entry = await ref
-        .read(libraryRepositoryProvider)
-        .recordRecentBrowse(RecentBrowseType.album, albumName);
-    await recentBrowses.record(entry);
+    await ref
+        .read(recentBrowsesProvider.notifier)
+        .recordBrowse(RecentBrowseType.album, albumName);
   }
 
   @override

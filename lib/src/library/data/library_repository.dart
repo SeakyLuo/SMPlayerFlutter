@@ -93,6 +93,7 @@ part 'local_library_storage.dart';
 part 'remote_library_storage.dart';
 
 part 'library_repository_song_editing.dart';
+part 'library_repository_startup.dart';
 part 'library_repository_remote_editing.dart';
 part 'library_repository_preferences.dart';
 part 'library_repository_shared_files.dart';
@@ -217,8 +218,11 @@ class LibraryRepository
 
   Future<void> initializeLibraryDatabase() async {
     final databaseFile = await _resolveDatabaseFile();
-    await LibrarySnapshotService.run(() {
-      final db = _database.openInitializedLibraryDatabase(databaseFile);
+    await LibrarySnapshotService.runWrite(databaseFile.path, () {
+      final db = _database.openInitializedLibraryDatabase(
+        databaseFile,
+        busyTimeout: LibraryDatabaseService.queuedWriteBusyTimeout,
+      );
       db.dispose();
     });
   }
@@ -229,33 +233,29 @@ class LibraryRepository
 
   Future<settings.SettingsSnapshot?> initializeSettingsSnapshot() async {
     final databaseFile = await _resolveDatabaseFile();
-    final result = await LibrarySnapshotService.run(() {
-      databaseFile.parent.createSync(recursive: true);
-      final db = LibraryDatabaseService.openDatabase(databaseFile.path);
-      try {
-        final shouldCheck = _hasLegacyStartupArtistSplitCandidates(db);
-        _database.initializeLibrarySchema(db);
-        _playlistService.cleanupInvalidPlaylistItems(db);
-        _playbackHistoryService.cleanupInvalidRecentPlayed(db);
-        _playlistService.cleanupInvalidLastPlaylist(db);
-        final rows = db.select(
-          'SELECT * FROM Settings ORDER BY Id DESC LIMIT 1',
-        );
-        return (
-          shouldCheck: shouldCheck,
-          snapshot:
-              rows.isEmpty
-                  ? null
-                  : _settingsService.settingsSnapshotFromRow(rows.single),
-        );
-      } finally {
-        db.dispose();
+    final timer = Stopwatch()..start();
+    SystemLog.info('Library settings startup started');
+    try {
+      final result = await LibrarySnapshotService.runWrite(
+        databaseFile.path,
+        () async {
+          databaseFile.parent.createSync(recursive: true);
+          return _readStartupSettings(databaseFile.path);
+        },
+      );
+      if (result.shouldCheck) {
+        _startupArtistSplitPendingDatabasePaths.add(databaseFile.path);
       }
-    });
-    if (result.shouldCheck) {
-      _startupArtistSplitPendingDatabasePaths.add(databaseFile.path);
+      _logStartupDatabaseAttempts(result.attempts);
+      SystemLog.info(
+        'Library settings startup complete: elapsedMs=${timer.elapsedMilliseconds}',
+      );
+      return result.snapshot;
+    } on _StartupSqliteFailure catch (failure) {
+      _logStartupDatabaseAttempts(failure.attempts);
+      await failure.log(databaseFile.path, timer.elapsedMilliseconds);
+      Error.throwWithStackTrace(failure.error, failure.stackTrace);
     }
-    return result.snapshot;
   }
 
   Future<int> getLibrarySongCount() async {
@@ -276,16 +276,22 @@ class LibraryRepository
       return false;
     }
 
-    final db = LibraryDatabaseService.openDatabase(databaseFile.path);
-    try {
-      final shouldCheck =
-          _startupArtistSplitPendingDatabasePaths.remove(databaseFile.path) ||
-          _hasLegacyStartupArtistSplitCandidates(db);
-      _database.initializeLibrarySchema(db);
-      return shouldCheck;
-    } finally {
-      db.dispose();
-    }
+    final checkPending = _startupArtistSplitPendingDatabasePaths.remove(
+      databaseFile.path,
+    );
+    return LibraryDatabaseService.runWrite(databaseFile.path, () {
+      final db = LibraryDatabaseService.openQueuedWriteDatabase(
+        databaseFile.path,
+      );
+      try {
+        final shouldCheck =
+            checkPending || _hasLegacyStartupArtistSplitCandidates(db);
+        _database.initializeLibrarySchema(db);
+        return shouldCheck;
+      } finally {
+        db.dispose();
+      }
+    });
   }
 
   Future<settings.SettingsSnapshot?> getSettingsSnapshot() async {
@@ -700,28 +706,11 @@ class LibraryRepository
   }
 }
 
-bool _tableExists(Database db, String tableName) {
-  return db
-      .select(
-        '''
-    SELECT 1 AS found
-    FROM sqlite_master
-    WHERE type = 'table'
-      AND name = ?
-    LIMIT 1
-    ''',
-        [tableName],
-      )
-      .isNotEmpty;
-}
-
-bool _tableHasRows(Database db, String tableName) {
-  final rows = db.select('SELECT 1 AS found FROM $tableName LIMIT 1');
-  return rows.isNotEmpty;
-}
-
 bool _hasLegacyStartupArtistSplitCandidates(Database db) {
-  return _tableExists(db, 'Music') &&
-      _tableHasRows(db, 'Music') &&
-      !_tableExists(db, 'MusicArtist');
+  final tables = db.select(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('Music', 'MusicArtist')",
+  );
+  return tables.length == 1 &&
+      tables.single['name'] == 'Music' &&
+      db.select('SELECT 1 FROM Music LIMIT 1').isNotEmpty;
 }

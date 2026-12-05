@@ -94,11 +94,13 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     }
     if (automatic && nextIndex == currentIndex) {
       final trackId = _mediaControlController.state.track.id;
+      final loadSerial = _audioLoadSerial;
       unawaited(
-        _audioPlayer.seek(Duration.zero).then((_) {
+        _audioPlayer.seek(Duration.zero).then((_) async {
+          if (!_isCurrentAudioLoad(loadSerial)) return;
           final current = _mediaControlController.state;
-          if (mounted && current.track.id == trackId && current.isPlaying) {
-            unawaited(_audioPlayer.play());
+          if (current.track.id == trackId && current.isPlaying) {
+            await _resumeAudioPlayer(loadSerial);
           }
         }),
       );

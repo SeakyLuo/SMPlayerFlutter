@@ -48,7 +48,10 @@ class LibrarySongPropertiesService {
     File databaseFile,
     int songId,
   ) async {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final rows = db.select(
         '''
@@ -117,7 +120,10 @@ class LibrarySongPropertiesService {
     List<int> songIds,
   ) async {
     final selection = jsonEncode(songIds);
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final songRows = db.select(
         '''
@@ -224,7 +230,10 @@ class LibrarySongPropertiesService {
     final artists = normalizeArtists(update.artists).take(6).toList();
     final artist = artists.join(', ');
     final album = update.album.trim();
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final songRows = db.select(
         '''
@@ -253,23 +262,32 @@ class LibrarySongPropertiesService {
         ),
       );
 
-      db.execute('BEGIN');
-      try {
-        db.execute(
-          '''
-          UPDATE Music
-          SET Name = ?, Artist = ?, Album = ?, PlayCount = ?
-          WHERE Id = ?
-            AND State = ?
-        ''',
-          [title, artist, album, update.playCount, songId, _activeState],
+      await LibraryDatabaseService.runWrite(databaseFile.path, () {
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
         );
-        syncSongArtists(db, songId, artists);
-        db.execute('COMMIT');
-      } on Object {
-        db.execute('ROLLBACK');
-        rethrow;
-      }
+        try {
+          db.execute('BEGIN IMMEDIATE');
+          try {
+            db.execute(
+              '''
+              UPDATE Music
+              SET Name = ?, Artist = ?, Album = ?, PlayCount = ?
+              WHERE Id = ?
+                AND State = ?
+            ''',
+              [title, artist, album, update.playCount, songId, _activeState],
+            );
+            syncSongArtists(db, songId, artists);
+            db.execute('COMMIT');
+          } on Object {
+            db.execute('ROLLBACK');
+            rethrow;
+          }
+        } finally {
+          db.dispose();
+        }
+      });
     } finally {
       db.dispose();
     }
@@ -280,7 +298,10 @@ class LibrarySongPropertiesService {
     Map<int, SongPropertiesUpdate> updates,
   ) async {
     final selection = jsonEncode(updates.keys.toList());
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final songRows = db.select(
         '''
@@ -293,21 +314,6 @@ class LibrarySongPropertiesService {
       final pathBySongId = {
         for (final row in songRows) row['id'] as int: row['path'] as String,
       };
-      final existingArtistRows = db.select(
-        '''
-        SELECT Id AS id, MusicId AS musicId, Name AS name
-        FROM MusicArtist
-        WHERE MusicId IN (SELECT value FROM json_each(?))
-        ORDER BY MusicId, Id
-      ''',
-        [selection],
-      );
-      final artistRowsBySongId = <int, List<Row>>{};
-      for (final row in existingArtistRows) {
-        final songId = row['musicId'] as int;
-        (artistRowsBySongId[songId] ??= []).add(row);
-      }
-
       final updatedSongIds = <int>[];
       final failedSongIds = <int>[];
       for (final entry in updates.entries) {
@@ -336,38 +342,61 @@ class LibrarySongPropertiesService {
         }
       }
 
-      db.execute('BEGIN');
-      try {
-        for (final songId in updatedSongIds) {
-          final update = updates[songId]!;
-          final artists = normalizeArtists(update.artists).take(6).toList();
-          db.execute(
-            '''
-            UPDATE Music
-            SET Name = ?, Artist = ?, Album = ?, PlayCount = ?
-            WHERE Id = ? AND State = ?
-          ''',
-            [
-              update.title.trim(),
-              artists.join(', '),
-              update.album.trim(),
-              update.playCount,
-              songId,
-              _activeState,
-            ],
-          );
-          _syncSongArtistsFromRows(
-            db,
-            songId,
-            artists,
-            artistRowsBySongId[songId] ?? const [],
-          );
+      await LibraryDatabaseService.runWrite(databaseFile.path, () {
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
+        try {
+          db.execute('BEGIN IMMEDIATE');
+          try {
+            final existingArtistRows = db.select(
+              '''
+              SELECT Id AS id, MusicId AS musicId, Name AS name
+              FROM MusicArtist
+              WHERE MusicId IN (SELECT value FROM json_each(?))
+              ORDER BY MusicId, Id
+            ''',
+              [selection],
+            );
+            final artistRowsBySongId = <int, List<Row>>{};
+            for (final row in existingArtistRows) {
+              final songId = row['musicId'] as int;
+              (artistRowsBySongId[songId] ??= []).add(row);
+            }
+            for (final songId in updatedSongIds) {
+              final update = updates[songId]!;
+              final artists = normalizeArtists(update.artists).take(6).toList();
+              db.execute(
+                '''
+                UPDATE Music
+                SET Name = ?, Artist = ?, Album = ?, PlayCount = ?
+                WHERE Id = ? AND State = ?
+              ''',
+                [
+                  update.title.trim(),
+                  artists.join(', '),
+                  update.album.trim(),
+                  update.playCount,
+                  songId,
+                  _activeState,
+                ],
+              );
+              _syncSongArtistsFromRows(
+                db,
+                songId,
+                artists,
+                artistRowsBySongId[songId] ?? const [],
+              );
+            }
+            db.execute('COMMIT');
+          } on Object {
+            db.execute('ROLLBACK');
+            rethrow;
+          }
+        } finally {
+          db.dispose();
         }
-        db.execute('COMMIT');
-      } on Object {
-        db.execute('ROLLBACK');
-        rethrow;
-      }
+      });
       return BatchSongPropertiesUpdateResult(
         updatedSongIds: updatedSongIds,
         failedSongIds: failedSongIds,
@@ -419,8 +448,10 @@ class LibrarySongPropertiesService {
     File databaseFile,
     int songId,
     int playCount,
-  ) async {
-    final db = sqlite3.open(databaseFile.path);
+  ) => LibraryDatabaseService.runWrite(databaseFile.path, () {
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       db.execute(
         '''
@@ -434,7 +465,7 @@ class LibrarySongPropertiesService {
     } finally {
       db.dispose();
     }
-  }
+  });
 
   List<String> readSongArtists(Database db, int songId, String fallbackArtist) {
     final rows = db.select(

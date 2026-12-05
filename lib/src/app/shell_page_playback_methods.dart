@@ -120,16 +120,17 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
     }
 
     final state = _mediaControlController.state;
-    unawaited(_audioPlayer.setVolume(state.isMuted ? 0 : state.volume / 100));
     final trackId = state.track.id;
     if (trackId == null) {
+      if (_loadedAudioTrackId == null && _loadingAudioTrackId == null) return;
+      _audioLoadSerial += 1;
       _loadedAudioTrackId = null;
       _loadedAudioPath = null;
       _loadingAudioTrackId = null;
       _loadingAudioPath = null;
       _pendingAudioAutoplay = false;
       _pendingAudioSeekSeconds = null;
-      unawaited(_audioPlayer.stop());
+      unawaited(_runAudioSourceOperation('stop', _audioPlayer.stop));
       return;
     }
 
@@ -141,7 +142,9 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
       return;
     }
 
-    if (_loadedAudioTrackId != song.id || _loadedAudioPath != song.path) {
+    if (_loadingAudioTrackId != null ||
+        _loadedAudioTrackId != song.id ||
+        _loadedAudioPath != song.path) {
       if (isRemoteMusicPath(song.path) &&
           !canPlayLibrarySong(song) &&
           !state.isPlaying) {
@@ -164,124 +167,9 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
     unawaited(_applyAudioPlaybackState(_mediaControlController.state));
   }
 
-  Future<void> _loadAudioSong(LibrarySong song, MediaControlState state) async {
-    final notifyOnFailure = !_restoringPlaybackTrack && state.isPlaying;
-    final loadTimer = Stopwatch()..start();
-    SystemLog.info(
-      'Loading audio: path=${song.path}; '
-      'autoplay=${state.isPlaying}; progress=${state.progressSeconds}',
-    );
-    final loadSerial = _audioLoadSerial + 1;
-    _audioLoadSerial = loadSerial;
-    _loadingAudioTrackId = song.id;
-    _loadingAudioPath = song.path;
-    _pendingAudioAutoplay = state.isPlaying;
-    _syncingAudioPlayer = true;
-    _mediaControlController.setTrackLoading(true);
-    _syncingAudioPlayer = false;
-    try {
-      final Duration? duration;
-      if (isRemoteMusicPath(song.path)) {
-        final uri = await activeMusicShareAccess!.audioUri(song.path);
-        duration = await _audioPlayer.setUrl(uri.toString());
-      } else {
-        await verifyAudioFileReadable(song.path);
-        duration = await _audioPlayer.setFilePath(song.path);
-      }
-      if (!mounted || loadSerial != _audioLoadSerial) {
-        return;
-      }
-      _loadedAudioTrackId = song.id;
-      _loadedAudioPath = song.path;
-      SystemLog.info(
-        'Audio loaded: path=${song.path}; duration=$duration; '
-        'elapsedMs=${loadTimer.elapsedMilliseconds}; '
-        'autoplay=${_mediaControlController.state.isPlaying}',
-      );
-      if (duration != null) {
-        _persistResolvedAudioDuration(song.id, duration);
-      }
-      _syncingAudioPlayer = true;
-      _mediaControlController.syncPlaybackProgress(
-        state.progressSeconds,
-        durationSeconds:
-            duration?.inMilliseconds == null
-                ? state.durationSeconds
-                : duration!.inMilliseconds / 1000,
-      );
-      _mediaControlController.setTrackLoading(false);
-      final playbackState = _mediaControlController.state;
-      _loadingAudioTrackId = null;
-      _loadingAudioPath = null;
-      _pendingAudioAutoplay = false;
-      _syncingAudioPlayer = false;
-      await _applyAudioPlaybackState(playbackState);
-    } on PlayerInterruptedException {
-      SystemLog.info('Audio load interrupted: path=${song.path}');
-      return;
-    } on Object catch (error, stackTrace) {
-      if (loadSerial != _audioLoadSerial) {
-        return;
-      }
-      SystemLog.error(
-        'Audio load failed: path=${song.path}; '
-        'elapsedMs=${loadTimer.elapsedMilliseconds}',
-        error,
-        stackTrace,
-      );
-      debugPrint(
-        'Simple Melody Player failed to load audio file: ${song.path}\n'
-        '$error\n'
-        '$stackTrace',
-      );
-      if (notifyOnFailure && isRemoteMusicPath(song.path) && mounted) {
-        showAppNotification(
-          context: context,
-          message: context.smPlayerI18n.t(
-            error is MusicShareException
-                ? error.messageKey
-                : 'share.playbackFailed',
-          ),
-        );
-      }
-      if (notifyOnFailure && isAudioFilePermissionDenied(error) && mounted) {
-        _showAudioFileAccessNotification();
-      }
-      _loadedAudioTrackId = null;
-      _loadedAudioPath = null;
-      _loadingAudioTrackId = null;
-      _loadingAudioPath = null;
-      _pendingAudioAutoplay = false;
-      _syncingAudioPlayer = true;
-      _mediaControlController.setPlaybackLoadFailed();
-      _syncingAudioPlayer = false;
-    }
-  }
-
-  Future<void> _applyAudioPlaybackState(MediaControlState state) async {
-    final targetPosition = Duration(
-      milliseconds: (state.progressSeconds * 1000).round(),
-    );
-    if (!state.isProgressSeeking &&
-        (_audioPlayer.position - targetPosition).abs() >
-            const Duration(milliseconds: 850)) {
-      _pendingAudioSeekSeconds = state.progressSeconds;
-      await _audioPlayer.seek(targetPosition);
-    }
-    await _audioPlayer.setVolume(state.isMuted ? 0 : state.volume / 100);
-    final current = _mediaControlController.state;
-    if (!mounted || current.track.id != state.track.id) return;
-    if (current.isPlaying) {
-      _startPlaybackStallTimer();
-      await _audioPlayer.play();
-    } else {
-      await _audioPlayer.pause();
-      _stopPlaybackStallTimer();
-    }
-  }
-
   void _handleAudioPositionChanged(Duration position) {
     if (_syncingAudioPlayer ||
+        _loadingAudioTrackId != null ||
         _mediaControlController.state.isProgressSeeking) {
       return;
     }
@@ -312,7 +200,9 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
   }
 
   void _handleAudioDurationChanged(Duration? duration) {
-    if (_syncingAudioPlayer || duration == null) {
+    if (_syncingAudioPlayer ||
+        _loadingAudioTrackId != null ||
+        duration == null) {
       return;
     }
 
@@ -366,7 +256,7 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
   ) async {
     _syncingAudioPlayer = true;
     try {
-      await _audioPlayer.stop();
+      await _runAudioSourceOperation('stop', _audioPlayer.stop);
     } finally {
       _syncingAudioPlayer = false;
     }
@@ -539,18 +429,19 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
   }
 
   Future<void> _restartCompletedAudioTrack(int? activeTrackId) async {
+    final loadSerial = _audioLoadSerial;
     await _audioPlayer.seek(Duration.zero);
     _syncingAudioPlayer = true;
     try {
       final state = _mediaControlController.state;
-      if (!mounted ||
+      if (!_isCurrentAudioLoad(loadSerial) ||
           state.track.id != activeTrackId ||
           state.mode != PlaybackMode.repeatOne ||
           !state.isPlaying) {
         return;
       }
       _mediaControlController.syncPlaybackProgress(0);
-      unawaited(_audioPlayer.play());
+      unawaited(_resumeAudioPlayer(loadSerial));
     } finally {
       _syncingAudioPlayer = false;
     }
@@ -562,6 +453,13 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
       await ref.read(libraryRepositoryProvider).markSongPlayed(activeTrackId);
     } on MusicShareException catch (error, stack) {
       SystemLog.error('Could not record remote playback history', error, stack);
+      return;
+    } on SqliteException catch (error, stack) {
+      if (error.resultCode != SqlError.SQLITE_BUSY &&
+          error.resultCode != SqlError.SQLITE_LOCKED) {
+        rethrow;
+      }
+      SystemLog.error('Could not record playback history', error, stack);
       return;
     }
     if (!mounted) {

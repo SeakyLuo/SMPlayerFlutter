@@ -110,14 +110,17 @@ mixin _LibraryRepositoryPreferences on _LibraryDataSources {
 
   Future<void> removeSharedPreferenceItems(List<int> ids) async {
     if (ids.isEmpty) return;
-    final db = sqlite3.open((await _resolveDatabaseFile()).path);
-    try {
-      db.execute(
-        'UPDATE PreferenceItem SET State = 0 WHERE Id IN (${List.filled(ids.length, '?').join(',')})',
-        ids,
-      );
-    } finally {
-      db.dispose();
-    }
+    final path = (await _resolveDatabaseFile()).path;
+    await LibraryDatabaseService.runWrite(path, () {
+      final db = LibraryDatabaseService.openQueuedWriteDatabase(path);
+      try {
+        db.execute(
+          'UPDATE PreferenceItem SET State = 0 WHERE Id IN (${List.filled(ids.length, '?').join(',')})',
+          ids,
+        );
+      } finally {
+        db.dispose();
+      }
+    });
   }
 }

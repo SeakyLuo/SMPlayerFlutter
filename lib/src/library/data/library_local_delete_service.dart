@@ -1,8 +1,8 @@
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'library_database_service.dart';
 import 'library_hidden_storage_service.dart';
 import 'library_models.dart';
 import 'library_pending_delete_service.dart';
@@ -26,7 +26,8 @@ class LibraryLocalDeleteService {
   ) async {
     final databasePath = databaseFile.path;
     final pendingPath = pendingFile.path;
-    return Isolate.run(
+    return LibraryDatabaseService.runWrite(
+      databasePath,
       () =>
           _beginDeleteSongFromDiskInIsolate(databasePath, pendingPath, songId),
     );
@@ -39,7 +40,8 @@ class LibraryLocalDeleteService {
   ) async {
     final databasePath = databaseFile.path;
     final pendingPath = pendingFile.path;
-    await Isolate.run(
+    await LibraryDatabaseService.runWrite(
+      databasePath,
       () =>
           _undoDeleteSongFromDiskInIsolate(databasePath, pendingPath, deleteId),
     );
@@ -53,7 +55,8 @@ class LibraryLocalDeleteService {
   ) async {
     final databasePath = databaseFile.path;
     final pendingPath = pendingFile.path;
-    return Isolate.run(
+    return LibraryDatabaseService.runWrite(
+      databasePath,
       () => _beginDeleteLocalItemsInIsolate(
         databasePath,
         pendingPath,
@@ -70,7 +73,8 @@ class LibraryLocalDeleteService {
   ) async {
     final databasePath = databaseFile.path;
     final pendingPath = pendingFile.path;
-    await Isolate.run(
+    await LibraryDatabaseService.runWrite(
+      databasePath,
       () => _undoDeleteLocalItemsInIsolate(databasePath, pendingPath, deleteId),
     );
   }
@@ -167,7 +171,9 @@ extension _LibraryLocalDeleteServiceIsolateWork on LibraryLocalDeleteService {
     int songId,
     LibraryPendingDeleteService pendingDeleteService,
   ) async {
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final songPath = _readActiveSongPath(db, songId);
       final record = PendingSongDeleteRecord(
@@ -186,7 +192,7 @@ extension _LibraryLocalDeleteServiceIsolateWork on LibraryLocalDeleteService {
       );
       await pendingDeleteService.prependRecord(pendingFile, record);
 
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         _deleteSongsInsideTransaction(db, [songId], [songPath]);
         db.execute('COMMIT');
@@ -209,9 +215,11 @@ extension _LibraryLocalDeleteServiceIsolateWork on LibraryLocalDeleteService {
   ) async {
     final records = await pendingDeleteService.readRecords(pendingFile);
     final record = pendingDeleteService.findSongDeleteRecord(records, deleteId);
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         _restoreDeletedSongInsideTransaction(db, record);
         db.execute('COMMIT');
@@ -240,7 +248,9 @@ extension _LibraryLocalDeleteServiceIsolateWork on LibraryLocalDeleteService {
       );
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final songRows = _readActiveSongsForLocalItems(db, songIds, folderPaths);
       final effectiveSongIds = songRows.map((row) => row.id).toList();
@@ -293,7 +303,7 @@ extension _LibraryLocalDeleteServiceIsolateWork on LibraryLocalDeleteService {
       );
       await pendingDeleteService.prependRecord(pendingFile, record);
 
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         if (songRows.isNotEmpty) {
           _deleteSongsInsideTransaction(
@@ -335,9 +345,11 @@ extension _LibraryLocalDeleteServiceIsolateWork on LibraryLocalDeleteService {
       records,
       deleteId,
     );
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         _restoreDeletedLocalItemsInsideTransaction(db, record);
         db.execute('COMMIT');

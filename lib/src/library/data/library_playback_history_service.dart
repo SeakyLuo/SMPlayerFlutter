@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'library_database_service.dart';
 import 'library_models.dart';
 import 'library_snapshot_service.dart';
 import 'library_time_codec.dart';
@@ -28,12 +29,14 @@ class LibraryPlaybackHistoryService {
     File nowPlayingFile,
     List<int> songIds, {
     bool recordHistory = false,
-  }) => LibrarySnapshotService.run(() {
+  }) => LibrarySnapshotService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return null;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       RecentNowPlayingSnapshot? history;
       if (recordHistory) {
@@ -58,12 +61,14 @@ class LibraryPlaybackHistoryService {
     File databaseFile,
     File nowPlayingFile,
     int songId,
-  ) => LibrarySnapshotService.run(() {
+  ) => LibrarySnapshotService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
       final nextSongIds =
           _readNowPlayingSongIdsByPath(
@@ -77,7 +82,7 @@ class LibraryPlaybackHistoryService {
   });
 
   Future<void> removeRecentPlayed(File databaseFile, List<int> songIds) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (songIds.isEmpty) {
           return;
         }
@@ -86,7 +91,9 @@ class LibraryPlaybackHistoryService {
         }
 
         final placeholders = List.filled(songIds.length, '?').join(', ');
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           db.execute(
             '''
@@ -103,12 +110,14 @@ class LibraryPlaybackHistoryService {
       });
 
   Future<void> clearRecentPlayed(File databaseFile) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (!databaseFile.existsSync()) {
           return;
         }
 
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           db.execute(
             '''
@@ -131,7 +140,7 @@ class LibraryPlaybackHistoryService {
       });
 
   Future<void> restoreRecentPlayed(File databaseFile, List<int> songIds) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (songIds.isEmpty) {
           return;
         }
@@ -140,7 +149,9 @@ class LibraryPlaybackHistoryService {
         }
 
         final placeholders = List.filled(songIds.length, '?').join(', ');
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
           db.execute(
             '''
@@ -157,14 +168,16 @@ class LibraryPlaybackHistoryService {
       });
 
   Future<void> markSongPlayed(File databaseFile, int songId) =>
-      LibrarySnapshotService.run(() {
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
         if (!databaseFile.existsSync()) {
           return;
         }
 
-        final db = sqlite3.open(databaseFile.path);
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
         try {
-          db.execute('BEGIN');
+          db.execute('BEGIN IMMEDIATE');
           try {
             db.execute(
               '''
@@ -460,10 +473,12 @@ class LibraryPlaybackHistoryService {
     File databaseFile,
     String itemId,
     int type,
-  ) => LibrarySnapshotService.run(() {
-    final db = sqlite3.open(databaseFile.path);
+  ) => LibrarySnapshotService.runWrite(databaseFile.path, () {
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(
+      databaseFile.path,
+    );
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         final record = _recordRecentItemPlayed(db, itemId, type);
         db.execute('COMMIT');
@@ -607,7 +622,7 @@ class LibraryPlaybackHistoryService {
     List<int> songIds,
   ) {
     final snapshotKey = jsonEncode(songPaths);
-    db.execute('BEGIN');
+    db.execute('BEGIN IMMEDIATE');
     try {
       final existingRows = db.select(
         '''

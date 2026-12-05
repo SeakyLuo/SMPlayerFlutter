@@ -6,8 +6,10 @@ import '../library/data/library_repository.dart';
 import '../remote/music_source_providers.dart';
 import '../remote/music_share_models.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
 import '../remote/music_share_access.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqlite3/sqlite3.dart' show SqlError, SqliteException;
 import 'package:smplayer_flutter/src/app/undoable_notification.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
@@ -116,7 +118,8 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
   bool showQueueUpdatedNotification = true,
 }) async {
   final previousSongIds = effectiveNowPlayingSongIds(ref, persistedSongIds);
-  final container = ProviderScope.containerOf(ref.context, listen: false);
+  final context = ref.context;
+  final container = ProviderScope.containerOf(context, listen: false);
   final MediaControlController controller =
       mediaController ?? ref.read(mediaControlControllerProvider);
   final previousMediaState = controller.state;
@@ -145,8 +148,14 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
     progressSeconds: progressSeconds,
     autoplay: autoplay,
   );
-  await _updateRecentQueueHistory(container, await persistQueue);
-  if (!showQueueUpdatedNotification ||
+  final saved = await _updateRecentQueueHistory(
+    container,
+    context,
+    i18n,
+    persistQueue,
+  );
+  if (!saved ||
+      !showQueueUpdatedNotification ||
       !queueChanged ||
       previousSongIds.isEmpty ||
       replaceRevision != _replaceQueueRevision ||
@@ -174,15 +183,36 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
           autoplay: previousMediaState.isPlaying,
         );
       }
-      await _updateRecentQueueHistory(container, await restoreQueue);
+      await _updateRecentQueueHistory(container, context, i18n, restoreQueue);
     },
   );
 }
 
-Future<void> _updateRecentQueueHistory(
+Future<bool> _updateRecentQueueHistory(
   ProviderContainer container,
-  RecentNowPlayingSnapshot? history,
+  BuildContext context,
+  SmPlayerI18n i18n,
+  Future<RecentNowPlayingSnapshot?> pendingHistory,
 ) async {
+  final RecentNowPlayingSnapshot? history;
+  try {
+    history = await pendingHistory;
+  } on SqliteException catch (error, stack) {
+    if (error.resultCode != SqlError.SQLITE_BUSY &&
+        error.resultCode != SqlError.SQLITE_LOCKED) {
+      rethrow;
+    }
+    SystemLog.error('Could not persist the playback queue', error, stack);
+    if (context.mounted) {
+      unawaited(
+        showAppNotification(
+          context: context,
+          message: i18n.t('song.updateFailed'),
+        ),
+      );
+    }
+    return false;
+  }
   if (history != null &&
       container.exists(recentPageDataProvider) &&
       container.read(selectedLibraryDataSourceProvider).source.deviceId ==
@@ -191,6 +221,7 @@ Future<void> _updateRecentQueueHistory(
         .read(recentPageDataProvider.notifier)
         .updateQueueHistory(history);
   }
+  return true;
 }
 
 Future<QueuePlayResult> playQueueIndex({

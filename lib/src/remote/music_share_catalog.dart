@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'package:sqlite3/sqlite3.dart';
 
+import '../library/data/library_database_service.dart';
 import '../library/data/library_models.dart';
 import '../library/data/library_playlist_service.dart';
 import '../library/data/library_snapshot_service.dart';
@@ -36,7 +36,11 @@ Future<void> importMusicShareCatalog(
     replace,
     removedSongIds,
   );
-  return LibrarySnapshotService.runIfCurrent(operation.run, isCurrent);
+  return LibrarySnapshotService.runWriteIfCurrent(
+    databasePath,
+    operation.run,
+    isCurrent,
+  );
 }
 
 class _CatalogImport {
@@ -54,7 +58,7 @@ class _CatalogImport {
   final List<int> removedSongIds;
 
   void run() {
-    final db = sqlite3.open(databasePath);
+    final db = LibraryDatabaseService.openQueuedWriteDatabase(databasePath);
     try {
       db.execute('BEGIN IMMEDIATE');
       final paths = {

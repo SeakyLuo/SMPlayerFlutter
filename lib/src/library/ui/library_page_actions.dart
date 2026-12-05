@@ -1,3 +1,4 @@
+import '../data/library_playlist_service.dart';
 import '../data/library_source.dart';
 import 'package:smplayer_flutter/src/remote/music_share_models.dart';
 import 'package:smplayer_flutter/src/remote/music_share_access.dart';
@@ -452,29 +453,37 @@ Future<void> createPlaylistWithSongs({
   }
 }
 
-Future<LibraryPlaylist> createPlaylistAndSync({
+Future<void> createPlaylistAndSync({
   required BuildContext context,
   required WidgetRef ref,
   required SmPlayerI18n i18n,
   required String name,
   required List<int> songIds,
 }) async {
-  final playlist = await ref
-      .read(libraryRepositoryProvider)
-      .createPlaylist(
-        name,
-        songIds,
-        LibrarySource.fromDevice(activeMusicShareAccess!.selectedSource),
+  try {
+    final playlist = await ref
+        .read(libraryRepositoryProvider)
+        .createPlaylist(
+          name,
+          songIds,
+          LibrarySource.fromDevice(activeMusicShareAccess!.selectedSource),
+        );
+    _patchPlaylistMutation(ref, playlist);
+    if (context.mounted) {
+      showPlaylistCreatedNotification(
+        context: context,
+        i18n: i18n,
+        playlist: playlist,
       );
-  _patchPlaylistMutation(ref, playlist);
-  if (context.mounted) {
-    showPlaylistCreatedNotification(
-      context: context,
-      i18n: i18n,
-      playlist: playlist,
-    );
+    }
+  } on PlaylistNameConflict {
+    if (context.mounted) {
+      showAppNotification(
+        context: context,
+        message: i18n.t('playlists.nameUsed'),
+      );
+    }
   }
-  return playlist;
 }
 
 void showPlaylistCreatedNotification({

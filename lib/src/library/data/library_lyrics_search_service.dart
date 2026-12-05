@@ -87,7 +87,10 @@ class LibraryLyricsSearchService {
     final normalizedQuery = _normalizeQuery(query);
     if (normalizedQuery.runes.length < 2)
       return const LibraryLyricsSearchPage(matches: [], totalCount: 0);
-    final db = database.openInitializedLibraryDatabase(File(databasePath));
+    final db = LibraryDatabaseService.openDatabase(
+      databasePath,
+      mode: OpenMode.readOnly,
+    );
     try {
       db.createFunction(
         functionName: 'lyrics_rank',
@@ -529,7 +532,7 @@ class LibraryLyricsSearchService {
   ) {
     final db = LibraryDatabaseService.openQueuedWriteDatabase(databasePath);
     try {
-      db.execute('BEGIN');
+      db.execute('BEGIN IMMEDIATE');
       try {
         final placeholders = List.filled(rows.length, '?').join(', ');
         db.execute(

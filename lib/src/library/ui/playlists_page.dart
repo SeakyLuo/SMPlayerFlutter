@@ -116,11 +116,9 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
   }
 
   Future<void> _recordBrowse(int playlistId) async {
-    final recentBrowses = ref.read(recentBrowsesProvider.notifier);
-    final entry = await ref
-        .read(libraryRepositoryProvider)
-        .recordRecentBrowse(RecentBrowseType.playlist, '$playlistId');
-    await recentBrowses.record(entry);
+    await ref
+        .read(recentBrowsesProvider.notifier)
+        .recordBrowse(RecentBrowseType.playlist, '$playlistId');
   }
 
   @override

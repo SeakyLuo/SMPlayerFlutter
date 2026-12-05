@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:isolate';
 
 import 'library_browse_history_service.dart';
@@ -19,23 +20,25 @@ class LibrarySnapshotService {
   static Database openReadDatabase(String path) =>
       LibraryDatabaseService.openDatabase(path, mode: OpenMode.readOnly);
 
-  static Future<T> run<T>(T Function() operation) {
-    final result = _pending.then((_) => Isolate.run(operation));
+  static Future<T> run<T>(T Function() operation) =>
+      _schedule(() => Isolate.run(operation));
+
+  static Future<T> runWrite<T>(String path, FutureOr<T> Function() operation) =>
+      _schedule(() => LibraryDatabaseService.runWrite(path, operation));
+
+  static Future<T> _schedule<T>(Future<T> Function() operation) {
+    final result = _pending.then((_) => operation());
     _pending = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
     return result;
   }
 
-  static Future<void> runIfCurrent(
+  static Future<void> runWriteIfCurrent(
+    String path,
     void Function() operation,
     bool Function() isCurrent,
-  ) {
-    final result = _pending.then<void>((_) async {
-      if (!isCurrent()) return;
-      await Isolate.run(operation);
-    });
-    _pending = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return result;
-  }
+  ) => _schedule(
+    () => LibraryDatabaseService.runWriteIfCurrent(path, operation, isCurrent),
+  );
 
   static Future<void> waitForPendingOperations() => _pending;
 

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import '../../remote/music_share_models.dart';
+import 'library_database_service.dart';
 
 class SongFileRelocation {
   const SongFileRelocation({
@@ -38,32 +39,41 @@ class LibraryFileRelocationService {
         paths.add((old, p.withoutExtension(target) + extension));
       }
     }
-    final db = sqlite3.open(database.path);
-    try {
-      final folders = db.select('SELECT Id, Path FROM Folder WHERE State = 1');
-      final oldFolder =
-          folders.where((row) => row['Path'] == p.dirname(source)).firstOrNull;
-      final result = SongFileRelocation(
-        songId: songId,
-        paths: paths,
-        oldFolderId: oldFolder == null ? 0 : oldFolder['Id'] as int,
-        newFolderId: folderId,
-      );
-      await _apply(db, result, undo: false);
-      return result;
-    } finally {
-      db.dispose();
-    }
+    return LibraryDatabaseService.runWrite(database.path, () async {
+      final db = LibraryDatabaseService.openQueuedWriteDatabase(database.path);
+      try {
+        final folders = db.select(
+          'SELECT Id, Path FROM Folder WHERE State = 1',
+        );
+        final oldFolder =
+            folders
+                .where((row) => row['Path'] == p.dirname(source))
+                .firstOrNull;
+        final result = SongFileRelocation(
+          songId: songId,
+          paths: paths,
+          oldFolderId: oldFolder == null ? 0 : oldFolder['Id'] as int,
+          newFolderId: folderId,
+        );
+        await _apply(db, result, undo: false);
+        return result;
+      } finally {
+        db.dispose();
+      }
+    });
   }
 
-  Future<void> undo(File database, SongFileRelocation result) async {
-    final db = sqlite3.open(database.path);
-    try {
-      await _apply(db, result, undo: true);
-    } finally {
-      db.dispose();
-    }
-  }
+  Future<void> undo(File database, SongFileRelocation result) =>
+      LibraryDatabaseService.runWrite(database.path, () async {
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          database.path,
+        );
+        try {
+          await _apply(db, result, undo: true);
+        } finally {
+          db.dispose();
+        }
+      });
 
   Future<void> _apply(
     Database db,

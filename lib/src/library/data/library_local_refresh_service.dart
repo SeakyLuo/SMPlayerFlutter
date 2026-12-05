@@ -100,7 +100,10 @@ class LibraryLocalRefreshService
       throw StateError('Folder not found: $rootPath');
     }
 
-    final db = sqlite3.open(databaseFile.path);
+    final db = LibraryDatabaseService.openDatabase(
+      databaseFile.path,
+      mode: OpenMode.readOnly,
+    );
     try {
       final settings = _readService.readLibrarySettings(db);
       final hiddenPaths = _hiddenStorageService.readActiveHiddenStoragePaths(
