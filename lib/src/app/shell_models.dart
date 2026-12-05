@@ -11,6 +11,8 @@ class SmPlayerShellMetrics {
   const SmPlayerShellMetrics._();
 
   static const playerHeight = 120.0;
+  static const mobilePlayerHeight = 84.0;
+  static const compactPlayerBreakpoint = 800.0;
   static const playerTopRadius = 18.0;
   static const sidebarWidth = 320.0;
   static const collapsedSidebarWidth = 78.0;

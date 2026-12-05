@@ -150,7 +150,6 @@ class MusicShareController extends ChangeNotifier
         onNetworkError: _requestConnectionRecovery,
         isCurrent: (peer) => !_disposed && peers.contains(peer),
       );
-  bool get selectedPlaylistsLoaded => _playlistClient.hasLoaded(selectedSource);
   bool get selectedPlaylistsLoading =>
       !_initialConnectionDone || _peerSyncs.containsKey(selectedSource);
   List<LibraryPlaylist> get selectedPlaylists =>

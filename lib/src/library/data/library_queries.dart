@@ -40,6 +40,7 @@ class LibraryDataQuery {
     this.order = MusicLibrarySortCriterion.title,
     this.descending = false,
     this.libraryIndex = LibraryIndex.standard,
+    this.includeDirectoryQuickJump = false,
     this.relevance = false,
     this.substringSearch = false,
     this.unknownArtist = '',
@@ -52,6 +53,7 @@ class LibraryDataQuery {
   final MusicLibrarySortCriterion order;
   final bool descending;
   final LibraryIndex libraryIndex;
+  final bool includeDirectoryQuickJump;
   final bool relevance;
   final bool substringSearch;
   final String unknownArtist, unknownAlbum;
@@ -74,6 +76,7 @@ class LibraryDataQuery {
     order: order ?? this.order,
     descending: descending ?? this.descending,
     libraryIndex: libraryIndex,
+    includeDirectoryQuickJump: includeDirectoryQuickJump,
     album: album,
     folder: folder,
     artists: artists,
@@ -116,6 +119,7 @@ class LibraryDataQuery {
         order != other.order ||
         descending != other.descending ||
         libraryIndex != other.libraryIndex ||
+        includeDirectoryQuickJump != other.includeDirectoryQuickJump ||
         source != other.source ||
         album != other.album ||
         folder != other.folder ||
@@ -155,7 +159,13 @@ class LibraryDataQuery {
     useSongIds,
     anchorSongId,
     relevance,
-    Object.hash(substringSearch, unknownArtist, unknownAlbum, libraryIndex),
+    Object.hash(
+      substringSearch,
+      unknownArtist,
+      unknownAlbum,
+      libraryIndex,
+      includeDirectoryQuickJump,
+    ),
     offset,
     limit,
     text,

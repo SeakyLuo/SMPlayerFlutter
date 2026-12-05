@@ -358,16 +358,14 @@ class _FolderCardActions extends StatelessWidget {
             tooltip: i18n.t('local.gridFolderPlayInfo', {'name': folder.name}),
             icon: const SmPlayerPlayIcon(size: 20, color: Colors.white),
             onPressed:
-                folder.subtreeSongIds.isEmpty
-                    ? null
-                    : () => onPlayFolder(folder),
+                folder.songCount == 0 ? null : () => onPlayFolder(folder),
           ),
           const SizedBox(width: 10),
           ArtworkFloatingActionButton(
             tooltip: i18n.t('context.addToPlaylist'),
             icon: const Icon(FluentIcons.add_20_regular),
             onPressed:
-                folder.subtreeSongIds.isEmpty
+                folder.songCount == 0
                     ? null
                     : () => _invokeAtButtonBottom(
                       context,

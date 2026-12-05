@@ -6,7 +6,10 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -15,6 +18,7 @@ import 'package:smplayer_flutter/src/app/exit_fullscreen_icon.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
 import 'package:smplayer_flutter/src/app/svg_icon.dart';
+import 'package:smplayer_flutter/src/app/text_icon_button.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/ui/menu_flyout.dart';
@@ -34,13 +38,14 @@ part 'media_control_volume.dart';
 part 'media_control_compact.dart';
 part 'media_control_menus.dart';
 part 'media_control_track.dart';
+part 'media_control_queue_wheel.dart';
 part 'media_control_utility.dart';
 part 'media_control_progress.dart';
 part 'media_control_buttons.dart';
 part 'media_control_artwork.dart';
 part 'media_control_colors.dart';
 
-const _playerCompactBreakpoint = 800.0;
+const _playerCompactBreakpoint = SmPlayerShellMetrics.compactPlayerBreakpoint;
 const _playerCondensedUtilityBreakpoint = 1200.0;
 const _artworkColorMinValue = 10;
 const _artworkColorMaxValue = 205;
@@ -175,6 +180,7 @@ class MediaControl extends StatefulWidget {
     this.onArtworkError,
     this.leadingBuilder,
     this.onMoreClick,
+    this.mobileBottomBar = false,
   });
 
   final MediaControlTrack track;
@@ -236,6 +242,7 @@ class MediaControl extends StatefulWidget {
   final VoidCallback? onArtworkError;
   final MediaControlLeadingBuilder? leadingBuilder;
   final ValueChanged<BuildContext>? onMoreClick;
+  final bool mobileBottomBar;
 
   @override
   State<MediaControl> createState() => _MediaControlState();
@@ -370,7 +377,10 @@ class _MediaControlState extends State<MediaControl> {
         ).t('nowPlaying.quickPlay');
         final clampedVolume = clampVolumeValue(volume);
         final transportDisabled = disabled || emptyTrack;
-        final playerPadding = mediaControlPlayerPadding(constraints.maxWidth);
+        final playerPadding =
+            widget.mobileBottomBar
+                ? const EdgeInsets.fromLTRB(12, 6, 12, 5)
+                : mediaControlPlayerPadding(constraints.maxWidth);
         final sideWidth = mediaControlPlayerSideWidth(
           constraints.maxWidth,
           contentWidth: constraints.maxWidth - playerPadding.horizontal,
@@ -381,7 +391,10 @@ class _MediaControlState extends State<MediaControl> {
         final randomPlaySubmenu = _resolveRandomPlaySubmenu(context);
 
         return SizedBox(
-          height: SmPlayerShellMetrics.playerHeight,
+          height:
+              widget.mobileBottomBar
+                  ? SmPlayerShellMetrics.mobilePlayerHeight
+                  : SmPlayerShellMetrics.playerHeight,
           child:
               compact
                   ? MediaControlPlayerFrame(
@@ -392,6 +405,7 @@ class _MediaControlState extends State<MediaControl> {
                       child: _CompactMediaControlLayout(
                         leading: leading,
                         onMoreClick: onMoreClick,
+                        mobileBottomBar: widget.mobileBottomBar,
                         narrow: narrowCompact,
                         track: track,
                         disabled: transportDisabled,

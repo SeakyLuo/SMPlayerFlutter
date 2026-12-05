@@ -23,6 +23,8 @@ class _MediaProgressSlider extends StatelessWidget {
     this.thumbColor,
     this.thumbShadow,
     this.overlayColor,
+    this.thumbRadius = _mediaSliderThumbRadius,
+    this.inputHeight = _mediaSliderInputHeight,
   });
 
   final double value;
@@ -36,6 +38,8 @@ class _MediaProgressSlider extends StatelessWidget {
   final Color? thumbColor;
   final BoxShadow? thumbShadow;
   final Color? overlayColor;
+  final double thumbRadius;
+  final double inputHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +61,7 @@ class _MediaProgressSlider extends StatelessWidget {
         trackHeight: _mediaSliderTrackHeight,
         trackShape: const _MediaProgressTrackShape(),
         thumbShape: _mediaSliderThumbShape(
-          radius: _mediaSliderThumbRadius,
+          radius: thumbRadius,
           shadow: thumbShadow,
         ),
         overlayShape: const RoundSliderOverlayShape(
@@ -83,7 +87,7 @@ class _MediaProgressSlider extends StatelessWidget {
     );
     return Center(
       child: SizedBox(
-        height: _mediaSliderInputHeight,
+        height: inputHeight,
         child: Semantics(
           label: _mediaControlI18n(context).t('player.trackProgress'),
           value: formatDuration(max > 0 ? value.clamp(0, max).toDouble() : 0),

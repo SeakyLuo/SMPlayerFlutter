@@ -9,6 +9,7 @@ class LibraryDirectoryWindows
     extends
         AutoDisposeFamilyAsyncNotifier<LibraryContentData, LibraryDataQuery> {
   final _windows = <(String, int), Map<int, LibrarySong>>{};
+  Map<String, int> _quickJumpOffsets = const {};
   var _generation = 0;
   final _requests = <(String, int), Future<void>>{};
   var _visible = <(String, int)>[];
@@ -25,8 +26,10 @@ class LibraryDirectoryWindows
     _windows.clear();
     _requests.clear();
     _visible = [];
+    _quickJumpOffsets = const {};
     final page = await ref.read(libraryRepositoryProvider).queryLibrary(query);
     if (generation == _generation) {
+      _quickJumpOffsets = page.quickJumpOffsets;
       for (final entry in query.directWindows.entries)
         _windows[(entry.key, entry.value)] =
             page.folderSongRows[entry.key] ?? const {};
@@ -64,6 +67,7 @@ class LibraryDirectoryWindows
                   directWindows: missing,
                   order: arg.order,
                   descending: arg.descending,
+                  libraryIndex: arg.libraryIndex,
                   text: arg.text,
                 ),
               );
@@ -81,6 +85,7 @@ class LibraryDirectoryWindows
           for (final entry in _windows.entries)
             rows.putIfAbsent(entry.key.$1, () => {}).addAll(entry.value);
           final next = page.withPage(
+            quickJumpOffsets: _quickJumpOffsets,
             folderSongRows: rows,
             songs: rows.values.expand((rows) => rows.values).toList(),
           );

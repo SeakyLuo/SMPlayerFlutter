@@ -1,4 +1,3 @@
-import '../../playback/playlist_control.dart';
 import 'package:flutter/rendering.dart';
 import 'library_scope_access.dart';
 import 'package:path/path.dart' as p;
@@ -225,6 +224,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       _remoteDirectoryActive = true;
     }
     final i18nValue = ref.watch(smPlayerI18nProvider);
+    final i18n = i18nValue.valueOrNull;
+    if (i18n == null) {
+      return const LocalPageScaffold(child: SmPlayerLoadingState());
+    }
     final contextValue = ref.watch(
       libraryPageQueryProvider(
         const LibraryDataQuery(LibraryQueryKind.context),
@@ -249,13 +252,18 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         _remote
             ? '$remoteMusicScheme://$_source'
             : contextValue.requireValue.rootPath;
-    final current = getLocalFolderAbsolutePath(widget.currentRelativePath, root);
+    final current = getLocalFolderAbsolutePath(
+      widget.currentRelativePath,
+      root,
+    );
     final directoryQuery = LibraryDataQuery(
       LibraryQueryKind.folders,
       source: _source,
       directWindows: {current: 0},
       order: _directoryOrder,
       descending: _sortMode == LocalSortMode.reverse,
+      libraryIndex: i18n.libraryIndex,
+      includeDirectoryQuickJump: true,
       text: widget.searchQuery,
     );
     _windowQuery = directoryQuery;
@@ -332,15 +340,6 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _revealLocatedSong(songLocation);
       });
-    }
-
-    if (i18nValue.isLoading) {
-      return const LocalPageScaffold(child: SmPlayerLoadingState());
-    }
-
-    final i18n = i18nValue.valueOrNull;
-    if (i18n == null) {
-      return const LocalPageScaffold(child: SmPlayerLoadingState());
     }
 
     return snapshotValue.when(

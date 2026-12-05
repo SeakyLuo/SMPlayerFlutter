@@ -7,7 +7,13 @@ class PopupDialogTextField extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.enabled = true,
+    this.outlined = false,
+    this.obscureText = false,
+    this.suffixIcon,
     this.placeholder,
+    this.keyboardType,
+    this.autofillHints,
+    this.inputFormatters,
     this.errorText = '',
     this.onChanged,
     this.onSubmitted,
@@ -18,7 +24,13 @@ class PopupDialogTextField extends StatelessWidget {
   final FocusNode? focusNode;
   final bool autofocus;
   final bool enabled;
+  final bool outlined;
+  final bool obscureText;
+  final Widget? suffixIcon;
   final String? placeholder;
+  final TextInputType? keyboardType;
+  final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
   final String errorText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -32,9 +44,14 @@ class PopupDialogTextField extends StatelessWidget {
       focusNode: focusNode,
       autofocus: autofocus,
       enabled: enabled,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      autofillHints: autofillHints,
+      inputFormatters: inputFormatters,
       style: TextStyle(color: colors.textStrong, fontSize: 15, height: 1.2),
       decoration: InputDecoration(
         hintText: placeholder,
+        suffixIcon: suffixIcon,
         hintStyle: TextStyle(color: colors.textMuted.withValues(alpha: 0.7)),
         errorText: errorText.isEmpty ? null : errorText,
         filled: true,
@@ -45,6 +62,13 @@ class PopupDialogTextField extends StatelessWidget {
           borderSide: BorderSide.none,
           borderRadius: BorderRadius.circular(8),
         ),
+        enabledBorder:
+            outlined
+                ? OutlineInputBorder(
+                  borderSide: BorderSide(color: colors.border),
+                  borderRadius: BorderRadius.circular(8),
+                )
+                : null,
         focusedBorder: OutlineInputBorder(
           borderSide: BorderSide(color: colors.focusRing, width: 3),
           borderRadius: BorderRadius.circular(8),

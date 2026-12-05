@@ -47,9 +47,7 @@ class ShellWorkspaceHost extends StatelessWidget {
       left: layout.shellSidebarWidth,
       top: layout.workspaceTop,
       right: 0,
-      bottom:
-          SmPlayerShellMetrics.playerHeight -
-          SmPlayerShellMetrics.playerTopRadius,
+      bottom: layout.playerHeight - SmPlayerShellMetrics.playerTopRadius,
       child: workspaceContent,
     );
   }

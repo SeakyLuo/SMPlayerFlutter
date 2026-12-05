@@ -202,6 +202,7 @@ Future<QueuePlayResult> playQueueIndex({
   MediaControlController? mediaController,
   double progressSeconds = 0,
   bool autoplay = true,
+  bool restoringSession = false,
 }) {
   return playQueueIndexFromSongs(
     ref: ref,
@@ -212,6 +213,7 @@ Future<QueuePlayResult> playQueueIndex({
     mediaController: mediaController,
     progressSeconds: progressSeconds,
     autoplay: autoplay,
+    restoringSession: restoringSession,
   );
 }
 
@@ -224,6 +226,7 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
   MediaControlController? mediaController,
   double progressSeconds = 0,
   bool autoplay = true,
+  bool restoringSession = false,
 }) async {
   final revision = ++_playMetadataRevision;
   final context = ref.context;
@@ -250,9 +253,13 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
       return QueuePlayResult.superseded;
     }
     final loaded = await repository.getLibrarySongs(songIds: ids);
-    if (revision != _playMetadataRevision || !context.mounted)
+    if (revision != _playMetadataRevision || !context.mounted) {
       return QueuePlayResult.superseded;
+    }
     await container.read(libraryLoadedDataProvider.notifier).addSongs(loaded);
+    if (revision != _playMetadataRevision || !context.mounted) {
+      return QueuePlayResult.superseded;
+    }
     final song =
         loaded.where((song) => song.id == songIds[queueIndex]).firstOrNull;
     if (song == null || !song.isActive) {
@@ -269,10 +276,12 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
         'Playback unavailable: device=${peer.name}; address=${peer.address}; '
         'status=${peer.status.name}',
       );
-      showAppNotification(
-        context: context,
-        message: i18n.t('share.playbackDeviceOffline', {'name': peer.name}),
-      );
+      if (!restoringSession) {
+        showAppNotification(
+          context: context,
+          message: i18n.t('share.playbackDeviceOffline', {'name': peer.name}),
+        );
+      }
       return QueuePlayResult.unavailable;
     }
     controller.playTrack(

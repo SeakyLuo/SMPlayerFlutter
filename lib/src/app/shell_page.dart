@@ -641,6 +641,8 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
                 _playPreviousFromCurrentQueue(forcePrevious: true);
               },
               onNext: _playNextFromCurrentQueue,
+              onSelectQueueWheelItem:
+                  (item) => unawaited(_playQueueWheelItem(item)),
               onToggleShuffle: _toggleShufflePlayback,
               onToggleDesktopLyrics: _toggleDesktopLyricsFromPlatform,
               onToggleFavorite: _togglePlayerFavorite,

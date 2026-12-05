@@ -126,9 +126,13 @@ Map<String, Map<int, LibrarySong>> _readDirectoryWindows(
   db.createCollation(
     name: 'library_text',
     function:
-        (a, b) => (keys[a!] ??= buildArtistTextSortKey(a)).compareTo(
-          keys[b!] ??= buildArtistTextSortKey(b),
-        ),
+        (a, b) => (keys[a!] ??= buildArtistTextSortKey(
+              a,
+              index: query.libraryIndex,
+            ))
+            .compareTo(
+              keys[b!] ??= buildArtistTextSortKey(b, index: query.libraryIndex),
+            ),
   );
   registerLibraryTimeSql(db);
   final column = switch (query.order) {
@@ -170,4 +174,47 @@ Map<String, Map<int, LibrarySong>> _readDirectoryWindows(
         byId[row['Id']]!;
   }
   return result;
+}
+
+Map<String, int> _readDirectoryQuickJump(Database db, LibraryDataQuery query) {
+  final keys = libraryQuickJumpKeys(index: query.libraryIndex);
+  db.createFunction(
+    functionName: 'library_bucket',
+    argumentCount: const AllowedArgumentCount(1),
+    deterministic: true,
+    function:
+        (values) => getArtistQuickJumpBucket(
+          values.single as String,
+          index: query.libraryIndex,
+        ),
+  );
+  final column = switch (query.order) {
+    MusicLibrarySortCriterion.title => 'Music.Name',
+    MusicLibrarySortCriterion.artist => 'Music.Artist',
+    MusicLibrarySortCriterion.album => 'Music.Album',
+    _ => "''",
+  };
+  final rows = db.select(
+    '''WITH $_directoryArtistTexts
+    SELECT library_bucket($column) AS bucket, COUNT(*) AS songs
+    ${_directorySearchFrom(query.text)}
+    WHERE Music.State = 1 AND song_directory(Path) = ? ${_directorySearchFilter(query.text)}
+    GROUP BY bucket''',
+    [
+      query.directWindows.keys.single,
+      if (query.text.isNotEmpty) query.text.toLowerCase(),
+    ],
+  );
+  final counts = {
+    for (final row in rows) row['bucket'] as String: row['songs'] as int,
+  };
+  final offsets = <String, int>{};
+  var offset = 0;
+  for (final key in query.descending ? keys.reversed : keys) {
+    if (counts[key] case final count?) {
+      offsets[key] = offset;
+      offset += count;
+    }
+  }
+  return offsets;
 }

@@ -306,29 +306,23 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
                               fontSize: 16,
                             ),
                           ),
-                          const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const SizedBox.square(
-                                dimension: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
+                          const SizedBox(height: 16),
+                          const SizedBox.square(
+                            dimension: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(height: 10),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 320),
+                            child: Text(
+                              i18n.t('share.waitingApprovalHint'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: colors.textMuted,
+                                fontSize: 14,
+                                height: 1.5,
                               ),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                child: Text(
-                                  i18n.t('share.waitingApprovalHint'),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: colors.textMuted,
-                                    fontSize: 14,
-                                    height: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                           const SizedBox(height: 24),
                           PopupDialogActionButton(

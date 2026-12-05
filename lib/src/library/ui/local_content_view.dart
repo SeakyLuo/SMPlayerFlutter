@@ -1,4 +1,6 @@
 import 'local_demand_song.dart';
+import '../../playback/playlist_control.dart';
+import 'local_page_quick_jump.dart';
 import 'dart:async';
 import '../../app/smplayer_auto_hide_scrollbar.dart';
 import 'library_song_placeholder.dart';
@@ -29,7 +31,6 @@ class LocalContentView extends StatelessWidget {
     required this.showLocalSectionHeaders,
     required this.foldersExpanded,
     required this.songsExpanded,
-    required this.showSongQuickJump,
     required this.songQuickJumpBasisName,
     required this.songQuickJumpMap,
     required this.sortMode,
@@ -60,7 +61,6 @@ class LocalContentView extends StatelessWidget {
     required this.onAddSong,
     required this.onOpenSongMenu,
     required this.onJumpToSongKey,
-    this.reserveSongQuickJumpSpace = false,
     this.scrollController,
     this.locatedSongId,
     this.songRows = const {},
@@ -87,8 +87,6 @@ class LocalContentView extends StatelessWidget {
   final bool showLocalSectionHeaders;
   final bool foldersExpanded;
   final bool songsExpanded;
-  final bool showSongQuickJump;
-  final bool reserveSongQuickJumpSpace;
   final String songQuickJumpBasisName;
   final Map<String, int> songQuickJumpMap;
   final LocalSortMode sortMode;
@@ -203,7 +201,7 @@ class LocalContentView extends StatelessWidget {
       onMenu: (position) => onOpenSongMenu(song, position),
     );
 
-    return SmPlayerAutoHideScrollbar(
+    final scrollView = SmPlayerAutoHideScrollbar(
       controller: scrollController!,
       child: CustomScrollView(
         controller: scrollController,
@@ -255,16 +253,19 @@ class LocalContentView extends StatelessWidget {
           if (totalSongs > 0)
             const SliverToBoxAdapter(child: SizedBox(height: 18)),
           if (isCompactLayout)
-            SliverList.builder(
+            SliverFixedExtentList.builder(
               key: songSliverKey,
+              itemExtent:
+                  PlaylistControlItemMetrics.rowHeight(
+                    MediaQuery.sizeOf(context).width,
+                  ) +
+                  1,
               itemCount: totalSongs,
               itemBuilder: (context, index) {
                 onAccessSong(index);
                 final song = songRows[index];
                 if (song == null) {
-                  return LibrarySongPlaceholder(
-                    height: index == totalSongs - 1 ? 78 : 79,
-                  );
+                  return const LibrarySongPlaceholder();
                 }
                 return songContent(song, index);
               },
@@ -286,6 +287,22 @@ class LocalContentView extends StatelessWidget {
           const SliverToBoxAdapter(child: SizedBox(height: 80)),
         ],
       ),
+    );
+    if (songQuickJumpMap.isEmpty) return scrollView;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LocalSongQuickJump(
+          basisName: songQuickJumpBasisName,
+          enabledKeys: songQuickJumpMap,
+          i18n: i18n,
+          visible: true,
+          onJump: onJumpToSongKey,
+          compact: isCompactLayout,
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: scrollView),
+      ],
     );
   }
 }

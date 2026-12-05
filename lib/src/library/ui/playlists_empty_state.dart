@@ -6,16 +6,12 @@ class _PlaylistsEmptyState extends StatelessWidget {
     required this.message,
     required this.searching,
     required this.onAction,
-    this.actionLabel,
-    this.actionIcon,
   });
 
   final String title;
   final String message;
   final bool searching;
   final VoidCallback? onAction;
-  final String? actionLabel;
-  final IconData? actionIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -65,18 +61,15 @@ class _PlaylistsEmptyState extends StatelessWidget {
                         const SizedBox(height: 24),
                         if (onAction != null)
                           PopupDialogActionButton(
-                            label:
-                                actionLabel ??
-                                i18n.t(
-                                  searching
-                                      ? 'common.clearSearch'
-                                      : 'playlists.createNew',
-                                ),
+                            label: i18n.t(
+                              searching
+                                  ? 'common.clearSearch'
+                                  : 'playlists.createNew',
+                            ),
                             icon:
-                                actionIcon ??
-                                (searching
+                                searching
                                     ? FluentIcons.dismiss_20_regular
-                                    : FluentIcons.add_20_regular),
+                                    : FluentIcons.add_20_regular,
                             primary: true,
                             height:
                                 Platform.isAndroid || Platform.isIOS ? 48 : 40,

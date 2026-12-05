@@ -109,6 +109,10 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
             query.directWindows.isEmpty
                 ? const <String, Map<int, LibrarySong>>{}
                 : _readDirectoryWindows(db, query);
+        if (query.includeDirectoryQuickJump &&
+            query.directWindows.length == 1) {
+          quickJump = _readDirectoryQuickJump(db, query);
+        }
         final songs =
             query.directWindows.isNotEmpty
                 ? directoryRows.values.expand((rows) => rows.values).toList()

@@ -20,6 +20,8 @@ class _PlayerIconButton extends StatefulWidget {
     this.padding,
     this.iconSize,
     this.holdDuration,
+    this.centerListIcon = false,
+    this.showSecondarySurface = false,
   });
 
   final String tooltip;
@@ -39,6 +41,8 @@ class _PlayerIconButton extends StatefulWidget {
   final double? padding;
   final double? iconSize;
   final Duration? holdDuration;
+  final bool centerListIcon;
+  final bool showSecondarySurface;
 
   @override
   State<_PlayerIconButton> createState() => _PlayerIconButtonState();
@@ -89,6 +93,8 @@ class _PlayerIconButtonState extends State<_PlayerIconButton> {
             ? colors.buttonActiveBackground
             : hovered
             ? hoverBackground
+            : widget.showSecondarySurface
+            ? hoverBackground.withValues(alpha: hoverBackground.a * 0.55)
             : transparentHoverBackground;
     final border =
         widget.primary
@@ -180,6 +186,7 @@ class _PlayerIconButtonState extends State<_PlayerIconButton> {
                             color: color,
                             size: iconSize,
                             hidden: iconHidden,
+                            centerListIcon: widget.centerListIcon,
                           ),
                         ),
                   ],
@@ -199,12 +206,14 @@ class _PlayerButtonIcon extends StatelessWidget {
     required this.color,
     required this.size,
     required this.hidden,
+    this.centerListIcon = false,
   });
 
   final IconData icon;
   final Color? color;
   final double size;
   final bool hidden;
+  final bool centerListIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +248,7 @@ class _PlayerButtonIcon extends StatelessWidget {
     if (icon == _listPlaybackIcon) {
       return Transform.translate(
         key: const ValueKey('MediaControl.PlaybackModeIconAlignment'),
-        offset: const Offset(-0.5, -1),
+        offset: Offset(centerListIcon ? 0 : -0.5, -1),
         child: SmPlayerPlaylistIcon(
           size: size,
           color: resolvedColor,

@@ -95,6 +95,7 @@ extension _LocalPageWindows on _LocalPageState {
             text: widget.searchQuery,
             substringSearch: true,
             order: _directoryOrder,
+            libraryIndex: _windowQuery!.libraryIndex,
             descending: _sortMode == LocalSortMode.reverse,
           ),
         );
@@ -112,6 +113,7 @@ extension _LocalPageWindows on _LocalPageState {
               text: widget.searchQuery,
               substringSearch: true,
               order: _directoryOrder,
+              libraryIndex: _windowQuery!.libraryIndex,
               descending: _sortMode == LocalSortMode.reverse,
             ),
           );
