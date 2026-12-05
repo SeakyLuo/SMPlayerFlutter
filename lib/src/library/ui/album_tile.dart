@@ -52,6 +52,7 @@ class AlbumTile extends StatefulWidget {
     required this.onToggleSelection,
     this.searchQuery = '',
     this.onOpenContextMenu,
+    this.fillWidth = false,
   });
 
   final AlbumTileData album;
@@ -63,6 +64,7 @@ class AlbumTile extends StatefulWidget {
   final VoidCallback onToggleSelection;
   final String searchQuery;
   final FutureOr<void> Function(Offset)? onOpenContextMenu;
+  final bool fillWidth;
 
   @override
   State<AlbumTile> createState() => _AlbumTileState();
@@ -120,9 +122,10 @@ class _AlbumTileState extends State<AlbumTile> {
         child: AnimatedContainer(
           key: const ValueKey('AlbumTile.Container'),
           duration: const Duration(milliseconds: 120),
-          width: 180,
-          constraints: const BoxConstraints(minHeight: 232),
-          padding: const EdgeInsets.all(10),
+          width: widget.fillWidth ? double.infinity : 180,
+          constraints:
+              widget.fillWidth ? null : const BoxConstraints(minHeight: 232),
+          padding: EdgeInsets.all(widget.fillWidth ? 6 : 10),
           decoration: BoxDecoration(
             color:
                 widget.selected
@@ -151,7 +154,13 @@ class _AlbumTileState extends State<AlbumTile> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AlbumArtControl(album: widget.album),
+                  if (widget.fillWidth)
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: AlbumArtControl(album: widget.album),
+                    )
+                  else
+                    AlbumArtControl(album: widget.album),
                   const SizedBox(height: 12),
                   SearchMatchText(
                     text: widget.album.name,

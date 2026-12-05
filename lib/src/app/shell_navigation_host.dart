@@ -77,7 +77,7 @@ class ShellNavigationHost extends ConsumerWidget {
       curve: Curves.easeOutCubic,
       left: 0,
       top: layout.navigationSurfaceTop,
-      bottom: SmPlayerShellMetrics.playerHeight,
+      bottom: layout.playerHeight,
       width: layout.sidebarSurfaceWidth,
       child: ShellNavigationGlassSurface(
         key: SmPlayerShellKeys.sidebar,
@@ -293,7 +293,7 @@ class ShellNavigationPlayerBackdrop extends StatelessWidget {
       left: 0,
       bottom: 0,
       width: layout.sidebarSurfaceWidth,
-      height: SmPlayerShellMetrics.playerHeight,
+      height: layout.playerHeight,
       child: ShellNavigationGlassSurface(
         surface:
             layout.isNavigationOverlaySurface

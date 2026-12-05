@@ -46,15 +46,13 @@ class LibraryLyricsSearchService {
     String folderPath = '',
     int offset = 0,
     MusicLibrarySortCriterion? order,
-  }) => Isolate.run(
-    () => _searchPageSync(
-      _database,
-      databaseFile.path,
-      query,
-      folderPath: folderPath,
-      offset: offset,
-      order: order,
-    ),
+  }) => _searchInBackground(
+    _database,
+    databaseFile.path,
+    query,
+    folderPath: folderPath,
+    offset: offset,
+    order: order,
   );
 
   Future<List<int>> searchSongIds(
@@ -62,18 +60,38 @@ class LibraryLyricsSearchService {
     String text, {
     String folderPath = '',
     MusicLibrarySortCriterion? order,
-  }) async =>
-      (await Isolate.run(
-        () => _searchPageSync(
-          _database,
-          file.path,
-          text,
-          folderPath: folderPath,
-          offset: 0,
-          order: order,
-          idsOnly: true,
-        ),
-      )).songIds;
+  }) async {
+    final page = await _searchInBackground(
+      _database,
+      file.path,
+      text,
+      folderPath: folderPath,
+      offset: 0,
+      order: order,
+      idsOnly: true,
+    );
+    return page.songIds;
+  }
+
+  static Future<LibraryLyricsSearchPage> _searchInBackground(
+    LibraryDatabaseService database,
+    String databasePath,
+    String query, {
+    required String folderPath,
+    required int offset,
+    required MusicLibrarySortCriterion? order,
+    bool idsOnly = false,
+  }) => Isolate.run(
+    () => _searchPageSync(
+      database,
+      databasePath,
+      query,
+      folderPath: folderPath,
+      offset: offset,
+      order: order,
+      idsOnly: idsOnly,
+    ),
+  );
 
   static LibraryLyricsSearchPage _searchPageSync(
     LibraryDatabaseService database,

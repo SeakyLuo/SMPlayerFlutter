@@ -1,4 +1,6 @@
 import '../platform/system_log.dart';
+import '../account/account_service_client.dart';
+import '../account/account_session_controller.dart';
 import '../remote/music_share_background_platform.dart';
 import '../remote/music_share_dialog.dart';
 import '../remote/music_share_access.dart';
@@ -47,6 +49,7 @@ import 'package:smplayer_flutter/src/settings/settings_formatters.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart';
 
 part 'settings_controls.dart';
+part 'settings_account.dart';
 part 'settings_toggle_row.dart';
 part 'settings_port_setting_row.dart';
 part 'batch_add_lyrics_control.dart';

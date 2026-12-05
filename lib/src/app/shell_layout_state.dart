@@ -19,6 +19,7 @@ class ShellLayoutState {
     required this.navigationSurfaceTop,
     required this.navigationContentTopInset,
     required this.headeredPlaylistAppBar,
+    required this.mobileBottomBar,
   });
 
   final String currentPath;
@@ -35,6 +36,12 @@ class ShellLayoutState {
   final double navigationSurfaceTop;
   final double navigationContentTopInset;
   final HeaderedPlaylistAppBarPortalEntry? headeredPlaylistAppBar;
+  final bool mobileBottomBar;
+
+  double get playerHeight =>
+      mobileBottomBar
+          ? SmPlayerShellMetrics.mobilePlayerHeight
+          : SmPlayerShellMetrics.playerHeight;
 
   static ShellLayoutState resolve({
     required String currentPath,
@@ -104,6 +111,8 @@ class ShellLayoutState {
       navigationSurfaceTop: navigationSurfaceTop,
       navigationContentTopInset: minimalTitlebarHeight - navigationSurfaceTop,
       headeredPlaylistAppBar: headeredPlaylistAppBar,
+      mobileBottomBar:
+          mobile && windowWidth <= SmPlayerShellMetrics.compactPlayerBreakpoint,
     );
   }
 }

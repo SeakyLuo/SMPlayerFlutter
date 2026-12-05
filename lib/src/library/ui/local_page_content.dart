@@ -132,12 +132,6 @@ extension _LocalPageContent on _LocalPageState {
               ),
             )
             .toList();
-    final songQuickJumpMap = buildLocalSongQuickJumpMap(
-      currentSongs,
-      _sortMode,
-      currentSortMode,
-      i18n,
-    );
     final mediaState = ref.watch(
       mediaControlControllerProvider.select(
         (controller) => (
@@ -341,18 +335,12 @@ extension _LocalPageContent on _LocalPageState {
                                     showLocalSectionHeaders,
                                 foldersExpanded: _foldersExpanded,
                                 songsExpanded: _songsExpanded,
-                                showSongQuickJump:
-                                    currentSongs.length >= 50 &&
-                                    songQuickJumpMap.length >= 4,
-                                reserveSongQuickJumpSpace:
-                                    currentSongs.length >= 50,
                                 songQuickJumpBasisName:
                                     getLocalSongQuickJumpBasisName(
                                       _sortMode,
-                                      currentSortMode,
                                       i18n,
                                     ),
-                                songQuickJumpMap: songQuickJumpMap,
+                                songQuickJumpMap: snapshot.quickJumpOffsets,
                                 sortMode: _sortMode,
                                 currentSortMode: currentSortMode,
                                 queueSongIds: visibleSongIds,
@@ -385,14 +373,21 @@ extension _LocalPageContent on _LocalPageState {
                                     }),
                                 onPlayFolder: (folder) => _playShuffled(folder),
                                 onAddFolder:
-                                    (folder, position) async => _showAddToMenu(
-                                      position: position,
-                                      songIds: await _folderScopeIds(folder),
-                                      defaultPlaylistName: folder.name,
-                                      playlists: customPlaylists,
-                                      snapshot: snapshot,
-                                      i18n: i18n,
-                                    ),
+                                    (folder, position) =>
+                                        runMusicShareAction(context, () async {
+                                          final ids = await _folderScopeIds(
+                                            folder,
+                                          );
+                                          if (!mounted) return;
+                                          await _showAddToMenu(
+                                            position: position,
+                                            songIds: ids,
+                                            defaultPlaylistName: folder.name,
+                                            playlists: customPlaylists,
+                                            snapshot: snapshot,
+                                            i18n: i18n,
+                                          );
+                                        }),
                                 onRefreshFolder:
                                     (folder) => _refreshFolder(folder, i18n),
                                 onSearchFolder:
@@ -465,10 +460,8 @@ extension _LocalPageContent on _LocalPageState {
                                       i18n: i18n,
                                     ),
                                 onJumpToSongKey:
-                                    (key) => _jumpToSongKey(
-                                      key,
-                                      songQuickJumpMap,
-                                      currentSongs,
+                                    (key) => _scrollToDirectorySong(
+                                      snapshot.quickJumpOffsets[key]!,
                                     ),
                                 scrollController: _scrollController,
                               ),

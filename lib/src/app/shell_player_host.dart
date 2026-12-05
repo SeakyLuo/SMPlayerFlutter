@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../library/ui/local_song_location.dart';
 import '../playback/source_group_play.dart';
+import '../remote/music_share_access.dart';
 import '../remote/music_source_providers.dart';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'package:smplayer_flutter/src/library/ui/music_dialog.dart';
 import 'package:smplayer_flutter/src/playback/media_control.dart';
 import 'package:smplayer_flutter/src/playback/media_control_model.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
+import 'package:smplayer_flutter/src/playback/media_control_track_factory.dart';
 import 'package:smplayer_flutter/src/playback/mini_mode_surface.dart';
 import 'package:smplayer_flutter/src/playback/playback_queue_actions.dart';
 import 'package:smplayer_flutter/src/settings/settings_controller.dart';
@@ -50,6 +52,7 @@ class ShellPlayerHost extends StatelessWidget {
     required this.onPrevious,
     required this.onForcePrevious,
     required this.onNext,
+    required this.onSelectQueueWheelItem,
     required this.onToggleShuffle,
     required this.onToggleDesktopLyrics,
     required this.onToggleFavorite,
@@ -88,6 +91,7 @@ class ShellPlayerHost extends StatelessWidget {
   final bool Function({bool forcePrevious}) onPrevious;
   final VoidCallback onForcePrevious;
   final bool Function() onNext;
+  final ValueChanged<MediaControlQueueWheelItem> onSelectQueueWheelItem;
   final VoidCallback onToggleShuffle;
   final VoidCallback onToggleDesktopLyrics;
   final void Function(WidgetRef ref, LibrarySong song) onToggleFavorite;
@@ -112,7 +116,7 @@ class ShellPlayerHost extends StatelessWidget {
       left: 0,
       right: 0,
       bottom: 0,
-      height: SmPlayerShellMetrics.playerHeight,
+      height: layout.playerHeight,
       child: SizedBox.expand(
         key: SmPlayerShellKeys.reservedPlayer,
         child: Consumer(
@@ -141,6 +145,7 @@ class ShellPlayerHost extends StatelessWidget {
             final snapshot = ref.watch(libraryContentDataProvider).valueOrNull;
             scheduleRestorePlaybackTrack(snapshot);
             final currentSong = resolvePlayerSong(mediaControlState, snapshot);
+            ref.watch(nowPlayingQueueOverrideProvider);
             final playbackIds =
                 snapshot == null ? const <int>[] : playbackSongIds(snapshot);
             final previousButtonRestartsTrack =
@@ -180,6 +185,7 @@ class ShellPlayerHost extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 MediaControl(
+                  mobileBottomBar: layout.mobileBottomBar,
                   track: mediaControlState.track,
                   currentSong: currentSong,
                   nowPlayingSongIds: snapshot?.nowPlaying.songIds ?? const [],
@@ -232,6 +238,7 @@ class ShellPlayerHost extends StatelessWidget {
                       (context, compact) => _ShellPlayerTrackInfo(
                         currentSong: currentSong,
                         compact: compact,
+                        queue: playbackIds,
                         desktopLyricsForSong: desktopLyricsForSong,
                         onArtworkError:
                             currentSong == null
@@ -240,6 +247,7 @@ class ShellPlayerHost extends StatelessWidget {
                                   onArtworkError(currentSong, ref);
                                 },
                         onPressed: onOpenNowPlaying,
+                        onSelectQueueWheelItem: onSelectQueueWheelItem,
                       ),
                   onTogglePlayPause: onTogglePlayPause,
                   onPrevious: onPrevious,
@@ -430,29 +438,69 @@ class _ShellPlayerTrackInfo extends ConsumerWidget {
   const _ShellPlayerTrackInfo({
     required this.currentSong,
     required this.compact,
+    required this.queue,
     required this.desktopLyricsForSong,
     required this.onArtworkError,
     required this.onPressed,
+    required this.onSelectQueueWheelItem,
   });
 
   final LibrarySong? currentSong;
   final bool compact;
+  final List<int> queue;
   final LyricsSnapshot? Function(LibrarySong? song) desktopLyricsForSong;
   final VoidCallback? onArtworkError;
   final VoidCallback onPressed;
+  final ValueChanged<MediaControlQueueWheelItem> onSelectQueueWheelItem;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    final mobileBottomBar = mobile && compact;
     final playback = ref.watch(
       mediaControlControllerProvider.select(
         (controller) => (
           track: controller.state.track,
-          progressSeconds: controller.state.progressSeconds,
-          durationSeconds: controller.state.durationSeconds,
+          progressSeconds: mobile ? 0.0 : controller.state.progressSeconds,
+          durationSeconds: mobile ? 0.0 : controller.state.durationSeconds,
+          queueIndex: controller.state.selectedQueueIndex,
         ),
       ),
     );
-    final mobile = Platform.isAndroid || Platform.isIOS;
+    final currentIndex =
+        mobileBottomBar
+            ? currentPlaybackQueueIndex(
+              queue,
+              playback.track.id,
+              playback.queueIndex ?? -1,
+            )
+            : -1;
+    const wheelRadius = 8;
+    var wheelItems = const <MediaControlQueueWheelItem>[];
+    if (currentIndex >= 0 && queue.length > 1) {
+      final start = (currentIndex - wheelRadius).clamp(0, currentIndex);
+      final end = (currentIndex + wheelRadius + 1).clamp(
+        currentIndex + 1,
+        queue.length,
+      );
+      final query = LibraryDataQuery(
+        LibraryQueryKind.queue,
+        songIds: queue.sublist(start, end),
+        useSongIds: true,
+      );
+      final songs = ref.watch(_playerWheelSongsProvider(query)).valueOrNull;
+      if (songs != null) {
+        final i18n = context.smPlayerI18n;
+        wheelItems = [
+          for (var index = start; index < end; index++)
+            if (index == currentIndex)
+              (queueIndex: index, track: playback.track)
+            else if (songs[queue[index]] case final song?
+                when canPlayLibrarySong(song))
+              (queueIndex: index, track: mediaControlTrackForSong(song, i18n)),
+        ];
+      }
+    }
     final lyricsLine =
         mobile
             ? null
@@ -476,13 +524,30 @@ class _ShellPlayerTrackInfo extends ConsumerWidget {
               onArtworkError: onArtworkError,
               disabled: playback.track.id == null,
               compact: compact,
-              showTrackCopy: mediaControlShowsTrackCopy(constraints.maxWidth),
+              mobileBottomBar: mobileBottomBar,
+              showTrackCopy:
+                  mobileBottomBar ||
+                  mediaControlShowsTrackCopy(constraints.maxWidth),
               onPressed: onPressed,
+              queueWheelItems: wheelItems,
+              currentQueueIndex: currentIndex,
+              onSelectQueueWheelItem: onSelectQueueWheelItem,
             ),
           ),
     );
   }
 }
+
+final _playerWheelSongsProvider = FutureProvider.autoDispose
+    .family<Map<int, LibrarySong>, LibraryDataQuery>((ref, query) async {
+      ref.watch(
+        libraryQueryInvalidationProvider((LibraryQueryKind.queue, 'local')),
+      );
+      final page = await ref
+          .read(libraryRepositoryProvider)
+          .queryLibrary(query);
+      return {for (final song in page.songs) song.id: song};
+    });
 
 class _ShellPlayerDesktopSync extends ConsumerWidget {
   const _ShellPlayerDesktopSync({

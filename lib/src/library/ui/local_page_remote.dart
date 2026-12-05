@@ -13,6 +13,7 @@ LibraryContentData remoteDirectorySnapshot(
     totalSongCount: source.totalSongCount,
     totalDuration: source.totalDuration,
     songRows: source.songRows,
+    quickJumpOffsets: source.quickJumpOffsets,
     folderSongRows: source.folderSongRows,
     folderSummaries: source.folderSummaries,
     songFolderPaths: source.songFolderPaths,

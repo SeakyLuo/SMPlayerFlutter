@@ -36,7 +36,7 @@ extension _SearchPageContent on _SearchPageState {
                   ),
                 ),
           )
-          : const SmPlayerLoadingState();
+          : const SmPlayerLoadingState(shimmer: true);
     final root =
         selectedSource == 'local'
             ? contextValue.requireValue.rootPath
@@ -133,7 +133,7 @@ extension _SearchPageContent on _SearchPageState {
                       message: i18n.t('search.enterKeyword'),
                     ),
                   )
-                  : const SmPlayerLoadingState(),
+                  : const SmPlayerLoadingState(shimmer: true),
         );
       },
       error: (_, _) {

@@ -235,6 +235,7 @@ extension _MusicShareReading on MusicShareController {
                   ], includeInactive: true))[query.anchorSongId]!,
                 ).pathSegments.single,
           if (query.limit != null) 'limit': '${query.limit}',
+          if (query.includeDirectoryQuickJump) 'directoryQuickJump': 'true',
           if (query.albumNames.isNotEmpty)
             'albums': jsonEncode(query.albumNames),
           'text': query.text,

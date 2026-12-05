@@ -17,6 +17,26 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     return _playQueueDirection(forward: true, automatic: automatic);
   }
 
+  Future<void> _playQueueWheelItem(MediaControlQueueWheelItem item) async {
+    final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
+    if (snapshot == null) return;
+    final songIds = _playbackSongIds(snapshot);
+    if (item.queueIndex >= songIds.length ||
+        songIds[item.queueIndex] != item.track.id ||
+        item.queueIndex == _currentQueueIndex(snapshot, songIds)) {
+      return;
+    }
+    ++_queueLoadRevision;
+    await playQueueIndex(
+      ref: ref,
+      snapshot: snapshot,
+      i18n: context.smPlayerI18n,
+      songIds: songIds,
+      queueIndex: item.queueIndex,
+      mediaController: _mediaControlController,
+    );
+  }
+
   bool _playPreviousFromCurrentQueue({bool forcePrevious = false}) {
     final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
     if (snapshot == null) {

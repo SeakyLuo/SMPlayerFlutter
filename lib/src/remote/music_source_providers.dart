@@ -109,18 +109,6 @@ final currentLibraryPlaylistsProvider =
           const [];
     });
 
-final remotePlaylistLoadStateProvider = Provider((ref) {
-  return ref.watch(
-    musicShareProvider.select(
-      (share) => (
-        remote: share.selectedSource != 'local',
-        loading: share.selectedPlaylistsLoading,
-        loaded: share.selectedPlaylistsLoaded,
-      ),
-    ),
-  );
-});
-
 final browsingLibraryPageProvider = Provider.autoDispose
     .family<AsyncValue<LibraryContentData>, LibraryDataQuery>(
       (ref, query) => _browse(ref, query: query),
@@ -156,6 +144,12 @@ AsyncValue<LibraryContentData> _browse(
           ? ref.watch(libraryPageQueryProvider(sourceQuery))
           : ref.watch(libraryPagedQueryProvider(sourceQuery));
   final playlists = ref.watch(currentLibraryPlaylistsProvider);
+  // A retry retains the previous error while the new request is loading.
+  if (libraryValue.isLoading &&
+      libraryValue.hasError &&
+      !libraryValue.hasValue) {
+    return const AsyncLoading();
+  }
   final visibleValue =
       sourceQuery.source != 'local' && libraryValue.hasValue
           ? AsyncData(libraryValue.requireValue)

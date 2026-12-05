@@ -17,6 +17,7 @@ extension _LocalPageSongLocation on _LocalPageState {
                 directFolders: [path],
                 order: _directoryOrder,
                 descending: _sortMode == LocalSortMode.reverse,
+                libraryIndex: query.libraryIndex,
               ),
             );
         final index = ids.indexOf(location.songId);
@@ -31,24 +32,7 @@ extension _LocalPageSongLocation on _LocalPageState {
         if (!mounted || query != _windowQuery) return;
         await WidgetsBinding.instance.endOfFrame;
         if (!mounted || query != _windowQuery) return;
-        final render =
-            _songSliverKey.currentContext!.findRenderObject()! as RenderSliver;
-        final offset =
-            render is RenderSliverGrid
-                ? render.constraints.precedingScrollExtent +
-                    render.gridDelegate
-                        .getLayout(render.constraints)
-                        .getGeometryForChildIndex(index)
-                        .scrollOffset
-                : render.constraints.precedingScrollExtent +
-                    index *
-                        (PlaylistControlItemMetrics.rowHeight(
-                              MediaQuery.sizeOf(context).width,
-                            ) +
-                            1);
-        _scrollController.jumpTo(
-          offset.clamp(0, _scrollController.position.maxScrollExtent),
-        );
+        _scrollToDirectorySong(index);
         await WidgetsBinding.instance.endOfFrame;
         if (!mounted || query != _windowQuery) return;
         final song =
@@ -69,4 +53,21 @@ extension _LocalPageSongLocation on _LocalPageState {
           if (mounted) _updateLocalPageState(() => _locatedSongId = null);
         });
       });
+
+  void _scrollToDirectorySong(int index) {
+    final render =
+        _songSliverKey.currentContext!.findRenderObject()! as RenderSliver;
+    final songOffset =
+        render is RenderSliverGrid
+            ? render.gridDelegate
+                .getLayout(render.constraints)
+                .getGeometryForChildIndex(index)
+                .scrollOffset
+            : index * (render as RenderSliverFixedExtentList).itemExtent;
+    final position = _scrollController.position;
+    final offset = render.constraints.precedingScrollExtent + songOffset;
+    position.jumpTo(
+      offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
+  }
 }

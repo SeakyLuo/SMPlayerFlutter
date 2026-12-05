@@ -18,6 +18,10 @@ class MediaControlTrackInfo extends StatefulWidget {
     this.showTrackCopy = true,
     this.showSurfaceFeedback = true,
     this.decorateSquareAsArtwork = true,
+    this.mobileBottomBar = false,
+    this.queueWheelItems = const [],
+    this.currentQueueIndex = -1,
+    this.onSelectQueueWheelItem,
   });
 
   final MediaControlTrack track;
@@ -32,6 +36,10 @@ class MediaControlTrackInfo extends StatefulWidget {
   final bool showTrackCopy;
   final bool showSurfaceFeedback;
   final bool decorateSquareAsArtwork;
+  final bool mobileBottomBar;
+  final List<MediaControlQueueWheelItem> queueWheelItems;
+  final int currentQueueIndex;
+  final ValueChanged<MediaControlQueueWheelItem>? onSelectQueueWheelItem;
 
   @override
   State<MediaControlTrackInfo> createState() => _MediaControlTrackInfoState();
@@ -63,7 +71,9 @@ class _MediaControlTrackInfoState extends State<MediaControlTrackInfo> {
         widget.compact
             ? double.infinity
             : min(360.0, MediaQuery.sizeOf(context).width * 0.24);
-    final artworkSize = widget.compact ? 68.0 : 72.0;
+    final trackRowHeight =
+        widget.mobileBottomBar ? 46.0 : (widget.compact ? 68.0 : 72.0);
+    final artworkSize = widget.mobileBottomBar ? 36.0 : trackRowHeight;
     final showTrackCopy = widget.showTrackCopy && widget.track.id != null;
     final trackPadding =
         showTrackCopy
@@ -73,7 +83,23 @@ class _MediaControlTrackInfoState extends State<MediaControlTrackInfo> {
             : widget.compact
             ? EdgeInsets.zero
             : const EdgeInsets.all(8);
-    final preferredArtworkGap = widget.compact ? 12.0 : 14.0;
+    final preferredArtworkGap =
+        widget.mobileBottomBar ? 10.0 : (widget.compact ? 12.0 : 14.0);
+    final copy = _buildTrackCopy(
+      widget.track,
+      lyricsText: lyricsText,
+      textStrong: textStrong,
+      textMuted: textMuted,
+    );
+    final trackCopy =
+        !widget.disabled && widget.queueWheelItems.length > 1
+            ? _QueueWheelDragRegion(
+              items: widget.queueWheelItems,
+              currentQueueIndex: widget.currentQueueIndex,
+              onSelect: widget.onSelectQueueWheelItem!,
+              child: copy,
+            )
+            : copy;
     final button = TextButton(
       style: TextButton.styleFrom(
         foregroundColor: textStrong,
@@ -195,58 +221,7 @@ class _MediaControlTrackInfoState extends State<MediaControlTrackInfo> {
                         minWidth: widget.compact ? 0 : 120,
                         maxWidth: trackCopyMaxWidth,
                       ),
-                      child: SizedBox(
-                        height: artworkSize,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Tooltip(
-                              message: widget.track.title,
-                              child: Text(
-                                widget.track.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: textStrong,
-                                  fontSize: widget.compact ? 15 : 17,
-                                  fontWeight: FontWeight.w600,
-                                  fontVariations: const [
-                                    FontVariation.weight(650),
-                                  ],
-                                  height: 1.08,
-                                ),
-                              ),
-                            ),
-                            SizedBox(height: widget.compact ? 4 : 5),
-                            Tooltip(
-                              message: widget.track.artist,
-                              child: Text(
-                                widget.track.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: textMuted,
-                                  fontSize: widget.compact ? 12 : 14,
-                                  fontWeight: FontWeight.w500,
-                                  fontVariations: const [
-                                    FontVariation.weight(520),
-                                  ],
-                                  height: 1.1,
-                                ),
-                              ),
-                            ),
-                            if (lyricsText != null) ...[
-                              SizedBox(height: widget.compact ? 4 : 5),
-                              _PlayerTrackLyrics(
-                                line: lyricsText,
-                                compact: widget.compact,
-                                color: textMuted,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                      child: SizedBox(height: trackRowHeight, child: trackCopy),
                     ),
                   ),
                 ],
@@ -283,6 +258,57 @@ class _MediaControlTrackInfoState extends State<MediaControlTrackInfo> {
     }
     return Tooltip(message: widget.tooltip!, child: interactive);
   }
+
+  Widget _buildTrackCopy(
+    MediaControlTrack track, {
+    required String? lyricsText,
+    required Color textStrong,
+    required Color textMuted,
+  }) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Tooltip(
+        message: track.title,
+        child: Text(
+          track.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: textStrong,
+            fontSize: widget.compact ? 15 : 17,
+            fontWeight: FontWeight.w600,
+            fontVariations: const [FontVariation.weight(650)],
+            height: 1.08,
+          ),
+        ),
+      ),
+      SizedBox(height: widget.compact ? 4 : 5),
+      Tooltip(
+        message: track.artist,
+        child: Text(
+          track.artist,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: textMuted,
+            fontSize: widget.compact ? 12 : 14,
+            fontWeight: FontWeight.w500,
+            fontVariations: const [FontVariation.weight(520)],
+            height: 1.1,
+          ),
+        ),
+      ),
+      if (lyricsText != null) ...[
+        SizedBox(height: widget.compact ? 4 : 5),
+        _PlayerTrackLyrics(
+          line: lyricsText,
+          compact: widget.compact,
+          color: textMuted,
+        ),
+      ],
+    ],
+  );
 }
 
 class _PlayerTrackLyrics extends StatefulWidget {

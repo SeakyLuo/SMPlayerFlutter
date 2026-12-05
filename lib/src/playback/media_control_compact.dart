@@ -4,6 +4,7 @@ class _CompactMediaControlLayout extends StatelessWidget {
   const _CompactMediaControlLayout({
     this.leading,
     this.onMoreClick,
+    required this.mobileBottomBar,
     required this.narrow,
     required this.track,
     required this.disabled,
@@ -67,6 +68,7 @@ class _CompactMediaControlLayout extends StatelessWidget {
 
   final Widget? leading;
   final ValueChanged<BuildContext>? onMoreClick;
+  final bool mobileBottomBar;
   final bool narrow;
   final MediaControlTrack track;
   final bool disabled;
@@ -131,15 +133,21 @@ class _CompactMediaControlLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i18n = _mediaControlI18n(context);
-    final primarySize = narrow ? 48.0 : 52.0;
-    final primaryPadding = narrow ? 12.0 : 13.0;
+    const mobileButtonSize = 36.0;
+    const mobileButtonPadding = 7.0;
+    final primarySize =
+        mobileBottomBar ? mobileButtonSize : (narrow ? 48.0 : 52.0);
+    final primaryPadding =
+        mobileBottomBar ? mobileButtonPadding : (narrow ? 12.0 : 13.0);
     final primaryIconSize = primarySize - primaryPadding * 2;
     final utilityButtonCount = 2 + (onOpenVoiceAssistant == null ? 0 : 1);
     final compactUtility = narrow || utilityButtonCount >= 3;
-    final utilitySize = compactUtility ? 34.0 : 36.0;
-    final utilityPadding = compactUtility ? 5.0 : 6.0;
+    final utilitySize =
+        mobileBottomBar ? mobileButtonSize : (compactUtility ? 34.0 : 36.0);
+    final utilityPadding =
+        mobileBottomBar ? mobileButtonPadding : (compactUtility ? 5.0 : 6.0);
     final utilityIconSize = utilitySize - utilityPadding * 2;
-    const utilityGap = 6.0;
+    final utilityGap = mobileBottomBar ? 8.0 : 6.0;
     const utilityControlOuterSlack = 4.0;
     final resolvedPlayButtonDisabled = playButtonDisabled ?? disabled;
     final playButtonTitle =
@@ -149,6 +157,19 @@ class _CompactMediaControlLayout extends StatelessWidget {
         previousButtonRestartsTrack
             ? i18n.t('player.restartCurrentTrackHoldPrevious')
             : i18n.t('player.previous');
+
+    final playButton = _PlayerIconButton(
+      key: const ValueKey('MediaControl.PlayPauseButton'),
+      tooltip: playButtonTitle,
+      icon: isPlaying ? _pauseIcon : _playIcon,
+      primary: true,
+      buttonSize: primarySize,
+      padding: primaryPadding,
+      iconSize: primaryIconSize,
+      loading: track.isLoading,
+      disabled: resolvedPlayButtonDisabled,
+      onPressed: onPlayButtonPressed ?? onTogglePlayPause,
+    );
 
     final transportControls = Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -167,18 +188,7 @@ class _CompactMediaControlLayout extends StatelessWidget {
           onLongPress: previousButtonRestartsTrack ? onForcePrevious : null,
         ),
         const SizedBox(width: 16),
-        _PlayerIconButton(
-          key: const ValueKey('MediaControl.PlayPauseButton'),
-          tooltip: playButtonTitle,
-          icon: isPlaying ? _pauseIcon : _playIcon,
-          primary: true,
-          buttonSize: primarySize,
-          padding: primaryPadding,
-          iconSize: primaryIconSize,
-          loading: track.isLoading,
-          disabled: resolvedPlayButtonDisabled,
-          onPressed: onPlayButtonPressed ?? onTogglePlayPause,
-        ),
+        playButton,
         const SizedBox(width: 16),
         _PlayerIconButton(
           key: const ValueKey('MediaControl.NextButton'),
@@ -194,131 +204,158 @@ class _CompactMediaControlLayout extends StatelessWidget {
       ],
     );
 
-    final utilityControls = Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        Builder(
-          builder: (modeButtonContext) {
-            return Padding(
-              padding: EdgeInsets.only(right: utilityGap),
-              child: _PlayerIconButton(
-                key: const ValueKey('MediaControl.CompactModeButton'),
-                tooltip:
-                    '${i18n.t('player.playbackMode')}: ${_playbackModeName(i18n, mode)}',
-                icon: _playbackModeIcon(mode),
-                disabled: false,
-                buttonSize: utilitySize,
-                padding: utilityPadding,
-                iconSize: utilityIconSize,
-                showLongPressProgress: false,
-                holdDuration: const Duration(milliseconds: 520),
-                onPressed: () {
-                  _cyclePlaybackMode(
-                    mode: mode,
-                    onToggleShuffle: onToggleShuffle,
-                    onToggleRepeat: onToggleRepeat,
-                    onToggleRepeatOne: onToggleRepeatOne,
-                  );
-                },
-                onLongPress: () {
-                  _showPlaybackModeMenu(
-                    modeButtonContext,
-                    i18n: i18n,
-                    mode: mode,
-                    onToggleShuffle: onToggleShuffle,
-                    onToggleRepeat: onToggleRepeat,
-                    onToggleRepeatOne: onToggleRepeatOne,
-                  );
-                },
-                onSecondaryTap: () {
-                  _showPlaybackModeMenu(
-                    modeButtonContext,
-                    i18n: i18n,
-                    mode: mode,
-                    onToggleShuffle: onToggleShuffle,
-                    onToggleRepeat: onToggleRepeat,
-                    onToggleRepeatOne: onToggleRepeatOne,
-                  );
-                },
-              ),
-            );
-          },
+    final utilityButtons = <Widget>[
+      Builder(
+        builder: (modeButtonContext) {
+          return _PlayerIconButton(
+            key: const ValueKey('MediaControl.CompactModeButton'),
+            tooltip:
+                '${i18n.t('player.playbackMode')}: ${_playbackModeName(i18n, mode)}',
+            icon: _playbackModeIcon(mode),
+            disabled: false,
+            buttonSize: utilitySize,
+            padding: utilityPadding,
+            iconSize: utilityIconSize,
+            centerListIcon: mobileBottomBar,
+            showSecondarySurface: mobileBottomBar,
+            showLongPressProgress: false,
+            holdDuration: const Duration(milliseconds: 520),
+            onPressed: () {
+              _cyclePlaybackMode(
+                mode: mode,
+                onToggleShuffle: onToggleShuffle,
+                onToggleRepeat: onToggleRepeat,
+                onToggleRepeatOne: onToggleRepeatOne,
+              );
+            },
+            onLongPress: () {
+              _showPlaybackModeMenu(
+                modeButtonContext,
+                i18n: i18n,
+                mode: mode,
+                onToggleShuffle: onToggleShuffle,
+                onToggleRepeat: onToggleRepeat,
+                onToggleRepeatOne: onToggleRepeatOne,
+              );
+            },
+            onSecondaryTap: () {
+              _showPlaybackModeMenu(
+                modeButtonContext,
+                i18n: i18n,
+                mode: mode,
+                onToggleShuffle: onToggleShuffle,
+                onToggleRepeat: onToggleRepeat,
+                onToggleRepeatOne: onToggleRepeatOne,
+              );
+            },
+          );
+        },
+      ),
+      if (onOpenVoiceAssistant != null)
+        _PlayerIconButton(
+          tooltip: i18n.t('player.voiceAssistant'),
+          icon: _voiceIcon,
+          showSecondarySurface: mobileBottomBar,
+          buttonSize: utilitySize,
+          padding: utilityPadding,
+          iconSize: utilityIconSize,
+          disabled: false,
+          onPressed: onOpenVoiceAssistant!,
         ),
-        if (onOpenVoiceAssistant != null)
-          Padding(
-            padding: EdgeInsets.only(right: utilityGap),
-            child: _PlayerIconButton(
-              tooltip: i18n.t('player.voiceAssistant'),
-              icon: _voiceIcon,
-              buttonSize: utilitySize,
-              padding: utilityPadding,
-              iconSize: utilityIconSize,
-              disabled: false,
-              onPressed: onOpenVoiceAssistant!,
-            ),
-          ),
-        Builder(
-          builder: (moreButtonContext) {
-            return _PlayerIconButton(
-              key: const ValueKey('MediaControl.MoreButton'),
-              tooltip: i18n.t('player.more'),
-              icon: _moreIcon,
-              disabled: false,
-              buttonSize: utilitySize,
-              padding: utilityPadding,
-              iconSize: utilityIconSize,
-              onPressed: () {
-                if (onMoreClick case final callback?) {
-                  callback(moreButtonContext);
-                  return;
-                }
-                _showCompactMoreMenu(
-                  moreButtonContext,
-                  i18n: i18n,
-                  isMuted: isMuted,
-                  volumeValue: volume,
-                  desktopLyricsEnabled: desktopLyricsEnabled,
-                  onToggleDesktopLyrics: onToggleDesktopLyrics,
-                  onQuickPlay: onQuickPlay,
-                  randomPlaySubmenu: randomPlaySubmenu,
-                  loadRandomPlaySubmenu: loadRandomPlaySubmenu,
-                  randomPlayDisabled: randomPlayDisabled,
-                  onPlayArtist: onPlayArtist,
-                  onPlayAlbum: onPlayAlbum,
-                  onToggleMute: onToggleMute,
-                  onToggleWindowFullScreen: onToggleWindowFullScreen,
-                  isWindowFullScreen: isWindowFullScreen,
-                  onEnterMiniMode: onEnterMiniMode,
-                  currentSong: currentSong,
-                  nowPlayingSongIds: nowPlayingSongIds,
-                  playlists: playlists,
-                  preferenceLevel: preferenceLevel,
-                  onResolvePreferenceLevel: onResolvePreferenceLevel,
-                  onAddToNowPlaying: onAddToNowPlaying,
-                  onCreatePlaylist: onCreatePlaylist,
-                  onAddToPlaylist: onAddToPlaylist,
-                  onUndoPreference: onUndoPreference,
-                  onSetPreference: onSetPreference,
-                  onSeeArtist: onSeeArtist,
-                  onSeeAlbum: onSeeAlbum,
-                  onSeeMusicInfo: onSeeMusicInfo,
-                  onSeeLyrics: onSeeLyrics,
-                  onSeeAlbumArt: onSeeAlbumArt,
-                  onLocateLocal: onLocateLocal,
-                  onSeeLocal: onSeeLocal,
-                );
-              },
-            );
-          },
-        ),
-      ],
-    );
+      Builder(
+        builder: (moreButtonContext) {
+          return _PlayerIconButton(
+            key: const ValueKey('MediaControl.MoreButton'),
+            tooltip: i18n.t('player.more'),
+            icon: _moreIcon,
+            showSecondarySurface: mobileBottomBar,
+            disabled: false,
+            buttonSize: utilitySize,
+            padding: utilityPadding,
+            iconSize: utilityIconSize,
+            onPressed: () {
+              if (onMoreClick case final callback?) {
+                callback(moreButtonContext);
+                return;
+              }
+              _showCompactMoreMenu(
+                moreButtonContext,
+                i18n: i18n,
+                isMuted: isMuted,
+                volumeValue: volume,
+                desktopLyricsEnabled: desktopLyricsEnabled,
+                onToggleDesktopLyrics: onToggleDesktopLyrics,
+                onQuickPlay: onQuickPlay,
+                randomPlaySubmenu: randomPlaySubmenu,
+                loadRandomPlaySubmenu: loadRandomPlaySubmenu,
+                randomPlayDisabled: randomPlayDisabled,
+                onPlayArtist: onPlayArtist,
+                onPlayAlbum: onPlayAlbum,
+                onToggleMute: onToggleMute,
+                onToggleWindowFullScreen: onToggleWindowFullScreen,
+                isWindowFullScreen: isWindowFullScreen,
+                onEnterMiniMode: onEnterMiniMode,
+                currentSong: currentSong,
+                nowPlayingSongIds: nowPlayingSongIds,
+                playlists: playlists,
+                preferenceLevel: preferenceLevel,
+                onResolvePreferenceLevel: onResolvePreferenceLevel,
+                onAddToNowPlaying: onAddToNowPlaying,
+                onCreatePlaylist: onCreatePlaylist,
+                onAddToPlaylist: onAddToPlaylist,
+                onUndoPreference: onUndoPreference,
+                onSetPreference: onSetPreference,
+                onSeeArtist: onSeeArtist,
+                onSeeAlbum: onSeeAlbum,
+                onSeeMusicInfo: onSeeMusicInfo,
+                onSeeLyrics: onSeeLyrics,
+                onSeeAlbumArt: onSeeAlbumArt,
+                onLocateLocal: onLocateLocal,
+                onSeeLocal: onSeeLocal,
+              );
+            },
+          );
+        },
+      ),
+    ];
+
+    Widget trackInfo({required bool showTrackCopy}) =>
+        leading ??
+        MediaControlTrackInfo(
+          track: track,
+          artworkPath: resolvePlayerArtworkPath(track, currentSong),
+          currentLyricsLine: currentLyricsLine,
+          onArtworkError: onArtworkError,
+          disabled: track.id == null,
+          compact: true,
+          showTrackCopy: showTrackCopy,
+          onPressed: onOpenNowPlaying,
+        );
 
     return Column(
       children: [
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
+              if (mobileBottomBar) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: trackInfo(showTrackCopy: true),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: utilityGap,
+                      children: [playButton, ...utilityButtons],
+                    ),
+                  ],
+                );
+              }
+
               final utilityWidth =
                   utilitySize * utilityButtonCount +
                   utilityGap * (utilityButtonCount - 1) +
@@ -357,23 +394,11 @@ class _CompactMediaControlLayout extends StatelessWidget {
                           width: leadingWidth,
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child:
-                                leading ??
-                                MediaControlTrackInfo(
-                                  track: track,
-                                  artworkPath: resolvePlayerArtworkPath(
-                                    track,
-                                    currentSong,
-                                  ),
-                                  currentLyricsLine: currentLyricsLine,
-                                  onArtworkError: onArtworkError,
-                                  disabled: track.id == null,
-                                  compact: true,
-                                  showTrackCopy: mediaControlShowsTrackCopy(
-                                    leadingWidth,
-                                  ),
-                                  onPressed: onOpenNowPlaying,
-                                ),
+                            child: trackInfo(
+                              showTrackCopy: mediaControlShowsTrackCopy(
+                                leadingWidth,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -381,7 +406,11 @@ class _CompactMediaControlLayout extends StatelessWidget {
                         alignment: Alignment.centerRight,
                         child: SizedBox(
                           width: utilityWidth,
-                          child: utilityControls,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            spacing: utilityGap,
+                            children: utilityButtons,
+                          ),
                         ),
                       ),
                     ],
@@ -392,6 +421,7 @@ class _CompactMediaControlLayout extends StatelessWidget {
           ),
         ),
         _CompactMediaProgressRow(
+          mobileBottomBar: mobileBottomBar,
           isLoading: track.isLoading,
           disabled: disabled,
           progressSeconds: progressSeconds,
@@ -457,7 +487,6 @@ class _CompactMediaControlLayout extends StatelessWidget {
       onToggleWindowFullScreen: onToggleWindowFullScreen,
       isWindowFullScreen: isWindowFullScreen,
       onEnterMiniMode: onEnterMiniMode,
-      showFavoriteWhenUnavailable: true,
       isCompact: true,
       currentSong: currentSong,
       nowPlayingSongIds: nowPlayingSongIds,
@@ -506,6 +535,7 @@ void _showPlaybackModeMenu(
 
 class _CompactMediaProgressRow extends StatefulWidget {
   const _CompactMediaProgressRow({
+    required this.mobileBottomBar,
     required this.isLoading,
     required this.disabled,
     required this.progressSeconds,
@@ -515,6 +545,7 @@ class _CompactMediaProgressRow extends StatefulWidget {
     required this.onEndSeek,
   });
 
+  final bool mobileBottomBar;
   final bool isLoading;
   final bool disabled;
   final double progressSeconds;
@@ -547,16 +578,18 @@ class _CompactMediaProgressRowState extends State<_CompactMediaProgressRow> {
             ? 0.0
             : displayProgressSeconds.clamp(0, progressMax).toDouble();
 
+    final rowHeight = widget.mobileBottomBar ? 24.0 : 28.0;
+    final timeStyle = TextStyle(
+      fontSize: widget.mobileBottomBar ? 11 : 12,
+      color: textMuted,
+    );
     return SizedBox(
-      height: 28,
+      height: rowHeight,
       child: Row(
         children: [
           SizedBox(
             width: 42,
-            child: Text(
-              formatDuration(progressValue),
-              style: const TextStyle(fontSize: 12).copyWith(color: textMuted),
-            ),
+            child: Text(formatDuration(progressValue), style: timeStyle),
           ),
           Expanded(
             child:
@@ -569,6 +602,12 @@ class _CompactMediaProgressRowState extends State<_CompactMediaProgressRow> {
                       activeTrackColor: sliderColors.progressActive,
                       inactiveTrackColor: sliderColors.progressInactive,
                       thumbColor: sliderColors.progressThumb,
+                      thumbRadius:
+                          widget.mobileBottomBar ? 6 : _mediaSliderThumbRadius,
+                      inputHeight:
+                          widget.mobileBottomBar
+                              ? rowHeight
+                              : _mediaSliderInputHeight,
                       thumbShadow: sliderColors.progressThumbShadow,
                       overlayColor: Colors.transparent,
                       onChanged: (value) {
@@ -600,7 +639,7 @@ class _CompactMediaProgressRowState extends State<_CompactMediaProgressRow> {
             child: Text(
               formatDuration(widget.durationSeconds),
               textAlign: TextAlign.end,
-              style: const TextStyle(fontSize: 12).copyWith(color: textMuted),
+              style: timeStyle,
             ),
           ),
         ],

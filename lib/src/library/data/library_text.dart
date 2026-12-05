@@ -245,7 +245,9 @@ Iterable<String> _pinyinCompareParts(String value) sync* {
               format: PinyinFormat.WITHOUT_TONE,
             )
             : part;
-    yield _baseCollationKey(text);
+    final key = _baseCollationKey(text);
+    // Keep homophones together by character before comparing the next part.
+    yield _isCjkUnifiedIdeograph(part) ? '$key\u0000$part' : key;
   }
 }
 

@@ -3,6 +3,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 import '../../app/app_interaction_colors.dart';
 import '../../i18n/app_i18n.dart';
+import '../data/library_text.dart';
 
 const localQuickJumpKeys = [
   '#',
@@ -188,6 +189,7 @@ class LocalSongQuickJump extends StatelessWidget {
 
     final width = compact ? 22.0 : 30.0;
     final buttonWidth = compact ? 20.0 : 26.0;
+    final keys = libraryQuickJumpKeys(index: i18n.libraryIndex);
     return Tooltip(
       message: basisName,
       child: SizedBox(
@@ -196,21 +198,15 @@ class LocalSongQuickJump extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Column(
             children: [
-              for (var index = 0; index < localQuickJumpKeys.length; index += 1)
+              for (final key in keys)
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(
-                      bottom: index == localQuickJumpKeys.length - 1 ? 0 : 1,
-                    ),
+                    padding: const EdgeInsets.only(bottom: 1),
                     child: Center(
                       child: SizedBox(
                         width: buttonWidth,
                         height: double.infinity,
-                        child: _quickJumpButton(
-                          context,
-                          localQuickJumpKeys[index],
-                          colors,
-                        ),
+                        child: _quickJumpButton(context, key, colors),
                       ),
                     ),
                   ),

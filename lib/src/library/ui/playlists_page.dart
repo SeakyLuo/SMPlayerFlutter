@@ -5,7 +5,6 @@ import 'package:smplayer_flutter/src/remote/music_source_selector.dart';
 import 'package:smplayer_flutter/src/remote/music_share_models.dart';
 import 'package:smplayer_flutter/src/remote/music_share_access.dart';
 import '../../remote/music_source_providers.dart';
-import '../../remote/music_share_dialog.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -77,7 +76,6 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
   late var _searchDraft = widget.searchQuery.trim();
   late var _searchQuery = widget.searchQuery.trim();
   var _searchFocused = false;
-  Object? _lastPlaylistLoadError;
   var _appBarSearchOpen = false;
   List<int>? _previewPlaylistIds;
   List<int>? _committedPlaylistIds;
@@ -241,45 +239,11 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
       return const SizedBox.shrink();
     }
 
-    final remotePlaylists = ref.watch(remotePlaylistLoadStateProvider);
-    if (!snapshotValue.hasError &&
-        remotePlaylists.remote &&
-        !remotePlaylists.loaded) {
-      if (remotePlaylists.loading) {
-        return _buildLoading(context, i18n);
-      }
-      return _PlaylistsEmptyState(
-        title: i18n.t('share.connectComputer'),
-        message: i18n.t('share.connectHint'),
-        searching: false,
-        actionLabel: i18n.t('share.connectComputer'),
-        actionIcon: FluentIcons.plug_connected_24_regular,
-        onAction: () => showMusicShareDialog(context),
-      );
-    }
-
     return snapshotValue.when(
       skipLoadingOnReload: true,
       loading: () => _buildLoading(context, i18n),
-      error: (error, _) {
-        if (!identical(_lastPlaylistLoadError, error)) {
-          _lastPlaylistLoadError = error;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            showAppNotification(
-              context: context,
-              message: i18n.t(
-                error is MusicShareException
-                    ? error.messageKey
-                    : 'share.connectionFailed',
-              ),
-            );
-          });
-        }
-        return LibraryLoadFailure.forQuery(ref, pageQuery);
-      },
+      error: (_, _) => LibraryLoadFailure.forQuery(ref, pageQuery),
       data: (rawSnapshot) {
-        _lastPlaylistLoadError = null;
         final snapshot = _applyLocalSnapshotOverrides(
           applyLibraryFavoriteOverrides(
             rawSnapshot,

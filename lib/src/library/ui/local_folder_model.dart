@@ -424,51 +424,11 @@ List<int> shuffleSongIds(List<int> songIds) {
   return shuffledSongIds;
 }
 
-Map<String, int> buildLocalSongQuickJumpMap(
-  List<LibrarySong> songs,
-  LocalSortMode sortMode,
-  LocalSortMode currentSortMode,
-  SmPlayerI18n i18n,
-) {
-  final indexes = <String, int>{};
-  final quickJumpSortMode =
-      sortMode == LocalSortMode.reverse ? currentSortMode : sortMode;
-
-  for (var index = 0; index < songs.length; index += 1) {
-    final bucket = getLocalTextQuickJumpBucket(
-      getLocalSongQuickJumpValue(songs[index], quickJumpSortMode, i18n),
-    );
-    indexes.putIfAbsent(bucket, () => index);
-  }
-
-  return indexes;
-}
-
-String getLocalSongQuickJumpValue(
-  LibrarySong song,
+String getLocalSongQuickJumpBasisName(
   LocalSortMode sortMode,
   SmPlayerI18n i18n,
 ) {
   switch (sortMode) {
-    case LocalSortMode.artist:
-      return song_display.primaryDisplayArtist(song, i18n);
-    case LocalSortMode.album:
-      return song_display.displayAlbum(song, i18n);
-    case LocalSortMode.reverse:
-    case LocalSortMode.title:
-      return song.title;
-  }
-}
-
-String getLocalSongQuickJumpBasisName(
-  LocalSortMode sortMode,
-  LocalSortMode currentSortMode,
-  SmPlayerI18n i18n,
-) {
-  final quickJumpSortMode =
-      sortMode == LocalSortMode.reverse ? currentSortMode : sortMode;
-
-  switch (quickJumpSortMode) {
     case LocalSortMode.artist:
       return i18n.t('common.artist');
     case LocalSortMode.album:
@@ -477,10 +437,6 @@ String getLocalSongQuickJumpBasisName(
     case LocalSortMode.title:
       return i18n.t('musicLibrary.titleHeader');
   }
-}
-
-String getLocalTextQuickJumpBucket(String value) {
-  return getArtistQuickJumpBucket(value);
 }
 
 int compareLocalText(String left, String right) {

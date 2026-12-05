@@ -3,8 +3,9 @@ import '../../playback/source_group_play.dart';
 import 'package:smplayer_flutter/src/library/ui/library_load_failure.dart';
 import '../../remote/music_source_providers.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math';
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show DisplayFeatureType, lerpDouble;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/loading_state.dart';
+import '../../app/shell_models.dart';
 import '../../app/smplayer_auto_hide_scrollbar.dart';
 import '../../app/workspace_app_bar_portal.dart';
 import '../../i18n/app_i18n.dart';
@@ -229,16 +231,12 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
     final songOverrides = ref.watch(librarySongOverridesProvider);
 
     if (i18nValue.isLoading) {
-      return const _AlbumsPagePanel(
-        child: SmPlayerLoadingState(layout: SmPlayerLoadingLayout.grid),
-      );
+      return const _AlbumsPagePanel(child: _AlbumsLoadingGrid());
     }
 
     final i18n = i18nValue.valueOrNull;
     if (i18n == null) {
-      return const _AlbumsPagePanel(
-        child: SmPlayerLoadingState(layout: SmPlayerLoadingLayout.grid),
-      );
+      return const _AlbumsPagePanel(child: _AlbumsLoadingGrid());
     }
 
     return snapshotValue.when(
@@ -292,10 +290,8 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                       i18n: i18n,
                       onJump: (_) {},
                     ),
-                    Expanded(
-                      child: const SmPlayerLoadingState(
-                        layout: SmPlayerLoadingLayout.grid,
-                      ),
+                    const Expanded(
+                      child: _AlbumsLoadingGrid(hasQuickJumpRail: true),
                     ),
                   ],
                 ),
@@ -305,7 +301,10 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
         );
       },
       error:
-          (_, _) => _AlbumsPagePanel(
+          (_, _) => Padding(
+            padding: const EdgeInsets.only(
+              bottom: SmPlayerShellMetrics.playerTopRadius,
+            ),
             child: LibraryLoadFailure.forQuery(
               ref,
               const LibraryDataQuery(LibraryQueryKind.albumIndex),
@@ -446,9 +445,7 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                 Expanded(
                   child:
                       _processing
-                          ? const SmPlayerLoadingState(
-                            layout: SmPlayerLoadingLayout.grid,
-                          )
+                          ? const _AlbumsLoadingGrid()
                           : LayoutBuilder(
                             builder: (context, constraints) {
                               return Align(
@@ -478,6 +475,8 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 720;
+            final mobileColumns = _mobileAlbumColumns(context);
+            final mobileGrid = mobileColumns != null;
             if (compact && _selection.multiSelect) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) {
@@ -486,16 +485,28 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
               });
             }
             final albumGridShellGap =
-                compact ? _albumCompactGridShellGap : _albumGridShellGap;
-            final columns = ((constraints.maxWidth -
-                        _albumQuickJumpWidth -
-                        albumGridShellGap +
-                        _albumColumnGap) /
-                    (_albumTileTrackWidth + _albumColumnGap))
-                .floor()
-                .clamp(1, 12);
+                compact || mobileGrid
+                    ? _albumCompactGridShellGap
+                    : _albumGridShellGap;
+            final columns =
+                mobileColumns ??
+                ((constraints.maxWidth -
+                            _albumQuickJumpWidth -
+                            albumGridShellGap +
+                            _albumColumnGap) /
+                        (_albumTileTrackWidth + _albumColumnGap))
+                    .floor()
+                    .clamp(1, 12);
             final albumRowHeight =
-                compact ? _albumCompactRowHeight : _albumRowHeight;
+                mobileGrid
+                    ? _mobileAlbumRowHeight(
+                      constraints.maxWidth -
+                          _albumsPagePadding(context).horizontal -
+                          _albumQuickJumpWidth -
+                          albumGridShellGap,
+                      columns,
+                    )
+                    : (compact ? _albumCompactRowHeight : _albumRowHeight);
             final activeAlbumQuickJumpKey = _getActiveAlbumQuickJumpKey(
               visibleAlbums,
               columns,
@@ -570,25 +581,36 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                                     scrollCacheExtent: ScrollCacheExtent.pixels(
                                       albumRowHeight * _albumOverscanRows,
                                     ),
-                                    padding: EdgeInsets.fromLTRB(
-                                      14,
-                                      8,
-                                      8,
-                                      _selection.multiSelect
-                                          ? multiSelectCommandBarScrollSpacer
-                                          : 28,
-                                    ),
-                                    gridDelegate: _AlbumGridDelegate(
-                                      crossAxisCount: columns,
-                                      crossAxisExtent: _albumTileTrackWidth,
-                                      mainAxisExtent: albumRowHeight,
-                                      crossAxisSpacing: _albumColumnGap,
-                                    ),
+                                    padding:
+                                        mobileGrid
+                                            ? _albumMobileGridPadding
+                                            : EdgeInsets.fromLTRB(
+                                              14,
+                                              8,
+                                              8,
+                                              _selection.multiSelect
+                                                  ? multiSelectCommandBarScrollSpacer
+                                                  : 28,
+                                            ),
+                                    gridDelegate:
+                                        mobileGrid
+                                            ? _mobileAlbumGridDelegate(
+                                              columns,
+                                              albumRowHeight,
+                                            )
+                                            : _AlbumGridDelegate(
+                                              crossAxisCount: columns,
+                                              crossAxisExtent:
+                                                  _albumTileTrackWidth,
+                                              mainAxisExtent: albumRowHeight,
+                                              crossAxisSpacing: _albumColumnGap,
+                                            ),
                                     itemCount: visibleAlbums.length,
                                     itemBuilder: (context, index) {
                                       final album = visibleAlbums[index];
                                       return AlbumTile(
                                         album: album,
+                                        fillWidth: mobileGrid,
                                         multiSelect: _selection.multiSelect,
                                         selected: _selection.isSelected(
                                           album.name,

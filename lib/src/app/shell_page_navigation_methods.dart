@@ -416,6 +416,7 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
         queueIndex: restoredIndex,
         mediaController: _mediaControlController,
         progressSeconds: progressSeconds,
+        restoringSession: true,
         autoplay:
             settings.autoPlay && !_settingsController.suppressAutoPlayOnRestore,
       );

@@ -464,8 +464,7 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
                                 onPressedAtBottom: (position) {
                                   unawaited(_openAddMenu(position));
                                 },
-                                enabled:
-                                    widget.folder.subtreeSongIds.isNotEmpty,
+                                enabled: widget.folder.songCount > 0,
                               ),
                               const SizedBox(width: 2),
                               _LocalIconAction(
