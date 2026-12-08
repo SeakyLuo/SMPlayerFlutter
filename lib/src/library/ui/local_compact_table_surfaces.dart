@@ -66,7 +66,7 @@ class _FolderRowSurface extends StatelessWidget {
             _CompactTableCheckMark(selected: selected),
             const SizedBox(width: 10),
           ],
-          const _CompactTableTypeImage(assetPath: 'assets/branding/folder.png'),
+          const LocalFolderIcon(size: 24),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

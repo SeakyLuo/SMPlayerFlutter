@@ -118,7 +118,7 @@ extension _ArtistsPageContent on _ArtistsPageState {
               return Row(
                 children: [
                   SizedBox(width: 300, child: master),
-                  const Expanded(child: _ArtistsDetailLoadingState()),
+                  Expanded(child: _ArtistsDetailLoadingState(i18n: i18n)),
                 ],
               );
             },
@@ -490,6 +490,7 @@ extension _ArtistsPageContent on _ArtistsPageState {
                         position: position,
                         type: _ArtistGroupMenuType.album,
                         label: album.name,
+                        unknownArtistGroup: album.unknownArtistGroup,
                         songs: album.songs,
                       );
                     },

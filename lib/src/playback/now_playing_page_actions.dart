@@ -61,6 +61,10 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     int queueIndex,
     LibrarySong song,
   ) {
+    final currentQueue =
+        ref.read(nowPlayingQueueOverrideProvider) ??
+        ref.read(libraryContentDataProvider).value!.nowPlaying.songIds;
+    if (!_sameSongIds(currentQueue, queueSongIds)) return;
     final before = queueSongIds.toList();
     final nextQueueSongIds = [
       for (var index = 0; index < queueSongIds.length; index += 1)
@@ -157,7 +161,18 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
 
   void _toggleMultiSelect() {
     _updateNowPlayingPageState(() {
+      _showGallery = false;
       _selection.toggleMultiSelect();
+    });
+  }
+
+  void _toggleGallery() {
+    _updateNowPlayingPageState(() {
+      _showGallery = !_showGallery;
+      if (_showGallery) {
+        _selection.cancel();
+        _songDialog = null;
+      }
     });
   }
 
@@ -294,6 +309,7 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
         },
         onSelect: () {
           _updateNowPlayingPageState(() {
+            _showGallery = false;
             _selection.enterMultiSelect();
             if (!_selection.isSelected(queueIndex)) {
               _selection.toggle(queueIndex);
@@ -541,6 +557,10 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     int? trackId,
     int? selectedQueueIndex,
   ) {
+    if (_showGallery) {
+      _updateNowPlayingPageState(() => _galleryLocateRevision++);
+      return;
+    }
     final index =
         selectedQueueIndex ??
         queueSongs.indexWhere((song) => song.id == trackId);
@@ -548,6 +568,7 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
       return;
     }
 
+    if (!_listController.hasClients) return;
     _listController.animateTo(
       (index * 82.0).clamp(0, _listController.position.maxScrollExtent),
       duration: const Duration(milliseconds: 180),

@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 
 import 'music_share_models.dart';
+import 'music_share_relay_clients.dart';
 import '../platform/system_log.dart';
 
 class MusicShareIdentity {
@@ -111,7 +112,9 @@ class MusicShareTransport {
   }
 
   Future<WebSocket> connectEvents() => runNetworkOperation(() async {
-    final uri = Uri.parse(address).resolve('/events').replace(scheme: 'wss');
+    final uri = (await _resolveAddress())
+        .resolve('/events')
+        .replace(scheme: 'wss');
     var expired = false;
     final handshake = WebSocket.connect(
       uri.toString(),
@@ -151,7 +154,7 @@ class MusicShareTransport {
     Object? body,
     String? range,
   }) async {
-    final uri = Uri.parse(address).resolve(path);
+    final uri = (await _resolveAddress()).resolve(path);
     final request = await _client.openUrl(method, uri);
     request.followRedirects = false;
     request.headers.set(
@@ -167,6 +170,14 @@ class MusicShareTransport {
       request.write(jsonEncode(body));
     }
     return request.close().timeout(const Duration(seconds: 10));
+  }
+
+  Future<Uri> _resolveAddress() async {
+    final uri = Uri.parse(address);
+    if (uri.scheme != musicShareRelayScheme) return uri;
+    final clients = activeMusicShareRelayClients;
+    if (clients == null) throw const SocketException('Relay is unavailable');
+    return clients.resolve(uri.host);
   }
 
   Future<Map<String, dynamic>> json(
@@ -186,7 +197,7 @@ class MusicShareTransport {
               : error;
       SystemLog.error(
         'Remote request failed: $method ${Uri.parse(path).path}; '
-        'host=${Uri.parse(address).origin}; elapsedMs=${elapsed.elapsedMilliseconds}',
+        'host=${Uri.parse(address).authority}; elapsedMs=${elapsed.elapsedMilliseconds}',
         reported,
         stack,
       );

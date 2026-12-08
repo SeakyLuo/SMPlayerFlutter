@@ -79,7 +79,7 @@ extension _HeaderedPlaylistPaging on _HeaderedPlaylistControlState {
 
   void _requestWindow(int index) {
     final query = _effectiveQuery!;
-    final offset = index ~/ query.limit! * query.limit!;
+    final offset = (index + libraryWindowPrefetchRows) ~/ query.limit!;
     if (!_attemptedWindows.add(offset)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || query != _effectiveQuery) return;

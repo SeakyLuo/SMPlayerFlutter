@@ -2,6 +2,21 @@ import 'library_models.dart';
 import 'library_source.dart';
 import 'library_text.dart' show LibraryIndex;
 
+const libraryDirectoryWindowSize = 200;
+const libraryWindowPrefetchRows = 10;
+
+bool shouldPrefetchLibraryWindow(
+  int index,
+  int size,
+  int total,
+  bool Function(int) isLoaded,
+) {
+  final next = (index ~/ size + 1) * size;
+  return next - index <= libraryWindowPrefetchRows &&
+      next < total &&
+      !isLoaded(next);
+}
+
 enum LibraryQueryKind {
   context,
   songs,
@@ -30,6 +45,7 @@ class LibraryDataQuery {
     this.directWindows = const {},
     this.recursiveFolders = const [],
     this.albumNames = const [],
+    this.unknownAlbumArtistGroups = const [],
     this.playlistId,
     this.songIds = const [],
     this.useSongIds = false,
@@ -60,6 +76,7 @@ class LibraryDataQuery {
   LibraryDataQuery withPage({
     String? source,
     int? offset,
+    int? limit,
     MusicLibrarySortCriterion? order,
     bool? descending,
     int? anchorSongId,
@@ -71,7 +88,7 @@ class LibraryDataQuery {
     unknownAlbum: unknownAlbum,
     source: source ?? this.source,
     offset: offset ?? this.offset,
-    limit: limit,
+    limit: limit ?? this.limit,
     text: text,
     order: order ?? this.order,
     descending: descending ?? this.descending,
@@ -84,6 +101,7 @@ class LibraryDataQuery {
     directWindows: directWindows,
     recursiveFolders: recursiveFolders,
     albumNames: albumNames,
+    unknownAlbumArtistGroups: unknownAlbumArtistGroups,
     playlistId: playlistId,
     songIds: songIds,
     useSongIds: useSongIds,
@@ -98,6 +116,7 @@ class LibraryDataQuery {
   final Map<String, int> directWindows;
   final List<String> recursiveFolders;
   final List<String> albumNames;
+  final List<String> unknownAlbumArtistGroups;
   final int? playlistId;
   final List<int> songIds;
   final bool useSongIds;
@@ -129,7 +148,9 @@ class LibraryDataQuery {
         directWindows.length != other.directWindows.length ||
         recursiveFolders.length != other.recursiveFolders.length ||
         artists.length != other.artists.length ||
-        albumNames.length != other.albumNames.length)
+        albumNames.length != other.albumNames.length ||
+        unknownAlbumArtistGroups.length !=
+            other.unknownAlbumArtistGroups.length)
       return false;
     for (var index = 0; index < recursiveFolders.length; index++) {
       if (recursiveFolders[index] != other.recursiveFolders[index])
@@ -146,6 +167,11 @@ class LibraryDataQuery {
     }
     for (var index = 0; index < albumNames.length; index++) {
       if (albumNames[index] != other.albumNames[index]) return false;
+    }
+    for (var index = 0; index < unknownAlbumArtistGroups.length; index++) {
+      if (unknownAlbumArtistGroups[index] !=
+          other.unknownAlbumArtistGroups[index])
+        return false;
     }
     for (var index = 0; index < artists.length; index++) {
       if (artists[index] != other.artists[index]) return false;
@@ -182,7 +208,10 @@ class LibraryDataQuery {
       directWindows.entries.map((e) => Object.hash(e.key, e.value)),
     ),
     Object.hashAll(artists),
-    Object.hashAll(albumNames),
+    Object.hash(
+      Object.hashAll(albumNames),
+      Object.hashAll(unknownAlbumArtistGroups),
+    ),
   );
 }
 

@@ -10,7 +10,14 @@ class LibraryPageDataCache {
   (LibraryContentData, Map<int, LibraryPlaylist>, Set<int>, List<int>?)?
   _pageKey;
   late LibraryContentData _pageSnapshot;
-  (List<LibrarySong>, List<LibraryFolder>, String, Map<int, String>?, String?)?
+  (
+    List<LibrarySong>,
+    List<LibraryFolder>,
+    String,
+    Map<int, String>?,
+    String?,
+    List<LibraryFolderSummary>,
+  )?
   _folderKey;
   Set<String> _createdFolders = const {};
   late FolderIndex _folderIndex;
@@ -60,6 +67,7 @@ class LibraryPageDataCache {
       snapshot.rootPath,
       songFolderPaths,
       rootName,
+      snapshot.folderSummaries,
     );
     if (_folderKey != key || !setEquals(_createdFolders, created)) {
       if (_folderKey != null && _folderKey!.$3 != snapshot.rootPath) {

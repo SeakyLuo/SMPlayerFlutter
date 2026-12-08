@@ -26,10 +26,13 @@ extension _LocalPageSongLocation on _LocalPageState {
             _showMessage(context.smPlayerI18n.t('local.cannotLocateSong'));
           return;
         }
-        await ref
+        final loaded = await ref
             .read(libraryDirectoryWindowsProvider(query).notifier)
-            .loadWindows({path: index ~/ 200 * 200});
-        if (!mounted || query != _windowQuery) return;
+            .loadWindow(
+              path,
+              index ~/ libraryDirectoryWindowSize * libraryDirectoryWindowSize,
+            );
+        if (!loaded || !mounted || query != _windowQuery) return;
         await WidgetsBinding.instance.endOfFrame;
         if (!mounted || query != _windowQuery) return;
         _scrollToDirectorySong(index);

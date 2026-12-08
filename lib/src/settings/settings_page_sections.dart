@@ -493,8 +493,7 @@ extension _SettingsPageSections on _SettingsPageState {
             spacing: 10,
             runSpacing: 10,
             children: [
-              if (const bool.fromEnvironment('SMPLAYER_ACCOUNT_ENABLED'))
-                _SettingsAccountButton(i18n: i18n),
+              _SettingsAccountButton(i18n: i18n),
               SettingsActionButton(
                 onClick: () {
                   setState(() {

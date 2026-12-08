@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/shell_actions.dart';
 import 'package:smplayer_flutter/src/app/undoable_notification.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
@@ -39,132 +40,23 @@ import 'package:smplayer_flutter/src/settings/settings_model.dart'
     show NightMode;
 
 part 'immersive_mode_page_actions.dart';
-
-@visibleForTesting
-List<int> reorderImmersiveModeQueueSongIds(
-  List<int> queueSongIds,
-  int oldIndex,
-  int newIndex,
-) {
-  return moveImmersiveModeQueueSongIds(queueSongIds, oldIndex, newIndex, false);
-}
-
-@visibleForTesting
-List<int> moveImmersiveModeQueueSongIds(
-  List<int> queueSongIds,
-  int draggedIndex,
-  int targetIndex,
-  bool insertAfter,
-) {
-  if (draggedIndex == targetIndex) {
-    return queueSongIds;
-  }
-  final nextSongIds = queueSongIds.toList();
-  final songId = nextSongIds.removeAt(draggedIndex);
-  final targetInsertIndex = targetIndex + (insertAfter ? 1 : 0);
-  final adjustedTargetIndex =
-      draggedIndex < targetInsertIndex
-          ? targetInsertIndex - 1
-          : targetInsertIndex;
-  nextSongIds.insert(adjustedTargetIndex, songId);
-  return nextSongIds;
-}
-
-@visibleForTesting
-List<int> playNextImmersiveModeQueueSongIds(
-  List<int> queueSongIds,
-  int targetTrackId,
-  int? currentTrackId,
-  int targetIndex,
-  int? currentTrackIndex,
-) {
-  final activeIndex = _currentPlaybackQueueIndex(
-    queueSongIds,
-    currentTrackId,
-    currentTrackIndex ?? -1,
-  );
-  if (targetIndex > -1 &&
-      targetIndex < queueSongIds.length &&
-      queueSongIds[targetIndex] == targetTrackId) {
-    return _movePlaybackQueueSong(
-      queueSongIds,
-      targetIndex,
-      activeIndex + (targetIndex < activeIndex ? 0 : 1),
-      currentTrackId,
-      currentTrackIndex ?? -1,
-    );
-  }
-  return _addPlaybackQueueSong(queueSongIds, targetTrackId, activeIndex + 1);
-}
-
-int _currentPlaybackQueueIndex(
-  List<int> queueSongIds,
-  int? currentTrackId,
-  int currentTrackIndex,
-) {
-  if (currentTrackId == null) {
-    return -1;
-  }
-  if (currentTrackIndex > -1 &&
-      currentTrackIndex < queueSongIds.length &&
-      queueSongIds[currentTrackIndex] == currentTrackId) {
-    return currentTrackIndex;
-  }
-  return queueSongIds.indexOf(currentTrackId);
-}
-
-List<int> _addPlaybackQueueSong(
-  List<int> queueSongIds,
-  int songId,
-  int insertIndex,
-) {
-  final nextSongIds = queueSongIds.toList();
-  nextSongIds.insert(insertIndex, songId);
-  return nextSongIds;
-}
-
-List<int> _movePlaybackQueueSong(
-  List<int> queueSongIds,
-  int from,
-  int to,
-  int? currentTrackId,
-  int currentTrackIndex,
-) {
-  if (from == to) {
-    return queueSongIds;
-  }
-
-  final nextSongIds = queueSongIds.toList();
-  final current = nextSongIds[from];
-
-  if (from ==
-      _currentPlaybackQueueIndex(
-        nextSongIds,
-        currentTrackId,
-        currentTrackIndex,
-      )) {
-    final stepCount = (from - to).abs();
-    if (stepCount == 0 || to >= nextSongIds.length) {
-      return queueSongIds;
-    }
-    for (var index = 0; index < stepCount; index += 1) {
-      final item = nextSongIds[to];
-      nextSongIds.removeAt(to);
-      nextSongIds.insert(from, item);
-    }
-    return nextSongIds;
-  }
-
-  nextSongIds.removeAt(from);
-  nextSongIds.insert(
-    to > nextSongIds.length ? nextSongIds.length : to,
-    current,
-  );
-  return nextSongIds;
-}
+part 'immersive_mode_queue_sheet.dart';
 
 class ImmersiveModePage extends ConsumerStatefulWidget {
-  const ImmersiveModePage({super.key});
+  const ImmersiveModePage({super.key, this.duoBar})
+    : onCloseQueueSheet = null,
+      onLeaveImmersiveMode = null;
+
+  const ImmersiveModePage.queueSheet({
+    super.key,
+    required VoidCallback onClose,
+    this.onLeaveImmersiveMode,
+  }) : onCloseQueueSheet = onClose,
+       duoBar = null;
+
+  final DuoTrailingBar? duoBar;
+  final VoidCallback? onCloseQueueSheet;
+  final VoidCallback? onLeaveImmersiveMode;
 
   @override
   ConsumerState<ImmersiveModePage> createState() => _ImmersiveModePageState();
@@ -172,7 +64,10 @@ class ImmersiveModePage extends ConsumerStatefulWidget {
 
 class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
     with SingleTickerProviderStateMixin {
-  final _selection = PageSelectionController<int>.stored('now-playing-full');
+  late final _selection =
+      widget.onCloseQueueSheet == null
+          ? PageSelectionController<int>.stored('now-playing-full')
+          : PageSelectionController<int>();
   final _queueController = ScrollController();
   final _songInfoKey = GlobalKey();
   final _lyricsKey = GlobalKey();
@@ -223,7 +118,9 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final tickerModeEnabled = TickerMode.valuesOf(context).enabled;
-    if (tickerModeEnabled && !_tickerModeEnabled) {
+    if (widget.onCloseQueueSheet == null &&
+        tickerModeEnabled &&
+        !_tickerModeEnabled) {
       _entranceController.value = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _entranceController.forward();
@@ -247,7 +144,11 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
   @override
   Widget build(BuildContext context) {
     final snapshotValue = ref.watch(libraryContentDataProvider);
-    final recentSongs = ref.watch(recentSongsProvider);
+    final closeQueueSheet = widget.onCloseQueueSheet;
+    final recentSongs =
+        closeQueueSheet == null
+            ? ref.watch(recentSongsProvider)
+            : const <RecentLibrarySong>[];
     ref.watch(libraryPlaylistOverridesProvider);
     ref.watch(libraryDeletedPlaylistIdsProvider);
     ref.watch(libraryPlaylistOrderProvider);
@@ -269,30 +170,38 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
       skipLoadingOnReload: true,
       skipError: true,
       loading:
-          () => ImmersiveModeScaffold(
-            coverColor: _coverColor,
-            entranceAnimation: _entranceController,
-            child: Center(
-              child: Text(
-                i18n.t('nowPlaying.loading'),
-                style: const TextStyle(
-                  color: ImmersiveModeColors.nightText,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
+          () =>
+              closeQueueSheet != null
+                  ? const Center(child: CircularProgressIndicator())
+                  : ImmersiveModeScaffold(
+                    coverColor: _coverColor,
+                    entranceAnimation: _entranceController,
+                    child: Center(
+                      child: Text(
+                        i18n.t('nowPlaying.loading'),
+                        style: const TextStyle(
+                          color: ImmersiveModeColors.nightText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
       error:
-          (_, _) => ImmersiveModeScaffold(
-            coverColor: _coverColor,
-            entranceAnimation: _entranceController,
-            child: Center(
-              child: Text(
-                i18n.t('nowPlaying.noActiveTrack'),
-                style: const TextStyle(color: ImmersiveModeColors.nightText),
-              ),
-            ),
-          ),
+          (_, _) =>
+              closeQueueSheet != null
+                  ? const SizedBox.shrink()
+                  : ImmersiveModeScaffold(
+                    coverColor: _coverColor,
+                    entranceAnimation: _entranceController,
+                    child: Center(
+                      child: Text(
+                        i18n.t('nowPlaying.noActiveTrack'),
+                        style: const TextStyle(
+                          color: ImmersiveModeColors.nightText,
+                        ),
+                      ),
+                    ),
+                  ),
       data: (snapshot) {
         final songsById = {for (final song in snapshot.songs) song.id: song};
         final queueOverride = ref.watch(nowPlayingQueueOverrideProvider);
@@ -308,7 +217,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
           mediaState.durationSeconds,
           songsById,
         );
-        _ensureResolvedArtwork(currentSong);
+        if (closeQueueSheet == null) _ensureResolvedArtwork(currentSong);
         final displayArtworkPath = _displayArtworkPath(currentSong);
         _ensureCoverColor(displayArtworkPath);
         final noticeKey = mediaState.playbackNoticeKey;
@@ -325,121 +234,130 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                   timeToMinute(settings.nightModeStartTime),
                   timeToMinute(settings.nightModeEndTime),
                 ));
-        Widget buildQueuePopover(bool fullScreen) {
-          return ImmersiveModeQueuePopoverHost(
-            open: _isPlaylistOpen,
+        final leaveQueue = closeQueueSheet ?? shellActions?.onExitImmersiveMode;
+        final navigate = shellActions?.onNavigate;
+        Widget buildQueuePanel(bool fullScreen) {
+          return ImmersiveModePlaylist(
+            open: closeQueueSheet != null || _isPlaylistOpen,
+            i18n: i18n,
+            songs: queueSongs,
+            songIds: queueSongIds,
+            currentTrackId: mediaState.track.id,
+            selectedQueueIndex: mediaState.selectedQueueIndex,
+            isPlaying: mediaState.isPlaying,
+            loading: mediaState.track.isLoading,
+            selection: _selection,
+            scrollController: _queueController,
+            playlists: customPlaylists,
+            playlistSnapshots: _effectivePlaylists(snapshot.playlists),
+            folders: snapshot.folders,
+            onClose:
+                closeQueueSheet ??
+                () {
+                  setState(() {
+                    _selection.cancel();
+                    _isPlaylistOpen = false;
+                  });
+                },
+            onReorder: _moveQueueSong,
+            onReplaceQueue: _replaceQueue,
+            currentQueueSongIds: () {
+              return _currentQueueSongIds(queueSongIds);
+            },
+            onPlaySongs: _playQueueSongIds,
+            onPlayTrack: _playQueueTrack,
+            onTogglePlayPause: () {
+              _togglePlayPauseFromQueue(queueSongs);
+            },
+            onPlayNext: _playNext,
+            onRemove: _removeQueueIndex,
+            onSelectionChanged: () {
+              setState(() {});
+            },
+            onAddToPlaylist: _addSongsToPlaylist,
+            onToggleFavorite: _toggleSongsFavorite,
+            onCreatePlaylist: _createPlaylist,
+            onQuickPlay: () {
+              unawaited(_quickPlay());
+            },
+            onRandomPlay: () {
+              _playSongIds(snapshot.songs.map((song) => song.id).toList());
+            },
+            onAddToNowPlaying: (song) {
+              _addSongToNowPlaying(song, queueSongIds);
+            },
+            onGetPreferenceLevel: _getSongPreferenceLevel,
+            onUndoPreference: _undoSongPreference,
+            onSetPreference: _setSongPreference,
+            onDeleteSongFromDisk: _deleteSongFromDisk,
+            onMoveSongToFolder: _moveSongToFolder,
+            onOpenSongDialog: _openMusicDialog,
+            onRevealSong: _revealPath,
+            onLocateSong:
+                leaveQueue == null || navigate == null
+                    ? null
+                    : (songId) => locateSongInLocal(
+                      context,
+                      songId,
+                      onNavigate: (location) {
+                        leaveQueue();
+                        widget.onLeaveImmersiveMode?.call();
+                        navigate(location);
+                      },
+                    ),
             fullScreen: fullScreen,
-            child: ImmersiveModePlaylist(
-              open: _isPlaylistOpen,
+            coverColor: _coverColor,
+            multiSelectCommandBar: ImmersiveModeMultiSelectCommandBar(
               i18n: i18n,
               songs: queueSongs,
               songIds: queueSongIds,
-              currentTrackId: mediaState.track.id,
-              selectedQueueIndex: mediaState.selectedQueueIndex,
-              isPlaying: mediaState.isPlaying,
-              loading: mediaState.track.isLoading,
-              selection: _selection,
-              scrollController: _queueController,
               playlists: customPlaylists,
-              playlistSnapshots: _effectivePlaylists(snapshot.playlists),
-              folders: snapshot.folders,
-              onClose: () {
-                setState(() {
-                  _selection.cancel();
-                  _isPlaylistOpen = false;
-                });
-              },
-              onReorder: _moveQueueSong,
-              onReplaceQueue: _replaceQueue,
+              defaultNewPlaylistName: getDefaultNewPlaylistName(
+                i18n,
+                _effectivePlaylists(snapshot.playlists),
+              ),
+              hideMultiSelectCommandBarAfterOperation:
+                  snapshot.hideMultiSelectCommandBarAfterOperation,
+              selection: _selection,
               currentQueueSongIds: () {
                 return _currentQueueSongIds(queueSongIds);
               },
-              onPlaySongs: _playQueueSongIds,
-              onPlayTrack: _playQueueTrack,
-              onTogglePlayPause: () {
-                _togglePlayPauseFromQueue(queueSongs);
+              onToggleFavorite: _toggleSongsFavorite,
+              onAddToPlaylist: _addSongsToPlaylist,
+              onPlay: _playQueueSongIds,
+              onReplaceQueue: _replaceQueue,
+              onRemoveSelectedQueueIndexes: (selectedIndexes, nextSongIds) {
+                _removeSelectedQueueIndexes(
+                  queueSongIds,
+                  selectedIndexes,
+                  nextSongIds,
+                );
               },
-              onPlayNext: _playNext,
-              onRemove: _removeQueueIndex,
               onSelectionChanged: () {
                 setState(() {});
               },
-              onAddToPlaylist: _addSongsToPlaylist,
-              onToggleFavorite: _toggleSongsFavorite,
-              onCreatePlaylist: _createPlaylist,
-              onQuickPlay: () {
-                unawaited(_quickPlay());
-              },
-              onRandomPlay: () {
-                _playSongIds(snapshot.songs.map((song) => song.id).toList());
-              },
-              onAddToNowPlaying: (song) {
-                _addSongToNowPlaying(song, queueSongIds);
-              },
-              onGetPreferenceLevel: _getSongPreferenceLevel,
-              onUndoPreference: _undoSongPreference,
-              onSetPreference: _setSongPreference,
-              onDeleteSongFromDisk: _deleteSongFromDisk,
-              onMoveSongToFolder: _moveSongToFolder,
-              onOpenSongDialog: _openMusicDialog,
-              onRevealSong: _revealPath,
-              onLocateSong:
-                  shellActions?.onExitImmersiveMode == null ||
-                          shellActions?.onNavigate == null
-                      ? null
-                      : (songId) => locateSongInLocal(
-                        context,
-                        songId,
-                        onNavigate: (location) {
-                          shellActions!.onExitImmersiveMode!();
-                          shellActions.onNavigate!(location);
-                        },
-                      ),
-              fullScreen: fullScreen,
-              coverColor: _coverColor,
-              multiSelectCommandBar: ImmersiveModeMultiSelectCommandBar(
-                i18n: i18n,
-                songs: queueSongs,
-                songIds: queueSongIds,
-                playlists: customPlaylists,
-                defaultNewPlaylistName: getDefaultNewPlaylistName(
-                  i18n,
-                  _effectivePlaylists(snapshot.playlists),
-                ),
-                hideMultiSelectCommandBarAfterOperation:
-                    snapshot.hideMultiSelectCommandBarAfterOperation,
-                selection: _selection,
-                currentQueueSongIds: () {
-                  return _currentQueueSongIds(queueSongIds);
-                },
-                onToggleFavorite: _toggleSongsFavorite,
-                onAddToPlaylist: _addSongsToPlaylist,
-                onPlay: _playQueueSongIds,
-                onReplaceQueue: _replaceQueue,
-                onRemoveSelectedQueueIndexes: (selectedIndexes, nextSongIds) {
-                  _removeSelectedQueueIndexes(
-                    queueSongIds,
-                    selectedIndexes,
-                    nextSongIds,
-                  );
-                },
-                onSelectionChanged: () {
-                  setState(() {});
-                },
-              ),
             ),
           );
         }
 
+        final dialog =
+            currentSong == null || _dialogMode == null
+                ? null
+                : _buildImmersiveSongDialog(
+                  currentSong,
+                  songsById,
+                  queueSongIds,
+                );
+        if (closeQueueSheet != null) {
+          return _immersiveQueueSheetBody(
+            context,
+            night: immersiveNightActive,
+            queue: buildQueuePanel(true),
+            dialog: dialog,
+          );
+        }
+
         Widget buildQueueLayer(double viewportWidth) {
-          if (viewportWidth <= immersiveModeLayoutCompactBreakpoint) {
-            return Positioned.fill(
-              child: KeyedSubtree(
-                key: const ValueKey('ImmersiveMode.QueuePopoverHost'),
-                child: buildQueuePopover(true),
-              ),
-            );
-          }
           return Positioned(
             top: immersiveModeQueueEdgeInset,
             right: immersiveModeQueueEdgeInset,
@@ -448,9 +366,11 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
               immersiveModeQueueMaxWidth,
               viewportWidth - immersiveModeQueueEdgeInset * 2,
             ),
-            child: KeyedSubtree(
+            child: ImmersiveModeQueuePopoverHost(
               key: const ValueKey('ImmersiveMode.QueuePopoverHost'),
-              child: buildQueuePopover(false),
+              open: _isPlaylistOpen,
+              fullScreen: false,
+              child: buildQueuePanel(false),
             ),
           );
         }
@@ -526,13 +446,17 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
           child: Builder(
             builder: (context) {
               final viewportWidth = MediaQuery.sizeOf(context).width;
-              final queueLayer = buildQueueLayer(viewportWidth);
+              final useQueueSheet =
+                  viewportWidth <= immersiveModeImmersiveCompactBreakpoint;
               final playerBarLayer = buildPlayerBarLayer(viewportWidth);
+              final stagePadding = immersiveModeContentPadding(viewportWidth);
               return Stack(
                 children: [
                   Positioned.fill(
                     child: Padding(
-                      padding: immersiveModeContentPadding(viewportWidth),
+                      padding: stagePadding.copyWith(
+                        right: stagePadding.right + (widget.duoBar?.width ?? 0),
+                      ),
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           final compact =
@@ -569,11 +493,22 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                   if (!_isExiting)
                     ImmersiveModeAppBar(
                       i18n: i18n,
-                      playlistOpen: _isPlaylistOpen,
+                      playlistOpen: !useQueueSheet && _isPlaylistOpen,
+                      duoBar: widget.duoBar,
                       onClose: () {
                         _exitImmersiveMode(shellActions);
                       },
                       onTogglePlaylist: () {
+                        if (useQueueSheet) {
+                          unawaited(
+                            showImmersiveModeQueueSheet(
+                              context,
+                              onLeaveImmersiveMode:
+                                  shellActions?.onExitImmersiveMode,
+                            ),
+                          );
+                          return;
+                        }
                         setState(() {
                           _dialogMode = null;
                           if (_isPlaylistOpen) {
@@ -584,7 +519,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                       },
                     ),
                   playerBarLayer,
-                  queueLayer,
+                  if (!useQueueSheet) buildQueueLayer(viewportWidth),
                   if (noticeText != null)
                     Positioned(
                       right: 76,
@@ -592,41 +527,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                       left: 76,
                       child: ImmersiveModeErrorBanner(message: noticeText),
                     ),
-                  if (currentSong != null && _dialogMode != null)
-                    MusicDialog(
-                      song: currentSong,
-                      initialMode: _dialogMode!,
-                      currentTrackId: mediaState.track.id,
-                      isPlaying: mediaState.isPlaying,
-                      queueSongIds: queueSongIds,
-                      canPause:
-                          mediaState.isPlaying &&
-                          mediaState.track.id == currentSong.id,
-                      onPlay:
-                          ref
-                              .read(mediaControlControllerProvider)
-                              .onTogglePlayPause,
-                      onPlayTrack: (trackId, nextQueueSongIds) {
-                        final song = songsById[trackId] ?? currentSong;
-                        ref
-                            .read(mediaControlControllerProvider)
-                            .playTrack(
-                              mediaControlTrackForSong(song, i18n),
-                              durationSeconds: song.duration.toDouble(),
-                              queueIndex: nextQueueSongIds.indexOf(trackId),
-                            );
-                        _replaceQueue(nextQueueSongIds);
-                      },
-                      onReveal: _revealPath,
-                      onClose: () {
-                        setState(() {
-                          _dialogMode = null;
-                        });
-                      },
-                      onSaved: () {
-                        _handleMusicDialogSaved(currentSong);
-                      },
-                    ),
+                  if (dialog != null) dialog,
                 ],
               );
             },

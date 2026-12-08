@@ -43,69 +43,94 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
         final i18n =
             ref.watch(smPlayerI18nProvider).valueOrNull ??
             const SmPlayerI18n(locale: smPlayerFallbackLocale, messages: {});
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            MiniModeSurface(
-              state: mediaControlState,
-              i18n: i18n,
-              currentSong: currentSong,
-              repository: ref.read(libraryRepositoryProvider),
-              playerLyricsSource: settings.playerLyricsSource,
-              lyricsRefreshRevision: _playerLyricsRefreshRevision,
-              previousButtonRestartsTrack: previousButtonRestartsTrack,
-              onExit: _exitMiniMode,
-              onTogglePlayPause: _togglePlayPauseFromCurrentQueue,
-              onPrevious: _playPreviousFromCurrentQueue,
-              onForcePrevious: () {
-                _playPreviousFromCurrentQueue(forcePrevious: true);
-              },
-              onNext: _playNextFromCurrentQueue,
-              onSeek: _mediaControlController.onSeek,
-              onBeginSeek: _mediaControlController.onBeginSeek,
-              onEndSeek: _mediaControlController.onEndSeek,
-              onToggleFavorite:
-                  currentSong == null
-                      ? _mediaControlController.onToggleFavorite
-                      : () {
-                        _togglePlayerFavorite(ref, currentSong);
-                      },
-              onQuickPlay: () {
-                _quickPlayLibrary(ref);
-              },
-              onCyclePlaybackMode: _mediaControlController.cyclePlaybackMode,
-              onToggleShuffle: _toggleShufflePlayback,
-              onToggleRepeat: _mediaControlController.onToggleRepeat,
-              onToggleRepeatOne: _mediaControlController.onToggleRepeatOne,
-              onToggleMute: _mediaControlController.onToggleMute,
-              onVolumeChange: _mediaControlController.onVolumeChange,
-              onOpenVoiceAssistant:
-                  supportsVoiceAssistant()
-                      ? () {
-                        return _showVoiceAssistantDialog(snapshot, i18n);
-                      }
-                      : null,
-              onWindowDragStart: _startWindowDrag,
-              onWindowDragEnd: _stopWindowDrag,
-            ),
-            Consumer(
-              builder: (context, ref, _) {
-                ref.watch(
-                  mediaControlControllerProvider.select(
-                    (controller) => controller.state.progressSeconds.round(),
-                  ),
-                );
-                _syncDesktopFeatures(
-                  i18n: i18n,
-                  snapshot: snapshot,
-                  recentSongs: recentSongs,
-                  mediaControlState: _mediaControlController.state,
-                  currentSong: currentSong,
-                );
-                return const SizedBox.shrink();
-              },
-            ),
-          ],
+        return _layoutMiniMode(
+          Stack(
+            fit: StackFit.expand,
+            children: [
+              MiniModeSurface(
+                state: mediaControlState,
+                i18n: i18n,
+                currentSong: currentSong,
+                repository: ref.read(libraryRepositoryProvider),
+                playerLyricsSource: settings.playerLyricsSource,
+                lyricsRefreshRevision: _playerLyricsRefreshRevision,
+                previousButtonRestartsTrack: previousButtonRestartsTrack,
+                activePanel: _miniModePanel,
+                onExit: _exitMiniMode,
+                onOpenLyrics:
+                    () => _toggleMiniModePanel(MiniModePanel.lyrics, ref, i18n),
+                onOpenQueue:
+                    () => _toggleMiniModePanel(MiniModePanel.queue, ref, i18n),
+                onOpenMore: (anchor) async {
+                  if (Platform.isMacOS) {
+                    final button = anchor.findRenderObject() as RenderBox;
+                    await _showMiniModeMoreMenu(
+                      anchor,
+                      ref,
+                      i18n,
+                      button.localToGlobal(
+                        button.size.bottomRight(const Offset(0, 4)),
+                      ),
+                      useNativeMenu: true,
+                    );
+                  } else {
+                    await _toggleMiniModePanel(MiniModePanel.more, ref, i18n);
+                  }
+                },
+                onTogglePlayPause: _togglePlayPauseFromCurrentQueue,
+                onPrevious: _playPreviousFromCurrentQueue,
+                onForcePrevious: () {
+                  _playPreviousFromCurrentQueue(forcePrevious: true);
+                },
+                onNext: _playNextFromCurrentQueue,
+                onSeek: _mediaControlController.onSeek,
+                onBeginSeek: _mediaControlController.onBeginSeek,
+                onEndSeek: _mediaControlController.onEndSeek,
+                onToggleFavorite:
+                    currentSong == null
+                        ? _mediaControlController.onToggleFavorite
+                        : () {
+                          _togglePlayerFavorite(ref, currentSong);
+                        },
+                onQuickPlay: () {
+                  _quickPlayLibrary(ref);
+                },
+                onCyclePlaybackMode: _mediaControlController.cyclePlaybackMode,
+                onToggleShuffle: _toggleShufflePlayback,
+                onToggleRepeat: _mediaControlController.onToggleRepeat,
+                onToggleRepeatOne: _mediaControlController.onToggleRepeatOne,
+                onToggleMute: _mediaControlController.onToggleMute,
+                onVolumeChange: _mediaControlController.onVolumeChange,
+                onOpenVoiceAssistant:
+                    supportsVoiceAssistant()
+                        ? () {
+                          return _showVoiceAssistantDialog(snapshot, i18n);
+                        }
+                        : null,
+                onWindowDragStart: _startWindowDrag,
+                onWindowDragEnd: _stopWindowDrag,
+              ),
+              Consumer(
+                builder: (context, ref, _) {
+                  ref.watch(
+                    mediaControlControllerProvider.select(
+                      (controller) => controller.state.progressSeconds.round(),
+                    ),
+                  );
+                  _syncDesktopFeatures(
+                    i18n: i18n,
+                    snapshot: snapshot,
+                    recentSongs: recentSongs,
+                    mediaControlState: _mediaControlController.state,
+                    currentSong: currentSong,
+                  );
+                  return const SizedBox.shrink();
+                },
+              ),
+            ],
+          ),
+          ref,
+          i18n,
         );
       },
     );

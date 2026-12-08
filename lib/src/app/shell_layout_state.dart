@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:smplayer_flutter/src/app/shell_models.dart';
+
+import 'duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/library/ui/headered_playlist_app_bar_portal.dart';
 
 class ShellLayoutState {
@@ -20,6 +22,7 @@ class ShellLayoutState {
     required this.navigationContentTopInset,
     required this.headeredPlaylistAppBar,
     required this.mobileBottomBar,
+    this.duoBar,
   });
 
   final String currentPath;
@@ -37,6 +40,9 @@ class ShellLayoutState {
   final double navigationContentTopInset;
   final HeaderedPlaylistAppBarPortalEntry? headeredPlaylistAppBar;
   final bool mobileBottomBar;
+  final DuoTrailingBar? duoBar;
+
+  bool get hasDuoRail => duoBar?.compact ?? false;
 
   double get playerHeight =>
       mobileBottomBar
@@ -51,16 +57,21 @@ class ShellLayoutState {
     required bool minimalNavigationOpen,
     required bool canGoBack,
     required HeaderedPlaylistAppBarPortalEntry? rawHeaderedPlaylistAppBar,
+    DuoTrailingBar? duoBar,
   }) {
     final navigationMode = SmPlayerShellMetrics.navigationModeForWidth(
       windowWidth,
     );
     final isNavigationPaneVisible =
-        navigationMode == SmPlayerNavigationMode.minimal
+        duoBar?.compact == true
+            ? false
+            : navigationMode == SmPlayerNavigationMode.minimal
             ? minimalNavigationOpen
             : navigationPaneOpen;
     final shellSidebarWidth =
-        navigationMode == SmPlayerNavigationMode.minimal
+        duoBar?.compact == true
+            ? 0.0
+            : navigationMode == SmPlayerNavigationMode.minimal
             ? 0.0
             : navigationMode != SmPlayerNavigationMode.wide
             ? SmPlayerShellMetrics.collapsedSidebarWidth
@@ -111,7 +122,9 @@ class ShellLayoutState {
       navigationSurfaceTop: navigationSurfaceTop,
       navigationContentTopInset: minimalTitlebarHeight - navigationSurfaceTop,
       headeredPlaylistAppBar: headeredPlaylistAppBar,
+      duoBar: duoBar,
       mobileBottomBar:
+          duoBar?.compact == true ||
           mobile && windowWidth <= SmPlayerShellMetrics.compactPlayerBreakpoint,
     );
   }

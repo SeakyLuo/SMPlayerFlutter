@@ -12,12 +12,14 @@ class SmPlayerShellFrame extends StatefulWidget {
     required this.isMiniMode,
     required this.miniModeHost,
     required this.children,
+    this.extendTrailingBackground = false,
   });
 
   final ShellThemeColors colors;
   final bool isMiniMode;
   final Widget miniModeHost;
   final List<Widget> children;
+  final bool extendTrailingBackground;
 
   @override
   State<SmPlayerShellFrame> createState() => _SmPlayerShellFrameState();
@@ -101,79 +103,99 @@ class _SmPlayerShellFrameState extends State<SmPlayerShellFrame>
         systemStatusBarContrastEnforced: false,
       ),
       child: Scaffold(
+        // The player is anchored to the window bottom, even during text input.
+        resizeToAvoidBottomInset: false,
         backgroundColor: widget.colors.workspaceSolidSurface,
         body: SafeArea(
           top: false,
           bottom: false,
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [widget.colors.bodyTop, widget.colors.bodyBottom],
-              ),
-            ),
+          right: !widget.extendTrailingBackground,
+          child: MediaQuery.removePadding(
+            context: context,
+            removeLeft: true,
+            removeRight: true,
             child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [widget.colors.bodyHighlight, Colors.transparent],
-                  stops: const [0, 0.36],
+              decoration:
+                  widget.extendTrailingBackground
+                      ? null
+                      : BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            widget.colors.bodyTop,
+                            widget.colors.bodyBottom,
+                          ],
+                        ),
+                      ),
+              child: Container(
+                decoration:
+                    widget.extendTrailingBackground
+                        ? null
+                        : BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              widget.colors.bodyHighlight,
+                              Colors.transparent,
+                            ],
+                            stops: const [0, 0.36],
+                          ),
+                        ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const MusicShareApprovalHost(),
+                    if (_normalModeMounted)
+                      IgnorePointer(
+                        ignoring: widget.isMiniMode,
+                        child: ExcludeSemantics(
+                          excluding: widget.isMiniMode,
+                          child: TickerMode(
+                            enabled: !widget.isMiniMode,
+                            child: FadeTransition(
+                              opacity: ReverseAnimation(_transition),
+                              child: ScaleTransition(
+                                scale: _normalScale,
+                                child: KeyedSubtree(
+                                  key: const ValueKey(
+                                    'SmPlayerShellFrame.NormalMode',
+                                  ),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: widget.children,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_miniModeMounted)
+                      IgnorePointer(
+                        ignoring: !widget.isMiniMode,
+                        child: ExcludeSemantics(
+                          excluding: !widget.isMiniMode,
+                          child: TickerMode(
+                            enabled: widget.isMiniMode,
+                            child: FadeTransition(
+                              opacity: _transition,
+                              child: ScaleTransition(
+                                scale: _miniScale,
+                                child: KeyedSubtree(
+                                  key: const ValueKey(
+                                    'SmPlayerShellFrame.MiniMode',
+                                  ),
+                                  child: widget.miniModeHost,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  const MusicShareApprovalHost(),
-                  if (_normalModeMounted)
-                    IgnorePointer(
-                      ignoring: widget.isMiniMode,
-                      child: ExcludeSemantics(
-                        excluding: widget.isMiniMode,
-                        child: TickerMode(
-                          enabled: !widget.isMiniMode,
-                          child: FadeTransition(
-                            opacity: ReverseAnimation(_transition),
-                            child: ScaleTransition(
-                              scale: _normalScale,
-                              child: KeyedSubtree(
-                                key: const ValueKey(
-                                  'SmPlayerShellFrame.NormalMode',
-                                ),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: widget.children,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (_miniModeMounted)
-                    IgnorePointer(
-                      ignoring: !widget.isMiniMode,
-                      child: ExcludeSemantics(
-                        excluding: !widget.isMiniMode,
-                        child: TickerMode(
-                          enabled: widget.isMiniMode,
-                          child: FadeTransition(
-                            opacity: _transition,
-                            child: ScaleTransition(
-                              scale: _miniScale,
-                              child: KeyedSubtree(
-                                key: const ValueKey(
-                                  'SmPlayerShellFrame.MiniMode',
-                                ),
-                                child: widget.miniModeHost,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
               ),
             ),
           ),

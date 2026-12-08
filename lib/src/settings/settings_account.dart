@@ -178,7 +178,7 @@ class _SettingsAccountState extends ConsumerState<_SettingsAccount> {
                 child: Text(i18n.t('account.resume')),
               ),
             ),
-            _signOutButton(i18n),
+            Align(alignment: Alignment.centerLeft, child: _signOutButton(i18n)),
           ],
       data:
           (value) =>
@@ -206,37 +206,26 @@ class _SettingsAccountState extends ConsumerState<_SettingsAccount> {
     );
   }
 
-  Widget _signOutButton(SmPlayerI18n i18n) => Align(
-    alignment: Alignment.centerLeft,
-    child: SettingsActionButton(
-      disabled: _busy,
-      onClick:
-          () => unawaited(
-            _run(ref.read(accountSessionProvider.notifier).signOut),
-          ),
-      child: Text(i18n.t('account.signOut')),
-    ),
+  Widget _signOutButton(SmPlayerI18n i18n) => SettingsActionButton(
+    disabled: _busy,
+    onClick:
+        () =>
+            unawaited(_run(ref.read(accountSessionProvider.notifier).signOut)),
+    child: Text(i18n.t('account.signOut')),
   );
 
   List<Widget> _signedInFields(SmPlayerI18n i18n, String email) {
     if (!_settingPassword) {
       return [
         Text(email),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        SettingsButtonRow(
           children: [
-            PopupDialogActionButton(
-              label: i18n.t('account.setPassword'),
-              onPressed: () => setState(() => _settingPassword = true),
+            SettingsActionButton(
+              disabled: _busy,
+              onClick: () => setState(() => _settingPassword = true),
+              child: Text(i18n.t('account.setPassword')),
             ),
-            PopupDialogActionButton(
-              label: i18n.t('account.signOut'),
-              onPressed:
-                  () => unawaited(
-                    _run(ref.read(accountSessionProvider.notifier).signOut),
-                  ),
-            ),
+            _signOutButton(i18n),
           ],
         ),
       ];
@@ -368,6 +357,15 @@ class _SettingsAccountState extends ConsumerState<_SettingsAccount> {
       fontSize: 14,
       fontWeight: FontWeight.w600,
     );
+    final sendCodeButton = PopupDialogActionButton(
+      height: controlHeight,
+      loading: _sending,
+      onPressed: canSend ? () => unawaited(_sendCode()) : null,
+      label:
+          _remaining > 0
+              ? i18n.t('account.resendCountdown', {'seconds': _remaining})
+              : i18n.t('account.sendCode'),
+    );
     return [
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -432,17 +430,18 @@ class _SettingsAccountState extends ConsumerState<_SettingsAccount> {
                 ),
                 Expanded(
                   flex: 2,
-                  child: PopupDialogActionButton(
-                    height: controlHeight,
-                    loading: _sending,
-                    onPressed: canSend ? () => unawaited(_sendCode()) : null,
-                    label:
-                        _remaining > 0
-                            ? i18n.t('account.sendAgainIn', {
+                  child:
+                      _remaining > 0
+                          ? Semantics(
+                            button: true,
+                            enabled: false,
+                            excludeSemantics: true,
+                            label: i18n.t('account.sendAgainIn', {
                               'seconds': _remaining,
-                            })
-                            : i18n.t('account.sendCode'),
-                  ),
+                            }),
+                            child: sendCodeButton,
+                          )
+                          : sendCodeButton,
                 ),
               ],
             ),

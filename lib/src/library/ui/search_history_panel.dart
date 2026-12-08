@@ -65,7 +65,8 @@ class SearchHistoryPanel<TValue> extends StatelessWidget {
         child: DecoratedBox(
           key: panelKey,
           decoration: BoxDecoration(
-            color: panelColors.background,
+            color:
+                NativeGlassSurface.isSupported ? null : panelColors.background,
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(color: panelColors.border),
             boxShadow: [
@@ -76,8 +77,9 @@ class SearchHistoryPanel<TValue> extends StatelessWidget {
               ),
             ],
           ),
-          child: BackdropFilter(
+          child: SmPlayerGlassBackdrop(
             key: backdropKey,
+            borderRadius: radius,
             filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
             child: _SearchHistoryPanelContent<TValue>(
               items: items,
@@ -100,7 +102,7 @@ class SearchHistoryPanel<TValue> extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: GlassContainer(
+      child: SmPlayerGlass(
         key: panelKey,
         useOwnLayer: true,
         quality: GlassQuality.minimal,
@@ -138,6 +140,7 @@ class SearchHistoryPanel<TValue> extends StatelessWidget {
             child: BackdropFilter(
               key: backdropKey,
               filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              enabled: !NativeGlassSurface.isSupported,
               child: _SearchHistoryPanelContent<TValue>(
                 items: items,
                 title: title,

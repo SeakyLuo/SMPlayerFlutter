@@ -78,6 +78,7 @@ class LibraryReadService {
     String? folder,
     List<String> artistNames = const [],
     List<String> albumNames = const [],
+    List<String> unknownAlbumArtistGroups = const [],
     List<String> directFolders = const [],
     List<String> recursiveFolders = const [],
     int? limit,
@@ -149,11 +150,16 @@ class LibraryReadService {
                   : 0,
     );
     final artistParameters = List.filled(artistNames.length, '?').join(',');
+    final albumFilters = [
+      if (albumNames.isNotEmpty)
+        'Music.Album IN (SELECT value FROM json_each(?))',
+      if (unknownAlbumArtistGroups.isNotEmpty)
+        "(trim(Music.Album) = '' AND ($unknownAlbumArtistGroupSql) IN (SELECT value FROM json_each(?)))",
+    ];
     final queryFilters = <String>[
       if (directFolders.isNotEmpty)
         'song_directory(Music.Path) IN (SELECT value FROM json_each(?))',
-      if (albumNames.isNotEmpty)
-        'Music.Album IN (SELECT value FROM json_each(?))',
+      if (albumFilters.isNotEmpty) "(${albumFilters.join(' OR ')})",
       if (text.isNotEmpty)
         substringSearch
             ? "library_contains(Music.Name || ' ' || COALESCE(ArtistTexts.SearchArtists,Music.Artist) || ' ' || Music.Album || ' ' || Music.Path,?)=1"
@@ -174,6 +180,8 @@ class LibraryReadService {
     final queryArguments = <Object?>[
       if (directFolders.isNotEmpty) jsonEncode(directFolders),
       if (albumNames.isNotEmpty) jsonEncode(albumNames),
+      if (unknownAlbumArtistGroups.isNotEmpty)
+        jsonEncode(unknownAlbumArtistGroups),
       if (text.isNotEmpty && substringSearch) text,
 
       ...artistNames,
@@ -300,6 +308,7 @@ class LibraryReadService {
     String? folder,
     List<String> artistNames = const [],
     List<String> albumNames = const [],
+    List<String> unknownAlbumArtistGroups = const [],
     List<String> directFolders = const [],
     List<String> recursiveFolders = const [],
     int? limit,
@@ -328,6 +337,7 @@ class LibraryReadService {
       folder: folder,
       artistNames: artistNames,
       albumNames: albumNames,
+      unknownAlbumArtistGroups: unknownAlbumArtistGroups,
       directFolders: directFolders,
       recursiveFolders: recursiveFolders,
       limit: limit,

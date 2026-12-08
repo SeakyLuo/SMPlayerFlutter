@@ -9,6 +9,7 @@ import '../../app/smplayer_vector_icons.dart';
 import '../../i18n/app_i18n.dart';
 import '../data/library_models.dart';
 import 'artists_page_model.dart' show displayAlbum;
+import 'local_folder_icon.dart';
 import 'local_folder_model.dart';
 import 'local_page_model.dart';
 import 'local_page_quick_jump.dart';

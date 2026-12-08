@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/app_interaction_colors.dart';
 import 'package:smplayer_flutter/src/app/exit_fullscreen_icon.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
@@ -19,6 +20,14 @@ import 'package:smplayer_flutter/src/app/uniform_multi_select_icon.dart';
 part 'menu_flyout_panel.dart';
 part 'menu_flyout_item.dart';
 part 'menu_flyout_theme.dart';
+
+typedef MenuFlyoutContentLayout =
+    ({
+      double horizontalPadding,
+      double leadingWidth,
+      double contentGap,
+      double iconSize,
+    });
 
 class MenuFlyoutItem {
   const MenuFlyoutItem({
@@ -98,7 +107,7 @@ class MenuFlyoutItem {
   final ValueChanged<Offset>? onSecondaryTapDown;
   final bool Function(Object payload)? onWillAcceptDrop;
   final void Function(Object payload)? onAcceptDrop;
-  final Widget? content;
+  final Widget Function(MenuFlyoutContentLayout layout)? content;
   final double contentHeight;
   final bool keepOpen;
   final bool separator;

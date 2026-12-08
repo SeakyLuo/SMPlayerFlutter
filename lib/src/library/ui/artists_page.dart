@@ -1,4 +1,4 @@
-import 'headered_playlist_control.dart';
+import 'album_cover_hero.dart' show albumDetailLocation;
 import 'library_scope_access.dart';
 import 'package:smplayer_flutter/src/remote/music_source_selector.dart';
 import '../../playback/source_group_play.dart';
@@ -34,6 +34,7 @@ import '../data/library_models.dart';
 import '../data/library_providers.dart';
 import 'album_tile.dart' show getAlbumArtworkSong;
 import 'artists_page_model.dart';
+import 'library_song_placeholder.dart';
 import 'artists_navigation_provider.dart';
 import 'artwork_floating_action_button.dart';
 import 'command_bar.dart';

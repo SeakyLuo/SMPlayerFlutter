@@ -292,13 +292,17 @@ Future<void> _showGroupContextMenuForArtistsPage(
   required String label,
   required List<LibrarySong> songs,
   bool showLocateArtist = false,
+  String? unknownArtistGroup,
 }) async {
   final i18n = state.context.smPlayerI18n;
   final preferenceType =
       type == _ArtistGroupMenuType.artist ? 'artist' : 'album';
-  final preferenceLevel = await state.ref
-      .read(libraryRepositoryProvider)
-      .getPreferenceLevel(preferenceType, label);
+  final preferenceLevel =
+      unknownArtistGroup == null
+          ? await state.ref
+              .read(libraryRepositoryProvider)
+              .getPreferenceLevel(preferenceType, label)
+          : null;
   if (!state.mounted) {
     return;
   }
@@ -314,6 +318,9 @@ Future<void> _showGroupContextMenuForArtistsPage(
               ? [label == i18n.t('common.artistUnknown') ? '' : label]
               : const [],
       album: label == i18n.t('common.albumUnknown') ? '' : label,
+      unknownAlbumArtistGroups: [
+        if (unknownArtistGroup != null) unknownArtistGroup,
+      ],
     ),
   );
   if (!state.mounted) return;
@@ -401,7 +408,10 @@ Future<void> _showGroupContextMenuForArtistsPage(
           state._playShuffledSongIds(
             songIds,
             artistName: type == _ArtistGroupMenuType.artist ? label : null,
-            albumName: type == _ArtistGroupMenuType.album ? label : null,
+            albumName:
+                type == _ArtistGroupMenuType.album && unknownArtistGroup == null
+                    ? label
+                    : null,
           );
         },
       ),
@@ -425,7 +435,8 @@ Future<void> _showGroupContextMenuForArtistsPage(
           });
         },
       ),
-      state._buildGroupPreferenceMenuItem(i18n, type, label, preferenceLevel),
+      if (unknownArtistGroup == null)
+        state._buildGroupPreferenceMenuItem(i18n, type, label, preferenceLevel),
       if (type == _ArtistGroupMenuType.artist && showLocateArtist)
         MenuFlyoutItem(
           key: 'locate-artist',
@@ -442,7 +453,10 @@ Future<void> _showGroupContextMenuForArtistsPage(
           useAlbumIcon: true,
           onPressed: () {
             state.context.go(
-              '/albums?album=${Uri.encodeQueryComponent(label)}',
+              albumDetailLocation(
+                label,
+                unknownArtistGroup: unknownArtistGroup,
+              ),
             );
           },
         ),

@@ -134,17 +134,27 @@ class LibraryPlaylistService {
     }
 
     final covers = db.select('''WITH Albums AS (
-      SELECT PlaylistItem.PlaylistId AS playlist,Music.Album,MIN(Music.Id) AS artworkId,MIN(Music.ThumbnailPath) AS artwork
-      FROM PlaylistItem INNER JOIN Music ON Music.Id=PlaylistItem.ItemId
-      WHERE PlaylistItem.State=1 AND Music.State=1 AND Music.ThumbnailPath <> ''
-      GROUP BY PlaylistItem.PlaylistId,Music.Album
-    ), Ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY playlist ORDER BY Album COLLATE NOCASE) AS position FROM Albums)
-    SELECT * FROM Ranked WHERE position<=4''');
+      SELECT PlaylistItem.PlaylistId AS playlist, Music.Album, MIN(Music.Id) AS artworkId
+      FROM PlaylistItem INNER JOIN Music ON Music.Id = PlaylistItem.ItemId
+      WHERE PlaylistItem.State = 1 AND Music.State = 1 AND Music.ThumbnailPath <> ''
+      GROUP BY PlaylistItem.PlaylistId, Music.Album,
+        CASE WHEN NULLIF(TRIM(Music.Album), '') IS NULL THEN Music.Id END
+    ), Ranked AS (
+      SELECT playlist, artworkId, ROW_NUMBER() OVER(
+        PARTITION BY playlist ORDER BY Album COLLATE NOCASE, artworkId
+      ) AS position FROM Albums
+    )
+    SELECT playlist, Music.ThumbnailPath AS artwork, artworkId
+    FROM Ranked INNER JOIN Music ON Music.Id = Ranked.artworkId
+    WHERE position <= 4 ORDER BY playlist, position''');
     final artwork = <int, Map<int, String>>{};
-    for (final row in covers)
-      artwork.putIfAbsent(row['playlist'] as int, () => {})[row['artworkId']
-              as int] =
-          row['artwork'] as String;
+    for (final row in covers) {
+      final playlistCovers = artwork.putIfAbsent(
+        row['playlist'] as int,
+        () => {},
+      );
+      playlistCovers[row['artworkId'] as int] = row['artwork'] as String;
+    }
     return playlistRows.map((row) {
       final id = row['id'] as int;
       return LibraryPlaylist(

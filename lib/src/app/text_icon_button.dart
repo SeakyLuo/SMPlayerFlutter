@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
 import 'package:smplayer_flutter/src/app/uniform_multi_select_icon.dart';
 
@@ -287,7 +288,7 @@ class _SmPlayerTextIconButtonInteractionState
     );
     final visualControl =
         usesGlass
-            ? GlassContainer(
+            ? SmPlayerGlass(
               useOwnLayer: config.glassUseOwnLayer,
               quality: config.glassQuality,
               shape: LiquidRoundedRectangle(borderRadius: config.borderRadius),

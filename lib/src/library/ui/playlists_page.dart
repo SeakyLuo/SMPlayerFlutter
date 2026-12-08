@@ -1,3 +1,4 @@
+import 'collection_grid_columns.dart';
 import 'library_scope_access.dart';
 import '../data/library_source.dart';
 import 'library_load_failure.dart';
@@ -53,9 +54,6 @@ part 'playlists_page_helpers.dart';
 part 'playlist_drop_placeholder.dart';
 part 'playlists_colors.dart';
 
-const _playlistCardWidth = gridViewHolderWidth;
-const _playlistCardHeight = gridViewHolderHeight;
-const _playlistGridCrossAxisSpacing = 30.0;
 const _playlistDragOverlapThreshold = 0.2;
 
 class PlaylistsPage extends ConsumerStatefulWidget {
@@ -82,7 +80,8 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
   List<int>? _dragStartPlaylistIds;
   int? _draggingPlaylistId;
   var _playlistDragAccepted = false;
-  Offset? _playlistDragAnchorOffset;
+  late Offset _playlistDragAnchorOffset;
+  late Size _playlistDragSize;
   final _playlistCardContexts = <int, BuildContext>{};
   int? _lastPersistedPlaylistId;
   int? _recordedBrowsePlaylistId;

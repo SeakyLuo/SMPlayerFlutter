@@ -3,11 +3,13 @@ part of 'artists_page.dart';
 class _ArtistAlbumTitleLink extends StatefulWidget {
   const _ArtistAlbumTitleLink({
     required this.albumName,
+    this.unknownArtistGroup,
     required this.brightness,
     required this.compact,
   });
 
   final String albumName;
+  final String? unknownArtistGroup;
   final Brightness brightness;
   final bool compact;
 
@@ -38,7 +40,10 @@ class _ArtistAlbumTitleLinkState extends State<_ArtistAlbumTitleLink> {
       },
       onTap: () {
         context.go(
-          '/albums?album=${Uri.encodeQueryComponent(widget.albumName)}',
+          albumDetailLocation(
+            widget.albumName,
+            unknownArtistGroup: widget.unknownArtistGroup,
+          ),
         );
       },
       child: Text(

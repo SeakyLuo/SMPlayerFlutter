@@ -643,6 +643,7 @@ class _LibraryRowArtworkState extends State<LibraryRowArtwork> {
                               ? context.smPlayerI18n.t('context.pause')
                               : context.smPlayerI18n.t('context.play'),
                       size: widget.size - 8,
+                      glassVisible: hovered,
                       iconSize: 16,
                       icon:
                           widget.current && widget.playing

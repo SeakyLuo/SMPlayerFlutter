@@ -11,6 +11,7 @@ import '../../i18n/app_i18n.dart';
 import '../data/library_models.dart';
 import 'artists_page_model.dart' show displayAlbum;
 import 'local_compact_table_content.dart';
+import 'local_folder_icon.dart';
 import 'local_folder_model.dart';
 import 'local_page_model.dart';
 import 'local_page_quick_jump.dart';
@@ -399,7 +400,7 @@ class LocalTableContent extends StatelessWidget {
                         _LocalTableCheckMark(selected: selected),
                         const SizedBox(width: 10),
                       ],
-                      const _LocalTableTypeIcon.folder(),
+                      const LocalFolderIcon(size: 24),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -585,7 +586,7 @@ class LocalTableContent extends StatelessWidget {
                     _LocalTableCheckMark(selected: selected),
                     const SizedBox(width: 10),
                   ],
-                  const _LocalTableTypeIcon.folder(),
+                  const LocalFolderIcon(size: 24),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

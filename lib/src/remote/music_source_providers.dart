@@ -7,9 +7,11 @@ import '../library/data/library_repository.dart';
 import 'music_share_access.dart';
 import 'music_share_controller.dart';
 import 'music_share_models.dart';
+import 'music_share_relay_clients.dart';
 
 final ChangeNotifierProvider<MusicShareController> musicShareProvider =
     ChangeNotifierProvider<MusicShareController>((ref) {
+      ref.read(musicShareRelayClientsProvider);
       final dataRevision = ref.read(libraryDataRevisionProvider.notifier);
       final controller = MusicShareController(
         ref.read(libraryRepositoryProvider),

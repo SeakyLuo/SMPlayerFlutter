@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/loading_state.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
 import 'package:smplayer_flutter/src/app/smplayer_auto_hide_scrollbar.dart';
@@ -500,14 +501,14 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
       ],
     );
     final backgroundDecoration = BoxDecoration(
-      color: panelStyle.color,
-      gradient: panelGradient,
+      color: NativeGlassSurface.isSupported ? null : panelStyle.color,
+      gradient: NativeGlassSurface.isSupported ? null : panelGradient,
     );
     return DecoratedBox(
       decoration: decoration,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(fullScreen ? 0 : 18),
-        child: GlassContainer(
+        child: SmPlayerGlass(
           key: const ValueKey('ImmersiveMode.QueuePanelGlass'),
           useOwnLayer: true,
           quality: GlassQuality.minimal,

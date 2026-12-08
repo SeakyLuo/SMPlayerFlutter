@@ -172,6 +172,7 @@ extension _ArtistsPageActions on _ArtistsPageState {
     required String label,
     required List<LibrarySong> songs,
     bool showLocateArtist = false,
+    String? unknownArtistGroup,
   }) {
     return _showGroupContextMenuForArtistsPage(
       this,
@@ -180,6 +181,7 @@ extension _ArtistsPageActions on _ArtistsPageState {
       label: label,
       songs: songs,
       showLocateArtist: showLocateArtist,
+      unknownArtistGroup: unknownArtistGroup,
     );
   }
 

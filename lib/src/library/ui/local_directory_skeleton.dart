@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import '../../i18n/app_i18n.dart';
+import 'collection_grid_columns.dart';
 import 'command_bar.dart';
 import 'local_directory_count.dart';
 import 'local_page_shell.dart';
-import 'local_folder_grid_layout.dart';
+import 'collection_card_grid.dart';
 import '../../app/loading_state.dart';
 import '../../app/workspace_app_bar_portal.dart';
 
@@ -50,29 +51,26 @@ class LocalDirectorySkeleton extends StatelessWidget {
               )
             else
               SliverToBoxAdapter(
-                child: LocalFolderGridLayout(
+                child: CollectionCardGrid(
                   children: [
                     for (
                       var i = 0;
                       i <
-                          ((constraints.maxWidth + 30) / 210).floor().clamp(
-                                1,
-                                8,
-                              ) *
+                          collectionGridColumns(context, constraints.maxWidth) *
                               2;
                       i++
                     )
-                      Container(
-                        width: 180,
-                        height: 232,
-                        padding: const EdgeInsets.all(10),
-                        child: const Column(
+                      const Padding(
+                        padding: EdgeInsets.all(10),
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SmPlayerSkeletonBlock(
-                              width: 160,
-                              height: 160,
-                              radius: 8,
+                            AspectRatio(
+                              aspectRatio: 1,
+                              child: SmPlayerSkeletonBlock(
+                                height: 1,
+                                radius: 8,
+                              ),
                             ),
                             SizedBox(height: 12),
                             SizedBox(

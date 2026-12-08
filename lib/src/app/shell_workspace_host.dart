@@ -24,15 +24,27 @@ class ShellWorkspaceHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pageExtendsUnderRail =
+        layout.hasDuoRail &&
+        const {
+          '/settings',
+          '/favorites',
+          '/songs',
+        }.contains(layout.currentPath);
+    final reservedWidth = pageExtendsUnderRail ? layout.duoBar!.width : 0.0;
     final workspace = SmPlayerWorkspace(
       key: SmPlayerShellKeys.workspace,
       currentPath: layout.currentPath,
       currentLocation: layout.currentLocation,
       headerHeight: SmPlayerShellMetrics.workspaceHeaderHeight,
       showNavigationAppBar:
+          layout.hasDuoRail ||
           layout.navigationMode == SmPlayerNavigationMode.minimal,
       navigationMenuLabel: navigationMenuLabel,
-      onNavigationMenuPressed: onNavigationMenuPressed,
+      onNavigationMenuPressed:
+          layout.hasDuoRail ? null : onNavigationMenuPressed,
+      duoBar: layout.duoBar,
+      duoWorkspaceInset: reservedWidth,
       navigationAppBarTopInset:
           layout.immersiveMinimalTitlebar ? layout.minimalTitlebarHeight : 0,
       child: PageStorage(bucket: pageStorageBucket, child: child),
@@ -46,7 +58,8 @@ class ShellWorkspaceHost extends StatelessWidget {
       curve: Curves.easeOutCubic,
       left: layout.shellSidebarWidth,
       top: layout.workspaceTop,
-      right: 0,
+      right:
+          layout.hasDuoRail && !pageExtendsUnderRail ? layout.duoBar!.width : 0,
       bottom: layout.playerHeight - SmPlayerShellMetrics.playerTopRadius,
       child: workspaceContent,
     );

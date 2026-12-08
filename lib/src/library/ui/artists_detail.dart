@@ -82,12 +82,36 @@ class _ArtistsDetail extends ConsumerWidget {
       LibraryQueryKind.albumIndex,
       artists: [artist.sourceName],
     );
+    final brightness = Theme.of(context).brightness;
+    final responsive = MediaQuery.sizeOf(context).width <= 860;
+    final albumListTopPadding = compact ? 14.0 : 22.0;
+    final headerHeight = compact ? 40.0 : 108.0;
+    final header = _ArtistDetailHeader(
+      artist: artist,
+      compact: compact,
+      responsive: responsive,
+      i18n: i18n,
+      onPlaySongs: () {
+        onPlaySongs(
+          artist.songs.map((song) => song.id).toList(),
+          artistName: artist.name,
+        );
+      },
+      onOpenArtistMenu: (position) {
+        onOpenArtistMenu(position, artist, showLocateArtist: true);
+      },
+    );
     final value = ref.watch(browsingLibraryPageProvider(query));
     if (!value.hasValue) {
       return value.hasError
           ? LibraryLoadFailure.forQuery(ref, query)
-          : const HeaderedPlaylistLoadingState(
-            type: HeaderedPlaylistType.playlist,
+          : _ArtistsDetailLoadingState(
+            i18n: i18n,
+            header: compactHeaderInAppBar ? null : header,
+            headerHeight: compactHeaderInAppBar ? 0 : headerHeight,
+            albumListTopPadding: albumListTopPadding,
+            albumCount: artist.albumCount,
+            songCount: artist.songCount,
           );
     }
     final albums = [
@@ -95,15 +119,19 @@ class _ArtistsDetail extends ConsumerWidget {
         AlbumGroup(
           name: item.name.isEmpty ? i18n.t('common.albumUnknown') : item.name,
           sourceName: item.name,
+          unknownArtistGroup: item.unknownArtistGroup,
+          artistLabel:
+              item.unknownArtistGroup == null
+                  ? null
+                  : item.artists.isEmpty
+                  ? i18n.t('common.artistUnknown')
+                  : item.artists.join(i18n.t('common.artistSeparator')),
           songs: const [],
           duration: item.duration,
           summarySongCount: item.songCount,
           artworkPath: item.artworkPath,
         ),
     ];
-    final brightness = Theme.of(context).brightness;
-    final responsive = MediaQuery.sizeOf(context).width <= 860;
-    final albumListTopPadding = compact ? 14.0 : 22.0;
     final albumHeights =
         albums
             .map(
@@ -113,7 +141,6 @@ class _ArtistsDetail extends ConsumerWidget {
               ),
             )
             .toList();
-    final headerHeight = compact ? 40.0 : 108.0;
     final albumListOffsetTop =
         (compactHeaderInAppBar ? 0.0 : headerHeight) + albumListTopPadding;
     return ColoredBox(
@@ -159,27 +186,7 @@ class _ArtistsDetail extends ConsumerWidget {
                             pinned: true,
                             delegate: _ArtistDetailHeaderDelegate(
                               height: headerHeight,
-                              child: _ArtistDetailHeader(
-                                artist: artist,
-                                compact: compact,
-                                responsive: responsive,
-                                i18n: i18n,
-                                onPlaySongs: () {
-                                  onPlaySongs(
-                                    artist.songs
-                                        .map((song) => song.id)
-                                        .toList(),
-                                    artistName: artist.name,
-                                  );
-                                },
-                                onOpenArtistMenu: (position) {
-                                  onOpenArtistMenu(
-                                    position,
-                                    artist,
-                                    showLocateArtist: true,
-                                  );
-                                },
-                              ),
+                              child: header,
                             ),
                           ),
                         SliverToBoxAdapter(
@@ -199,6 +206,10 @@ class _ArtistsDetail extends ConsumerWidget {
                           ),
                         for (final album in renderedAlbums)
                           _ArtistAlbumSliverSection(
+                            key: ValueKey((
+                              album.sourceName,
+                              album.unknownArtistGroup,
+                            )),
                             album: album,
                             artistName: artist.sourceName,
                             responsive: responsive,
@@ -210,6 +221,22 @@ class _ArtistsDetail extends ConsumerWidget {
                             selectedTrackId: selectedTrackId,
                             isPlaying: isPlaying,
                             onPlaySongs: () {
+                              if (album.unknownArtistGroup case final group?) {
+                                unawaited(
+                                  runMusicShareAction(context, () async {
+                                    final ids = await ref
+                                        .read(selectedLibraryDataSourceProvider)
+                                        .resolveSongIds(
+                                          LibraryDataQuery(
+                                            LibraryQueryKind.album,
+                                            unknownAlbumArtistGroups: [group],
+                                          ),
+                                        );
+                                    if (context.mounted) onPlaySongs(ids);
+                                  }),
+                                );
+                                return;
+                              }
                               onPlaySongs(
                                 album.songs.map((song) => song.id).toList(),
                                 albumName: album.name,

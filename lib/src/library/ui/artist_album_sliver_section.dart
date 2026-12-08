@@ -2,6 +2,7 @@ part of 'artists_page.dart';
 
 class _ArtistAlbumSliverSection extends ConsumerStatefulWidget {
   const _ArtistAlbumSliverSection({
+    super.key,
     required this.album,
     required this.artistName,
     required this.responsive,
@@ -56,6 +57,9 @@ class _ArtistAlbumSliverState extends ConsumerState<_ArtistAlbumSliverSection> {
     LibraryQueryKind.album,
     album: widget.album.sourceName ?? widget.album.name,
     artists: [widget.artistName],
+    unknownAlbumArtistGroups: [
+      if (widget.album.unknownArtistGroup case final group?) group,
+    ],
     limit: 200,
   );
   get album => widget.album;
@@ -78,13 +82,16 @@ class _ArtistAlbumSliverState extends ConsumerState<_ArtistAlbumSliverSection> {
   get onOpenSongContextMenu => widget.onOpenSongContextMenu;
   @override
   Widget build(BuildContext context) {
-    final value = ref.watch(browsingLibraryPageProvider(_query));
-    listenLibraryPageFailure(ref, _query);
+    final pageQuery = _query;
+    final value = ref.watch(browsingLibraryPageProvider(pageQuery));
+    listenLibraryPageFailure(ref, pageQuery);
     final page = value.valueOrNull;
     final songs = page?.songs ?? const <LibrarySong>[];
     final headerAlbum = AlbumGroup(
       name: album.name,
       sourceName: album.sourceName,
+      unknownArtistGroup: album.unknownArtistGroup,
+      artistLabel: album.artistLabel,
       songs: songs,
       duration: album.duration,
       summarySongCount: album.songCount,
@@ -157,13 +164,22 @@ class _ArtistAlbumSliverState extends ConsumerState<_ArtistAlbumSliverSection> {
               totalCount: album.songCount,
               entryBuilder: (index) {
                 final song = page?.songRows[index];
-                if (song == null) {
-                  if (page != null && _attempted.add(index ~/ 200)) {
+                if (page != null &&
+                    (song == null ||
+                        shouldPrefetchLibraryWindow(
+                          index,
+                          pageQuery.limit!,
+                          page.totalSongCount,
+                          page.songRows.containsKey,
+                        ))) {
+                  final offset =
+                      (index + libraryWindowPrefetchRows) ~/ pageQuery.limit!;
+                  if (_attempted.add(offset)) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted) return;
+                      if (!mounted || pageQuery != _query) return;
                       unawaited(
                         runMusicShareAction(context, () async {
-                          final query = _query.withPage(
+                          final query = pageQuery.withPage(
                             source:
                                 ref
                                     .read(selectedLibraryDataSourceProvider)
@@ -173,13 +189,13 @@ class _ArtistAlbumSliverState extends ConsumerState<_ArtistAlbumSliverSection> {
                           await ref
                               .read(libraryPagedQueryProvider(query).notifier)
                               .loadWindow(index);
-                          _attempted.remove(index ~/ 200);
+                          _attempted.remove(offset);
                         }),
                       );
                     });
                   }
-                  return null;
                 }
+                if (song == null) return null;
                 return _albumSongEntry(
                   context: context,
                   song: song,
@@ -266,7 +282,10 @@ class _ArtistAlbumSliverState extends ConsumerState<_ArtistAlbumSliverSection> {
       },
       onSeeAlbum: () {
         context.go(
-          '/albums?album=${Uri.encodeQueryComponent(displayAlbum(song, i18n))}',
+          albumDetailLocation(
+            displayAlbum(song, i18n),
+            unknownArtistGroup: album.unknownArtistGroup,
+          ),
         );
       },
     );

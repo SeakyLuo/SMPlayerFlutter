@@ -578,3 +578,126 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
     await revealItemInFolder(targetPath);
   }
 }
+
+@visibleForTesting
+List<int> reorderImmersiveModeQueueSongIds(
+  List<int> queueSongIds,
+  int oldIndex,
+  int newIndex,
+) {
+  return moveImmersiveModeQueueSongIds(queueSongIds, oldIndex, newIndex, false);
+}
+
+@visibleForTesting
+List<int> moveImmersiveModeQueueSongIds(
+  List<int> queueSongIds,
+  int draggedIndex,
+  int targetIndex,
+  bool insertAfter,
+) {
+  if (draggedIndex == targetIndex) {
+    return queueSongIds;
+  }
+  final nextSongIds = queueSongIds.toList();
+  final songId = nextSongIds.removeAt(draggedIndex);
+  final targetInsertIndex = targetIndex + (insertAfter ? 1 : 0);
+  final adjustedTargetIndex =
+      draggedIndex < targetInsertIndex
+          ? targetInsertIndex - 1
+          : targetInsertIndex;
+  nextSongIds.insert(adjustedTargetIndex, songId);
+  return nextSongIds;
+}
+
+@visibleForTesting
+List<int> playNextImmersiveModeQueueSongIds(
+  List<int> queueSongIds,
+  int targetTrackId,
+  int? currentTrackId,
+  int targetIndex,
+  int? currentTrackIndex,
+) {
+  final activeIndex = _currentPlaybackQueueIndex(
+    queueSongIds,
+    currentTrackId,
+    currentTrackIndex ?? -1,
+  );
+  if (targetIndex > -1 &&
+      targetIndex < queueSongIds.length &&
+      queueSongIds[targetIndex] == targetTrackId) {
+    return _movePlaybackQueueSong(
+      queueSongIds,
+      targetIndex,
+      activeIndex + (targetIndex < activeIndex ? 0 : 1),
+      currentTrackId,
+      currentTrackIndex ?? -1,
+    );
+  }
+  return _addPlaybackQueueSong(queueSongIds, targetTrackId, activeIndex + 1);
+}
+
+int _currentPlaybackQueueIndex(
+  List<int> queueSongIds,
+  int? currentTrackId,
+  int currentTrackIndex,
+) {
+  if (currentTrackId == null) {
+    return -1;
+  }
+  if (currentTrackIndex > -1 &&
+      currentTrackIndex < queueSongIds.length &&
+      queueSongIds[currentTrackIndex] == currentTrackId) {
+    return currentTrackIndex;
+  }
+  return queueSongIds.indexOf(currentTrackId);
+}
+
+List<int> _addPlaybackQueueSong(
+  List<int> queueSongIds,
+  int songId,
+  int insertIndex,
+) {
+  final nextSongIds = queueSongIds.toList();
+  nextSongIds.insert(insertIndex, songId);
+  return nextSongIds;
+}
+
+List<int> _movePlaybackQueueSong(
+  List<int> queueSongIds,
+  int from,
+  int to,
+  int? currentTrackId,
+  int currentTrackIndex,
+) {
+  if (from == to) {
+    return queueSongIds;
+  }
+
+  final nextSongIds = queueSongIds.toList();
+  final current = nextSongIds[from];
+
+  if (from ==
+      _currentPlaybackQueueIndex(
+        nextSongIds,
+        currentTrackId,
+        currentTrackIndex,
+      )) {
+    final stepCount = (from - to).abs();
+    if (stepCount == 0 || to >= nextSongIds.length) {
+      return queueSongIds;
+    }
+    for (var index = 0; index < stepCount; index += 1) {
+      final item = nextSongIds[to];
+      nextSongIds.removeAt(to);
+      nextSongIds.insert(from, item);
+    }
+    return nextSongIds;
+  }
+
+  nextSongIds.removeAt(from);
+  nextSongIds.insert(
+    to > nextSongIds.length ? nextSongIds.length : to,
+    current,
+  );
+  return nextSongIds;
+}

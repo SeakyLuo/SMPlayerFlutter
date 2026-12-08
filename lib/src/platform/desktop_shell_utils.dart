@@ -428,3 +428,24 @@ String _powerShellString(String value) {
   final encoded = base64Encode(utf8.encode(value));
   return "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$encoded'))";
 }
+
+Rect miniModeWindowBoundsFor(
+  Rect currentBounds,
+  Rect workArea, {
+  Size miniModeSize = _miniModeWindowSize,
+}) {
+  final x =
+      max(
+        workArea.left,
+        min(
+          currentBounds.left + currentBounds.width - miniModeSize.width,
+          workArea.right - miniModeSize.width,
+        ),
+      ).toDouble();
+  final y =
+      max(
+        workArea.top,
+        min(currentBounds.top, workArea.bottom - miniModeSize.height),
+      ).toDouble();
+  return Rect.fromLTWH(x, y, miniModeSize.width, miniModeSize.height);
+}

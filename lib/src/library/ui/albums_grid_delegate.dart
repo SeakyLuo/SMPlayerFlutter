@@ -18,9 +18,7 @@ SliverGridDelegate _mobileAlbumGridDelegate(int columns, double rowHeight) =>
     );
 
 class _AlbumsLoadingGrid extends StatelessWidget {
-  const _AlbumsLoadingGrid({this.hasQuickJumpRail = false});
-
-  final bool hasQuickJumpRail;
+  const _AlbumsLoadingGrid();
 
   @override
   Widget build(BuildContext context) {
@@ -32,86 +30,45 @@ class _AlbumsLoadingGrid extends StatelessWidget {
       liveRegion: true,
       label: context.maybeSmPlayerI18n?.t('nowPlaying.loading'),
       child: IgnorePointer(
-        child: Padding(
-          padding: EdgeInsets.only(
-            left:
-                _albumCompactGridShellGap +
-                (hasQuickJumpRail ? 0 : _albumQuickJumpWidth),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final rowHeight = _mobileAlbumRowHeight(
-                constraints.maxWidth,
-                columns,
-              );
-              return GridView.builder(
-                primary: false,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: _albumMobileGridPadding,
-                gridDelegate: _mobileAlbumGridDelegate(columns, rowHeight),
-                itemCount: (constraints.maxHeight / rowHeight).ceil() * columns,
-                itemBuilder:
-                    (_, _) => const Padding(
-                      padding: EdgeInsets.all(7),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AspectRatio(
-                            aspectRatio: 1,
-                            child: SmPlayerSkeletonBlock(height: 1, radius: 8),
-                          ),
-                          SizedBox(height: 16),
-                          FractionallySizedBox(
-                            widthFactor: 0.72,
-                            child: SmPlayerSkeletonBlock(height: 14),
-                          ),
-                          SizedBox(height: 9),
-                          FractionallySizedBox(
-                            widthFactor: 0.48,
-                            child: SmPlayerSkeletonBlock(height: 10),
-                          ),
-                        ],
-                      ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final rowHeight = _mobileAlbumRowHeight(
+              constraints.maxWidth,
+              columns,
+            );
+            return GridView.builder(
+              primary: false,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: _albumMobileGridPadding,
+              gridDelegate: _mobileAlbumGridDelegate(columns, rowHeight),
+              itemCount: (constraints.maxHeight / rowHeight).ceil() * columns,
+              itemBuilder:
+                  (_, _) => const Padding(
+                    padding: EdgeInsets.all(7),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AspectRatio(
+                          aspectRatio: 1,
+                          child: SmPlayerSkeletonBlock(height: 1, radius: 8),
+                        ),
+                        SizedBox(height: 16),
+                        FractionallySizedBox(
+                          widthFactor: 0.72,
+                          child: SmPlayerSkeletonBlock(height: 14),
+                        ),
+                        SizedBox(height: 9),
+                        FractionallySizedBox(
+                          widthFactor: 0.48,
+                          child: SmPlayerSkeletonBlock(height: 10),
+                        ),
+                      ],
                     ),
-              );
-            },
-          ),
+                  ),
+            );
+          },
         ),
       ),
     );
-  }
-}
-
-class _AlbumGridDelegate extends SliverGridDelegate {
-  const _AlbumGridDelegate({
-    required this.crossAxisCount,
-    required this.crossAxisExtent,
-    required this.mainAxisExtent,
-    required this.crossAxisSpacing,
-  });
-
-  final int crossAxisCount;
-  final double crossAxisExtent;
-  final double mainAxisExtent;
-  final double crossAxisSpacing;
-
-  @override
-  SliverGridLayout getLayout(SliverConstraints constraints) {
-    return SliverGridRegularTileLayout(
-      crossAxisCount: crossAxisCount,
-      mainAxisStride: mainAxisExtent,
-      crossAxisStride: crossAxisExtent + crossAxisSpacing,
-      childMainAxisExtent: mainAxisExtent,
-      childCrossAxisExtent: crossAxisExtent,
-      reverseCrossAxis: axisDirectionIsReversed(constraints.crossAxisDirection),
-    );
-  }
-
-  @override
-  bool shouldRelayout(_AlbumGridDelegate oldDelegate) {
-    return oldDelegate.crossAxisCount != crossAxisCount ||
-        oldDelegate.crossAxisExtent != crossAxisExtent ||
-        oldDelegate.mainAxisExtent != mainAxisExtent ||
-        oldDelegate.crossAxisSpacing != crossAxisSpacing;
   }
 }

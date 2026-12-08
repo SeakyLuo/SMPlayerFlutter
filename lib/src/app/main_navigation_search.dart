@@ -78,6 +78,7 @@ class _MainNavigationViewSearchBoxState
   Widget build(BuildContext context) {
     final colors = MainNavigationViewColors.of(context);
     final focused = _focused || widget.focusNode.hasFocus;
+    final centeredSearchText = defaultTargetPlatform == TargetPlatform.iOS;
     return LayoutBuilder(
       builder: (context, constraints) {
         if (widget.collapsed || constraints.maxWidth <= 64) {
@@ -186,6 +187,7 @@ class _MainNavigationViewSearchBoxState
                             contentPadding:
                                 SearchTextInputMetrics.contentPaddingForHeight(
                                   40,
+                                  centered: centeredSearchText,
                                 ),
                           ),
                         ),

@@ -28,7 +28,9 @@
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33F817002E4B450100C8F7B1 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 33F817012E4B450100C8F7B1 /* InfoPlist.strings */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
+		7DBA594333B84AB6ACF312E2 /* NativeGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBA594333B84AB6ACF312E1 /* NativeGlassView.swift */; };
 		A71D9B022E5F000100C0D001 /* DesktopLyricsWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71D9B012E5F000100C0D001 /* DesktopLyricsWindowGeometry.swift */; };
+		7DBA594333B84AB6ACF312E4 /* DesktopLyricsNativeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBA594333B84AB6ACF312E3 /* DesktopLyricsNativeView.swift */; };
 		A71D9B032E5F000100C0D001 /* DesktopLyricsWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71D9B012E5F000100C0D001 /* DesktopLyricsWindowGeometry.swift */; };
 		4D804E7325F4C8059DFDC46E /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B6542B95D75E55E4D03966D9 /* Pods_RunnerTests.framework */; };
 		B3D2C5A5A39F303F525883D5 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 94183A7AFD82C5E9642D03A9 /* Pods_Runner.framework */; };
@@ -81,7 +83,9 @@
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
 		33CC11122044BFA00003C045 /* MainFlutterWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainFlutterWindow.swift; sourceTree = "<group>"; };
+		7DBA594333B84AB6ACF312E1 /* NativeGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeGlassView.swift; sourceTree = "<group>"; };
 		A71D9B012E5F000100C0D001 /* DesktopLyricsWindowGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopLyricsWindowGeometry.swift; sourceTree = "<group>"; };
+		7DBA594333B84AB6ACF312E3 /* DesktopLyricsNativeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopLyricsNativeView.swift; sourceTree = "<group>"; };
 		33F817022E4B450100C8F7B1 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		33F817032E4B450100C8F7B1 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		33F817042E4B450100C8F7B1 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
@@ -205,8 +209,10 @@
 				131267060F4B4560BB52446A /* BackgroundSharing.swift */,
 				0D8E29ED084F47EB9299599A /* main.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
+				7DBA594333B84AB6ACF312E1 /* NativeGlassView.swift */,
 				E48A3A992E71000100000002 /* TrackNotifications.swift */,
 				A71D9B012E5F000100C0D001 /* DesktopLyricsWindowGeometry.swift */,
+				7DBA594333B84AB6ACF312E3 /* DesktopLyricsNativeView.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -507,8 +513,10 @@
 				AAF375A6733C461B8C46811F /* BackgroundSharing.swift in Sources */,
 				B5D2FF233C544D5F9207C6AC /* main.swift in Sources */,
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
+				7DBA594333B84AB6ACF312E2 /* NativeGlassView.swift in Sources */,
 				E48A3A992E71000100000001 /* TrackNotifications.swift in Sources */,
 				A71D9B022E5F000100C0D001 /* DesktopLyricsWindowGeometry.swift in Sources */,
+				7DBA594333B84AB6ACF312E4 /* DesktopLyricsNativeView.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);

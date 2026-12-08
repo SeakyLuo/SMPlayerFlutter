@@ -29,6 +29,8 @@ final remoteDirectoryProvider = FutureProvider.autoDispose
       );
       var active = true;
       ref.onDispose(() => active = false);
+      // The breadcrumb and folder page can resubscribe during the same read.
+      retainLibraryQuery(ref);
       final share = ref.read(musicShareProvider);
       await share.ready;
       final peer = share.peers.firstWhere((peer) => peer.id == device);
@@ -49,14 +51,15 @@ final remoteDirectoryProvider = FutureProvider.autoDispose
           'Remote directory loaded: device=${peer.name}; '
           'folders=${directory.folders.length}',
         );
-        if (active) retainLibraryQuery(ref);
         return directory;
       } catch (error, stack) {
-        SystemLog.error(
-          'Remote directory request failed: device=${peer.name}',
-          error,
-          stack,
-        );
+        if (active) {
+          SystemLog.error(
+            'Remote directory request failed: device=${peer.name}',
+            error,
+            stack,
+          );
+        }
         if (error is MusicShareException && error.httpStatusCode == 404) {
           throw const MusicShareException('share.directoryUpgradeRequired');
         }

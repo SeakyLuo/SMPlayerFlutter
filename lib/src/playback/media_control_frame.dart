@@ -587,7 +587,7 @@ class _PlayerLiquidGlassFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MediaControlThemeColors.of(context);
-    return GlassContainer(
+    return SmPlayerGlass(
       useOwnLayer: true,
       quality: GlassQuality.minimal,
       shape: const LiquidRoundedRectangle(borderRadius: 0),

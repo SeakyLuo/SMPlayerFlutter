@@ -1,15 +1,11 @@
 part of 'albums_page.dart';
 
+bool _useAlbumQuickJumpPanel(double width) =>
+    width < 720 || Platform.isAndroid || Platform.isIOS;
+
 int? _mobileAlbumColumns(BuildContext context) {
   if (!Platform.isAndroid && !Platform.isIOS) return null;
-  final width = MediaQuery.sizeOf(context).width;
-  if (width < 600) return 2;
-  final hasFold = MediaQuery.displayFeaturesOf(context).any(
-    (feature) =>
-        feature.type == DisplayFeatureType.fold ||
-        feature.type == DisplayFeatureType.hinge,
-  );
-  return hasFold || width < 744 ? 3 : 4;
+  return collectionGridColumns(context, MediaQuery.sizeOf(context).width);
 }
 
 EdgeInsets _albumsPagePadding(BuildContext context) {

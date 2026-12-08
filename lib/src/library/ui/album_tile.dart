@@ -9,6 +9,7 @@ import 'package:smplayer_flutter/src/library/ui/artwork_floating_action_button.d
 import 'package:smplayer_flutter/src/library/ui/search_match_text.dart';
 
 import '../data/library_models.dart';
+import 'album_cover_hero.dart';
 import 'selected_collection_card_style.dart';
 import 'song_artwork.dart';
 
@@ -53,6 +54,7 @@ class AlbumTile extends StatefulWidget {
     this.searchQuery = '',
     this.onOpenContextMenu,
     this.fillWidth = false,
+    this.coverTransition,
   });
 
   final AlbumTileData album;
@@ -65,6 +67,7 @@ class AlbumTile extends StatefulWidget {
   final String searchQuery;
   final FutureOr<void> Function(Offset)? onOpenContextMenu;
   final bool fillWidth;
+  final AlbumCoverTransition? coverTransition;
 
   @override
   State<AlbumTile> createState() => _AlbumTileState();
@@ -99,6 +102,12 @@ class _AlbumTileState extends State<AlbumTile> {
     final hoverStyle = SelectedCollectionCardStyle.hoverForBrightness(
       brightness,
     );
+    final artwork = AlbumArtControl(album: widget.album);
+    final coverTransition = widget.coverTransition;
+    final cover =
+        coverTransition == null
+            ? artwork
+            : AlbumCoverHero(transition: coverTransition, child: artwork);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) {
@@ -155,12 +164,9 @@ class _AlbumTileState extends State<AlbumTile> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (widget.fillWidth)
-                    AspectRatio(
-                      aspectRatio: 1,
-                      child: AlbumArtControl(album: widget.album),
-                    )
+                    AspectRatio(aspectRatio: 1, child: cover)
                   else
-                    AlbumArtControl(album: widget.album),
+                    cover,
                   const SizedBox(height: 12),
                   SearchMatchText(
                     text: widget.album.name,
@@ -200,19 +206,9 @@ class _AlbumTileState extends State<AlbumTile> {
                   left: 0,
                   right: 0,
                   top: 56,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _AlbumHoverAction(
-                        icon: FluentIcons.play_20_regular,
-                        onPressed: (_) => widget.onPlayAlbum(),
-                      ),
-                      const SizedBox(width: 10),
-                      _AlbumHoverAction(
-                        icon: FluentIcons.add_20_regular,
-                        onPressed: widget.onAddAlbum,
-                      ),
-                    ],
+                  child: AlbumArtworkActions(
+                    onPlay: widget.onPlayAlbum,
+                    onAdd: widget.onAddAlbum,
                   ),
                 ),
               if (widget.multiSelect || widget.selected)
@@ -294,45 +290,53 @@ LibrarySong getAlbumArtworkSong(List<LibrarySong> songs) {
       : songs.first;
 }
 
-class _AlbumHoverAction extends StatelessWidget {
-  const _AlbumHoverAction({required this.icon, required this.onPressed});
+class AlbumArtworkActions extends StatelessWidget {
+  const AlbumArtworkActions({
+    super.key,
+    required this.onPlay,
+    required this.onAdd,
+    this.showTooltip = true,
+    this.glassVisible = true,
+  });
 
-  final IconData icon;
-  final ValueChanged<Offset> onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Builder(
-      builder: (buttonContext) {
-        final isPlay = icon == FluentIcons.play_20_regular;
-        return ArtworkFloatingActionButton(
-          tooltip:
-              isPlay
-                  ? context.smPlayerI18n.t('detail.playAlbum')
-                  : context.smPlayerI18n.t('context.addToPlaylist'),
-          icon:
-              isPlay
-                  ? const SmPlayerPlayIcon(size: 20, color: Colors.white)
-                  : const _AlbumAddIcon(),
-          onPressed: () {
-            final box = buttonContext.findRenderObject() as RenderBox;
-            onPressed(box.localToGlobal(Offset(0, box.size.height + 6)));
-          },
-        );
-      },
-    );
-  }
-}
-
-class _AlbumAddIcon extends StatelessWidget {
-  const _AlbumAddIcon();
+  final VoidCallback onPlay;
+  final ValueChanged<Offset> onAdd;
+  final bool showTooltip;
+  final bool glassVisible;
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(
-      FluentIcons.add_20_regular,
-      color: Colors.white,
-      size: 20,
+    final i18n = context.smPlayerI18n;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ArtworkFloatingActionButton(
+          tooltip: i18n.t('detail.playAlbum'),
+          showTooltip: showTooltip,
+          glassVisible: glassVisible,
+          icon: const SmPlayerPlayIcon(size: 20, color: Colors.white),
+          onPressed: onPlay,
+        ),
+        const SizedBox(width: 10),
+        Builder(
+          builder:
+              (buttonContext) => ArtworkFloatingActionButton(
+                tooltip: i18n.t('context.addToPlaylist'),
+                showTooltip: showTooltip,
+                glassVisible: glassVisible,
+                icon: const Icon(
+                  FluentIcons.add_20_regular,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                onPressed: () {
+                  final box = buttonContext.findRenderObject()! as RenderBox;
+                  onAdd(box.localToGlobal(Offset(0, box.size.height + 6)));
+                },
+              ),
+        ),
+      ],
     );
   }
 }

@@ -5,9 +5,10 @@ extension _PlaylistsPageDragActions on _PlaylistsPageState {
     List<int> currentPlaylistIds,
     Offset pointerPosition,
   ) {
+    if (_draggingPlaylistId == null) return;
     _previewPlaylistMoveToDragRect(
       currentPlaylistIds,
-      _playlistDragRectFor(pointerPosition),
+      (pointerPosition - _playlistDragAnchorOffset) & _playlistDragSize,
     );
   }
 
@@ -97,7 +98,6 @@ extension _PlaylistsPageDragActions on _PlaylistsPageState {
       _previewPlaylistIds = null;
       _dragStartPlaylistIds = null;
       _playlistDragAccepted = false;
-      _playlistDragAnchorOffset = null;
     });
   }
 
@@ -111,14 +111,6 @@ extension _PlaylistsPageDragActions on _PlaylistsPageState {
       return null;
     }
     return committedPlaylistIds;
-  }
-
-  Rect _playlistDragRectFor(Offset pointerPosition) {
-    final anchor =
-        _playlistDragAnchorOffset ??
-        const Offset(_playlistCardWidth / 2, _playlistCardHeight / 2);
-    return (pointerPosition - anchor) &
-        const Size(_playlistCardWidth, _playlistCardHeight);
   }
 
   int? _playlistInsertIndexFromDragOverlap({

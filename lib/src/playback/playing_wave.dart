@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/library/ui/artwork_overlay_glass.dart';
 import 'package:smplayer_flutter/src/playback/media_control_model.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
@@ -59,13 +60,14 @@ class SmPlayerPlayingWaveGlass extends StatelessWidget {
           ],
         ),
         child: ClipOval(
-          child: GlassContainer(
+          child: SmPlayerGlass(
             key: ValueKey('$keyPrefix.Backdrop'),
             width: dimension,
             height: dimension,
             useOwnLayer: true,
             quality: GlassQuality.minimal,
             shape: const LiquidOval(),
+            brightness: Brightness.dark,
             settings: LiquidGlassSettings(
               glassColor: backgroundColor,
               thickness: artworkOverlayGlassSettings.thickness,

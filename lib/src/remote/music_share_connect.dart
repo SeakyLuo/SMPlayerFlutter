@@ -9,6 +9,7 @@ import '../app/smplayer_auto_hide_scrollbar.dart';
 import '../library/ui/popup_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../account/account_session_controller.dart';
 import '../app/undoable_notification.dart';
 import '../i18n/app_i18n.dart';
 import 'music_share_identity.dart';
@@ -16,6 +17,7 @@ import 'music_share_controller.dart';
 import 'music_share_pair_identity.dart';
 import 'music_share_models.dart';
 import 'music_share_peers.dart';
+import 'music_share_relay_clients.dart';
 import 'music_share_connect_button.dart';
 import 'music_share_scanner.dart';
 import 'music_share_pair_code.dart';
@@ -57,7 +59,7 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
     }
   }
 
-  Future<void> _connectKnown(MusicPeer peer) async {
+  Future<void> _connectKnown(MusicPeer peer, {String? address}) async {
     setState(() {
       _connecting = true;
       _connectingPeerId = peer.id;
@@ -65,7 +67,33 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
     try {
       await runMusicShareAction(context, () async {
         final share = ref.read(musicShareProvider);
-        if (share.selectedSource != peer.id ||
+        final changeAddress = address != null && address != peer.address;
+        if (changeAddress) {
+          final transport = MusicShareTransport(
+            address,
+            fingerprint: peer.fingerprint,
+            token: peer.token,
+          );
+          try {
+            await transport.json('/status');
+          } on MusicShareException catch (error) {
+            if (error.messageKey != 'share.authorizationRequired') rethrow;
+            if (mounted) {
+              await _connect(
+                address,
+                peerId: peer.id,
+                fingerprint: peer.fingerprint,
+              );
+            }
+            return;
+          } finally {
+            transport.close();
+          }
+          if (!mounted) return;
+          peer.address = address;
+        }
+        if (changeAddress ||
+            share.selectedSource != peer.id ||
             peer.status != MusicPeerStatus.online) {
           await share.syncPeer(peer, rememberConnection: true);
           await share.selectSource(peer.id);
@@ -95,8 +123,10 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
           ? address.trim()
           : 'https://${address.trim()}',
     );
+    final relay = host?.scheme == musicShareRelayScheme;
     if (host == null ||
-        host.scheme != 'https' ||
+        (!relay && host.scheme != 'https') ||
+        (relay && (peerId == null || host.host != peerId)) ||
         host.host.isEmpty ||
         host.userInfo.isNotEmpty ||
         host.hasQuery ||
@@ -115,7 +145,11 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       _canceled = false;
     });
     final transport = MusicShareTransport(
-      host.replace(port: host.hasPort ? host.port : musicSharePort).toString(),
+      relay
+          ? host.toString()
+          : host
+              .replace(port: host.hasPort ? host.port : musicSharePort)
+              .toString(),
       fingerprint: fingerprint,
     );
     _transport = transport;
@@ -127,6 +161,7 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       if (!RegExp(
             r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
           ).hasMatch(hostId) ||
+          (relay && hostId != peerId) ||
           hostId == share.identity.id ||
           hello['version'] != 1) {
         throw const MusicShareException('share.connectionFailed');
@@ -207,7 +242,16 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
         .read(musicShareProvider)
         .peers
         .firstWhere((peer) => peer.address == address);
-    unawaited(_connect(address, peerId: peer.id));
+    unawaited(
+      _connect(
+        address,
+        peerId: peer.id,
+        fingerprint:
+            Uri.parse(address).scheme == musicShareRelayScheme
+                ? peer.fingerprint
+                : null,
+      ),
+    );
   }
 
   Future<void> _scan() async {
@@ -235,6 +279,39 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
     _address.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Widget _deviceRow(String id, String name, VoidCallback onConnect) {
+    final i18n = context.smPlayerI18n;
+    final colors = PopupDialogColors.resolve(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Icon(
+            FluentIcons.desktop_24_regular,
+            color: colors.textMuted,
+            size: 24,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              name,
+              style: TextStyle(color: colors.textStrong, fontSize: 14),
+            ),
+          ),
+          const SizedBox(width: 12),
+          MusicShareConnectButton(
+            label: i18n.t(
+              _connectingPeerId == id ? 'share.connecting' : 'share.connect',
+            ),
+            loading: _connectingPeerId == id,
+            enabled: !_connecting,
+            onPressed: onConnect,
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildScrollable({
@@ -339,20 +416,53 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
             ),
       );
     }
+    ref.listen(accountRemoteHostsProvider, (previous, next) {
+      if (next.hasError &&
+          !next.isLoading &&
+          !identical(previous?.error, next.error)) {
+        showAppNotification(
+          context: context,
+          message: i18n.t('share.pageLoadFailed'),
+        );
+      }
+    });
+    final remoteHosts = ref.watch(accountRemoteHostsProvider);
+    final signedIn = ref.watch(
+      accountSessionProvider.select((state) => state.valueOrNull != null),
+    );
     final mobile = Platform.isAndroid || Platform.isIOS;
     final knownIds = share.peers.map((peer) => peer.id).toSet();
-    final nearbyIds = share.discovered.map((host) => host.id).toSet();
+    final nearbyAddresses = {
+      for (final host in share.discovered) host.id: host.address,
+    };
+    final accountHosts =
+        (remoteHosts.valueOrNull ?? [])
+            .where(
+              (host) =>
+                  (!share.initialized || host.deviceId != share.identity.id) &&
+                  !nearbyAddresses.containsKey(host.deviceId),
+            )
+            .toList();
+    final accountHostIds = accountHosts.map((host) => host.deviceId).toSet();
     final savedPeers =
-        share.peers.where((peer) => !nearbyIds.contains(peer.id)).toList();
+        share.peers
+            .where(
+              (peer) =>
+                  !nearbyAddresses.containsKey(peer.id) &&
+                  !accountHostIds.contains(peer.id),
+            )
+            .toList();
     final nearbyPeers =
-        share.peers.where((peer) => nearbyIds.contains(peer.id)).toList();
+        share.peers
+            .where((peer) => nearbyAddresses.containsKey(peer.id))
+            .toList();
     final nearby =
         share.discovered.where((host) => !knownIds.contains(host.id)).toList();
     final devices = _buildScrollable(
       page: 'devices',
       children: [
         Text(
-          i18n.t('share.connectHint'),
+          i18n.t(signedIn ? 'share.accountConnectHint' : 'share.connectHint'),
           style: TextStyle(color: colors.textMuted, fontSize: 14),
         ),
         const SizedBox(height: 20),
@@ -455,41 +565,52 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
             showTitle: false,
             busy: _connecting,
             onReauthorize: _reauthorize,
-            onConnect: _connectKnown,
+            onConnect:
+                (peer) =>
+                    _connectKnown(peer, address: nearbyAddresses[peer.id]!),
             connectingPeerId: _connectingPeerId,
           ),
         for (final host in nearby)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              children: [
-                Icon(
-                  FluentIcons.desktop_24_regular,
-                  color: colors.textMuted,
-                  size: 24,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    host.name,
-                    style: TextStyle(color: colors.textStrong, fontSize: 14),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                MusicShareConnectButton(
-                  label: i18n.t(
-                    _connectingPeerId == host.id
-                        ? 'share.connecting'
-                        : 'share.connect',
-                  ),
-                  loading: _connectingPeerId == host.id,
-                  enabled: !_connecting,
-                  onPressed: () => _connect(host.address, peerId: host.id),
-                ),
-              ],
+          _deviceRow(
+            host.id,
+            host.name,
+            () => _connect(host.address, peerId: host.id),
+          ),
+        if (accountHosts.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Divider(height: 1, color: colors.border),
+          const SizedBox(height: 16),
+          Text(
+            i18n.t('share.accountDevices'),
+            style: TextStyle(
+              color: colors.textStrong,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        if (_discovering)
+          for (final host in accountHosts)
+            _deviceRow(host.deviceId, host.deviceName, () async {
+              final address =
+                  Uri(
+                    scheme: musicShareRelayScheme,
+                    host: host.deviceId,
+                  ).toString();
+              final peer =
+                  share.peers
+                      .where((item) => item.id == host.deviceId)
+                      .firstOrNull;
+              if (peer != null && peer.status != MusicPeerStatus.unauthorized) {
+                await _connectKnown(peer, address: address);
+              } else {
+                await _connect(
+                  address,
+                  peerId: host.deviceId,
+                  fingerprint: peer?.fingerprint,
+                );
+              }
+            }),
+        ],
+        if (_discovering || remoteHosts.isLoading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(
@@ -499,7 +620,10 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
               ),
             ),
           ),
-        if (!_discovering && share.discovered.isEmpty)
+        if (!_discovering &&
+            !remoteHosts.isLoading &&
+            share.discovered.isEmpty &&
+            accountHosts.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
             child: Column(

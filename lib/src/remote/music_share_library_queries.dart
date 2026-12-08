@@ -93,6 +93,11 @@ Future<Map<String, dynamic>> sharedLibraryQuery(
             ? int.parse(parameters['playlist']!)
             : null,
     album: parameters['album'] ?? '',
+    unknownAlbumArtistGroups:
+        parameters.containsKey('unknownAlbumArtistGroups')
+            ? (jsonDecode(parameters['unknownAlbumArtistGroups']!) as List)
+                .cast<String>()
+            : const [],
     albumNames:
         parameters.containsKey('albums')
             ? (jsonDecode(parameters['albums']!) as List).cast<String>()
@@ -163,6 +168,8 @@ Future<Map<String, dynamic>> sharedLibraryQuery(
           'duration': item.duration,
           'plays': item.playCount,
           'artists': item.artists,
+          if (item.unknownArtistGroup case final group?)
+            'unknownArtistGroup': group,
           ...artwork(item.artworkSongId, item.artworkPath),
         },
     ],

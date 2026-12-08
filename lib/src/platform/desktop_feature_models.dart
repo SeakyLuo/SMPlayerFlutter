@@ -198,9 +198,21 @@ class DesktopTrayMenuEntry {
   final int? songId;
   final List<DesktopTrayMenuEntry> children;
   final bool separator;
+
+  Map<String, Object> toNativeMenuItem() => {
+    'label': label,
+    'separator': separator,
+    if (action case final command?) 'command': command.name,
+    if (songId case final id?) 'songId': id,
+    if (children.isNotEmpty)
+      'children': children.map((entry) => entry.toNativeMenuItem()).toList(),
+  };
 }
 
-List<DesktopTrayMenuEntry> buildDesktopTrayMenuEntries(DesktopTrayState state) {
+List<DesktopTrayMenuEntry> buildDesktopTrayMenuEntries(
+  DesktopTrayState state, {
+  bool includeQuit = true,
+}) {
   final labels = state.labels;
   return [
     DesktopTrayMenuEntry(
@@ -246,11 +258,13 @@ List<DesktopTrayMenuEntry> buildDesktopTrayMenuEntries(DesktopTrayState state) {
       label: labels.settings,
       action: DesktopFeatureCommand.openSettings,
     ),
-    const DesktopTrayMenuEntry.separator(),
-    DesktopTrayMenuEntry(
-      label: labels.quit,
-      action: DesktopFeatureCommand.quit,
-    ),
+    if (includeQuit) ...[
+      const DesktopTrayMenuEntry.separator(),
+      DesktopTrayMenuEntry(
+        label: labels.quit,
+        action: DesktopFeatureCommand.quit,
+      ),
+    ],
   ];
 }
 

@@ -61,41 +61,41 @@ extension _SearchPageContent on _SearchPageState {
       ),
     );
     final indexValue = ref.watch(indexProvider);
-    var snapshotValue = indexValue.whenData((index) {
-      final songs = songsValue.valueOrNull;
-      return index.withPage(
-        songs: songs?.songs ?? const [],
-        songRows: songs?.songRows ?? const {},
-        totalSongCount: songs?.totalSongCount ?? 0,
-        totalDuration: songs?.totalDuration ?? 0,
-      );
-    });
-    if (!songsValue.hasValue)
-      snapshotValue =
-          songsValue.hasError
-              ? AsyncError(songsValue.error!, songsValue.stackTrace!)
-              : const AsyncLoading();
+    final directoryProvider =
+        selectedSource == 'local'
+            ? null
+            : remoteDirectoryProvider(selectedSource);
+    final directory =
+        directoryProvider == null ? null : ref.watch(directoryProvider);
+    final failure =
+        [directory, indexValue, if (!songsValue.hasValue) songsValue].nonNulls
+            .where((value) => !value.isLoading && value.hasError)
+            .firstOrNull;
+    final AsyncValue<LibraryContentData> snapshotValue;
     Map<int, String>? songFolderPaths;
-    final source = ref.watch(
-      musicShareProvider.select((share) => share.selectedSource),
-    );
-    if (source != 'local') {
-      final directory = ref.watch(remoteDirectoryProvider(source));
-      if (directory.isLoading) {
-        snapshotValue = const AsyncLoading();
-      } else if (directory.hasError) {
-        snapshotValue = AsyncError(directory.error!, directory.stackTrace!);
-      } else {
-        snapshotValue = snapshotValue.whenData((snapshot) {
-          final data = remoteDirectorySnapshot(
-            snapshot,
-            directory.requireValue,
-            source,
-          );
-          songFolderPaths = data.songFolderPaths;
-          return data;
-        });
+    if (failure != null) {
+      snapshotValue = AsyncError(failure.error!, failure.stackTrace!);
+    } else if (indexValue.hasValue &&
+        songsValue.hasValue &&
+        (directory == null || directory.hasValue)) {
+      final songs = songsValue.requireValue;
+      var snapshot = indexValue.requireValue.withPage(
+        songs: songs.songs,
+        songRows: songs.songRows,
+        totalSongCount: songs.totalSongCount,
+        totalDuration: songs.totalDuration,
+      );
+      if (directory != null) {
+        snapshot = remoteDirectorySnapshot(
+          snapshot,
+          directory.requireValue,
+          selectedSource,
+        );
+        songFolderPaths = snapshot.songFolderPaths;
       }
+      snapshotValue = AsyncData(snapshot);
+    } else {
+      snapshotValue = const AsyncLoading();
     }
     final songOverrides = ref.watch(librarySongOverridesProvider);
     final mediaState = ref.watch(
@@ -157,9 +157,9 @@ extension _SearchPageContent on _SearchPageState {
                   ref.invalidate(libraryPagedQueryProvider(songQuery));
                 }
                 if (indexValue.hasError) ref.invalidate(indexProvider);
-                if (source != 'local' &&
-                    ref.read(remoteDirectoryProvider(source)).hasError) {
-                  ref.invalidate(remoteDirectoryProvider(source));
+                if (directoryProvider != null &&
+                    ref.read(directoryProvider).hasError) {
+                  ref.invalidate(directoryProvider);
                 }
               },
             ),
@@ -197,6 +197,7 @@ extension _SearchPageContent on _SearchPageState {
         if (_lyricsQuery != lyricsQuery) _attemptedLyricsWindows.clear();
         _lyricsQuery = lyricsQuery;
         final lyricsValue = ref.watch(_lyricsWindowProvider(lyricsQuery));
+        final container = ProviderScope.containerOf(context, listen: false);
         _lyricsSearchLoading = lyricsValue.isLoading;
         ref.listen(_lyricsWindowProvider(lyricsQuery), (previous, next) {
           if (!next.isLoading &&
@@ -208,6 +209,11 @@ extension _SearchPageContent on _SearchPageState {
                 showAppNotification(
                   context: context,
                   message: i18n.t('search.lyricsSearchFailed'),
+                  actionLabel: i18n.t('share.retryDirectory'),
+                  onAction:
+                      () => container.invalidate(
+                        _lyricsWindowProvider(lyricsQuery),
+                      ),
                 );
             });
         });
@@ -633,6 +639,10 @@ extension _SearchPageContent on _SearchPageState {
                     albumName: album.title,
                     artworkUrl: album.artworkUrl,
                     songId: album.songIds.first,
+                    albumQuery:
+                        album.scope?.unknownAlbumArtistGroups.isNotEmpty == true
+                            ? album.scope
+                            : null,
                     onClose: () {
                       _updateSearchPageState(() {
                         _albumArtPreview = null;

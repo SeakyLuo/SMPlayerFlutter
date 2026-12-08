@@ -108,11 +108,13 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                   )
                   : LayoutBuilder(
                     builder: (context, constraints) {
-                      final columns = _playlistGridColumns(
+                      final grid = _playlistGridLayout(
+                        context,
                         constraints.maxWidth,
+                        useWorkspaceAppBar,
                       );
                       return EdgeAutoHideScrollbar(
-                        trailingGutter: 18,
+                        trailingGutter: _playlistScrollbarGutter,
                         builder:
                             (scrollController) => Listener(
                               onPointerMove: (event) {
@@ -127,10 +129,8 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                               child: GridView.builder(
                                 key: const ValueKey('Playlists.GridView'),
                                 controller: scrollController,
-                                padding: _playlistGridPadding(
-                                  useWorkspaceAppBar,
-                                ),
-                                gridDelegate: _playlistGridDelegate(columns),
+                                padding: grid.padding,
+                                gridDelegate: grid.delegate,
                                 itemCount: visiblePlaylists.length,
                                 itemBuilder: (context, index) {
                                   final playlist = visiblePlaylists[index];
@@ -187,14 +187,17 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                                     renderObject.globalToLocal(
                                                       position,
                                                     );
-                                                return _playlistDragAnchorOffset!;
+                                                _playlistDragSize =
+                                                    renderObject.size;
+                                                return _playlistDragAnchorOffset;
                                               },
                                               feedback: Material(
                                                 color: Colors.transparent,
                                                 child: SizedBox(
-                                                  width: _playlistCardWidth,
-                                                  height: _playlistCardHeight,
+                                                  width: grid.cardSize.width,
+                                                  height: grid.cardSize.height,
                                                   child: GridViewHolder(
+                                                    fillWidth: true,
                                                     playlist: playlist,
                                                     songs: playlistSongs,
                                                     subtitle: i18n.t(
@@ -261,6 +264,7 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                                 _commitPlaylistPreview();
                                               },
                                               child: GridViewHolder(
+                                                fillWidth: true,
                                                 playlist: playlist,
                                                 songs: playlistSongs,
                                                 subtitle: i18n.t(

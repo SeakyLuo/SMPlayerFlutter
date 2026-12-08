@@ -273,6 +273,54 @@ class SmPlayerAlbumIcon extends StatelessWidget {
   }
 }
 
+class SmPlayerGalleryIcon extends StatelessWidget {
+  const SmPlayerGalleryIcon({super.key, this.size = 20});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _SmPlayerGalleryIconPainter(IconTheme.of(context).color!),
+      ),
+    );
+  }
+}
+
+class _SmPlayerGalleryIconPainter extends CustomPainter {
+  const _SmPlayerGalleryIconPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24, size.height / 24);
+    final paint =
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.45
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+    for (final x in [4.4, 8.4]) {
+      canvas.drawLine(Offset(x, 3.7), Offset(x, 20.3), paint);
+    }
+    final record = _roundedTransportPolygon(const [
+      Offset(12.4, 3.7),
+      Offset(20.3, 6.1),
+      Offset(20.3, 17.9),
+      Offset(12.4, 20.3),
+    ], 1.0);
+    canvas.drawPath(record, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SmPlayerGalleryIconPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
 class SmPlayerPlaylistIcon extends StatelessWidget {
   const SmPlayerPlaylistIcon({
     super.key,

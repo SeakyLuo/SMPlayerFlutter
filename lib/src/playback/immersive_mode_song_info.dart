@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:smplayer_flutter/src/app/shrink_to_fit_text.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/ui/default_album_artwork.dart';
@@ -55,10 +56,10 @@ class ImmersiveModeSongInfo extends StatelessWidget {
           ),
         ),
         SizedBox(height: compact ? 22 : 28),
-        Text(
-          song?.title ?? i18n.t('nowPlaying.noActiveTrack'),
+        ShrinkToFitText(
+          text: song?.title ?? i18n.t('nowPlaying.noActiveTrack'),
+          minimumFontSize: compact ? 20 : 24,
           maxLines: 2,
-          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.start,
           style: TextStyle(
             color: colors.text,

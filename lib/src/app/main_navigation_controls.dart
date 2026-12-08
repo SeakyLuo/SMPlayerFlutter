@@ -43,6 +43,7 @@ class _MainNavigationViewItemButton extends StatefulWidget {
     required this.collapsed,
     required this.active,
     required this.onPressed,
+    this.borderRadius = SmPlayerShellMetrics.navigationButtonRadius,
     this.onTooltipRequested,
     this.onTooltipDismissed,
   });
@@ -52,6 +53,7 @@ class _MainNavigationViewItemButton extends StatefulWidget {
   final bool collapsed;
   final bool active;
   final VoidCallback onPressed;
+  final double borderRadius;
   final _NavigationTooltipRequest? onTooltipRequested;
   final VoidCallback? onTooltipDismissed;
 
@@ -106,9 +108,7 @@ class _MainNavigationViewItemButtonState
             child: Container(
               decoration: BoxDecoration(
                 color: background,
-                borderRadius: BorderRadius.circular(
-                  SmPlayerShellMetrics.navigationButtonRadius,
-                ),
+                borderRadius: BorderRadius.circular(widget.borderRadius),
                 border:
                     widget.collapsed
                         ? null

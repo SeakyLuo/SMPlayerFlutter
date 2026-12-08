@@ -8,32 +8,25 @@ extension _LocalPageWindows on _LocalPageState {
   };
 
   void _accessFolderSong(String path, int index) {
-    final offset = index ~/ 200 * 200;
-    if (_requestedWindows[path] == offset) return;
-    _requestedWindows[path] = offset;
-    _pendingWindows[path] = offset;
+    final query = _windowQuery!;
+    final offset =
+        index ~/ libraryDirectoryWindowSize * libraryDirectoryWindowSize;
+    _pendingWindow = (query, path, offset);
     if (_windowsScheduled) return;
     _windowsScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _windowsScheduled = false;
-      if (!mounted) return;
-      final requested = Map<String, int>.fromEntries(
-        _pendingWindows.entries.toList().reversed.take(3),
-      );
-      _pendingWindows.clear();
-      final query = _windowQuery!;
-      unawaited(
-        runMusicShareAction(context, () async {
-          try {
-            await ref
-                .read(libraryDirectoryWindowsProvider(query).notifier)
-                .loadWindows(requested);
-          } finally {
-            for (final path in requested.keys) _requestedWindows.remove(path);
-          }
-        }),
-      );
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPendingWindow());
+  }
+
+  Future<void> _loadPendingWindow() async {
+    while (_pendingWindow != null) {
+      final (query, path, offset) = _pendingWindow!;
+      _pendingWindow = null;
+      if (!mounted || query != _windowQuery) break;
+      await ref
+          .read(libraryDirectoryWindowsProvider(query).notifier)
+          .loadWindow(path, offset);
+    }
+    _windowsScheduled = false;
   }
 
   Future<void> _selectDirectoryScope(

@@ -7,11 +7,13 @@ import 'package:pointycastle/export.dart';
 import 'account_service_environment.dart';
 
 typedef AccountSession = ({String accessToken, String refreshToken});
+typedef AccountRemoteHost = ({String deviceId, String deviceName});
 
 class AccountServiceClient {
-  AccountServiceClient(this._client);
+  AccountServiceClient(this._client, {required this.language});
 
   final http.Client _client;
+  final Future<String> Function() language;
 
   Future<void> sendEmailCode(String email) async {
     await _post('/service/account/email/verificationCode/send', {
@@ -82,20 +84,64 @@ class AccountServiceClient {
     return _session(data);
   }
 
+  Future<List<AccountRemoteHost>> listRemoteHosts(String accessToken) async {
+    final data =
+        await _request(
+              'GET',
+              '/service/smplayer/remote-host/list',
+              accessToken: accessToken,
+            )
+            as List<dynamic>;
+    return [
+      for (final item in data.cast<Map<String, dynamic>>())
+        (
+          deviceId: item['deviceId'] as String,
+          deviceName: item['deviceName'] as String,
+        ),
+    ];
+  }
+
+  Future<void> setRemoteHost({
+    required String accessToken,
+    required String deviceId,
+    required String deviceName,
+    required bool enabled,
+  }) async {
+    await _post(
+      '/service/smplayer/remote-host/${enabled ? 'enable' : 'disable'}',
+      {'deviceId': deviceId, if (enabled) 'deviceName': deviceName},
+      accessToken: accessToken,
+    );
+  }
+
   Future<Object?> _post(
     String path,
     Map<String, Object> body, {
     String? accessToken,
+  }) => _request('POST', path, body: body, accessToken: accessToken);
+
+  Future<Object?> _request(
+    String method,
+    String path, {
+    Map<String, Object>? body,
+    String? accessToken,
   }) async {
+    final locale = await language();
+    final request = http.Request(
+      method,
+      AccountServiceEnvironment.baseUri.resolve(path),
+    );
+    request.headers.addAll({
+      'Accept-Language': locale.startsWith('zh') ? 'zh-CN' : 'en-US',
+      if (accessToken != null) 'Cookie': 'sjreet_at=$accessToken',
+    });
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json; charset=utf-8';
+      request.body = jsonEncode(body);
+    }
     final response = await _client
-        .post(
-          AccountServiceEnvironment.baseUri.resolve(path),
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            if (accessToken != null) 'Cookie': 'sjreet_at=$accessToken',
-          },
-          body: jsonEncode(body),
-        )
+        .send(request)
+        .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw AccountServiceException(response.statusCode, null);

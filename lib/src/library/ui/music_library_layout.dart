@@ -50,6 +50,7 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
 
     return snapshotValue.when(
       skipLoadingOnReload: true,
+      skipError: true,
       loading:
           () => withoutSongs(
             _MusicLibraryLoadingState(
@@ -502,7 +503,8 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
                     ),
                   ),
                   if (compact)
-                    _AnimatedQuickJumpPanel(
+                    LibraryQuickJumpPanel(
+                      keyPrefix: 'MusicLibrary',
                       visible: _quickJumpPanelOpen,
                       activeKey: activeQuickJumpKey,
                       keys: quickJumpKeys,

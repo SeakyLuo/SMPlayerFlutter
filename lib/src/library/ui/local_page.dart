@@ -117,13 +117,19 @@ class LocalPage extends ConsumerStatefulWidget {
 class _LocalPageState extends ConsumerState<LocalPage> {
   final _songSliverKey = GlobalKey();
   LibraryDataQuery? _windowQuery;
-  final _requestedWindows = <String, int>{};
-  final _pendingWindows = <String, int>{};
+  (LibraryDataQuery, String, int)? _pendingWindow;
   var _windowsScheduled = false;
   var _sortMode = LocalSortMode.title;
   String _source = 'local';
   Map<int, String>? _remoteSongFolders;
   final _remoteDataCache = RemoteDirectoryPageDataCache();
+  ({
+    LibraryDataQuery query,
+    LibraryContentData snapshot,
+    String rootName,
+    Map<int, String> songFolders,
+  })?
+  _visibleRemoteDirectory;
   bool get _remote => _source != 'local';
   bool get _canWriteDirectory =>
       !_remote ||
@@ -200,7 +206,8 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (!TickerMode.valuesOf(context).enabled) return const SizedBox.shrink();
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (!visible && !_remoteDirectoryActive) return const SizedBox.shrink();
     final source = ref.watch(
       musicShareProvider.select((share) => share.selectedSource),
     );
@@ -211,11 +218,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       _treeExpandedFolderPaths.clear();
       _createdFolderPaths.clear();
       _remoteSongFolders = null;
+      _visibleRemoteDirectory = null;
       _sortMode = LocalSortMode.title;
     }
-    if (_remote &&
-        !_remoteDirectoryActive &&
-        !TickerMode.valuesOf(context).enabled) {
+    if (!visible && !_remoteDirectoryActive) {
       return const SizedBox.shrink();
     }
     if (_remote) {
@@ -267,23 +273,28 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       text: widget.searchQuery,
     );
     _windowQuery = directoryQuery;
-    listenLibraryQueryFailure(
-      ref,
-      libraryDirectoryWindowsProvider(directoryQuery),
-      () => ref.invalidate(libraryDirectoryWindowsProvider(directoryQuery)),
-    );
-    var snapshotValue = ref.watch(
-      libraryDirectoryWindowsProvider(directoryQuery),
-    );
-    String? remoteRootName;
+    final windows = libraryDirectoryWindowsProvider(directoryQuery);
+    if (_visibleRemoteDirectory?.query != directoryQuery) {
+      _visibleRemoteDirectory = null;
+    }
     if (_remote) {
       final access = RemotePageAccessScope.of(context);
-      if ((access.loading || access.failed) && !snapshotValue.hasValue) {
-        return _buildRemoteDirectoryPlaceholder(
-          context,
-          loading: access.loading,
-        );
+      if ((access.loading || access.failed) &&
+          _visibleRemoteDirectory == null) {
+        final container = ProviderScope.containerOf(context, listen: false);
+        if (!container.exists(windows) || !container.read(windows).hasValue) {
+          return _buildRemoteDirectoryPlaceholder(
+            context,
+            loading: access.loading,
+          );
+        }
       }
+    }
+    listenLibraryQueryFailure(ref, windows, () => ref.invalidate(windows));
+    final windowsValue = ref.watch(windows);
+    var snapshotValue = windowsValue;
+    String? remoteRootName;
+    if (_remote) {
       final directoryProvider = remoteDirectoryProvider(source);
       ref.listen(directoryProvider, (previous, next) {
         if (!next.isLoading &&
@@ -305,22 +316,32 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         }
       });
       final directory = ref.watch(directoryProvider);
-      if (!directory.hasValue) {
-        return _buildRemoteDirectoryPlaceholder(
-          context,
-          loading: directory.isLoading,
+      if (directory.hasValue && windowsValue.hasValue) {
+        final index = directory.requireValue;
+        final data = _remoteDataCache.read(
+          windowsValue.requireValue,
+          index,
+          source,
+        );
+        _visibleRemoteDirectory = (
+          query: directoryQuery,
+          snapshot: data.snapshot,
+          rootName: index.rootName,
+          songFolders: data.songFolders,
         );
       }
-      final directoryIndex = directory.requireValue;
-      remoteRootName = directoryIndex.rootName;
-      if (snapshotValue.hasValue) {
-        snapshotValue = AsyncData(snapshotValue.requireValue);
+      if (_visibleRemoteDirectory case final result?) {
+        remoteRootName = result.rootName;
+        _remoteSongFolders = result.songFolders;
+        snapshotValue = AsyncData(result.snapshot);
+      } else {
+        return _buildRemoteDirectoryPlaceholder(
+          context,
+          loading:
+              (!directory.hasValue && directory.isLoading) ||
+              (!windowsValue.hasValue && windowsValue.isLoading),
+        );
       }
-      snapshotValue = snapshotValue.whenData((snapshot) {
-        final data = _remoteDataCache.read(snapshot, directoryIndex, source);
-        _remoteSongFolders = data.songFolders;
-        return data.snapshot;
-      });
     }
     ref.watch(recentSearchesProvider);
     final songOverrides = ref.watch(librarySongOverridesProvider);
@@ -329,7 +350,7 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         songLocation != _handledSongLocation &&
         songLocation.folderPath == widget.currentRelativePath &&
         widget.searchQuery.isEmpty &&
-        snapshotValue.hasValue) {
+        windowsValue.hasValue) {
       _handledSongLocation = songLocation;
       _clearMultiSelectStatus();
       _songsExpanded = true;
@@ -344,23 +365,12 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
     return snapshotValue.when(
       skipLoadingOnReload: true,
-      loading:
-          () =>
-              _remote
-                  ? _buildRemoteDirectoryPlaceholder(context, loading: true)
-                  : _buildLocalDirectoryPlaceholder(context, root),
+      skipError: true,
+      loading: () => _buildLocalDirectoryPlaceholder(context, root),
       error:
-          (_, _) =>
-              _remote
-                  ? _buildRemoteDirectoryPlaceholder(context, loading: false)
-                  : LocalPageScaffold(
-                    child: LibraryLoadFailure(
-                      onRetry:
-                          () => ref.invalidate(
-                            libraryDirectoryWindowsProvider(directoryQuery),
-                          ),
-                    ),
-                  ),
+          (_, _) => LocalPageScaffold(
+            child: LibraryLoadFailure(onRetry: () => ref.invalidate(windows)),
+          ),
       data: (rawSnapshot) {
         final snapshot = _dataCache.snapshot(
           rawSnapshot,

@@ -21,6 +21,7 @@ import 'package:smplayer_flutter/src/platform/desktop_feature_service.dart';
 import 'package:smplayer_flutter/src/platform/app_center_crash_reporter.dart';
 import 'package:smplayer_flutter/src/platform/external_open_model.dart';
 import 'package:smplayer_flutter/src/remote/music_source_providers.dart';
+import 'package:smplayer_flutter/src/remote/music_share_relay_host.dart';
 import 'package:smplayer_flutter/src/settings/settings_controller.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart';
 import 'package:screen_retriever/screen_retriever.dart' as screen;
@@ -306,6 +307,9 @@ class _SmPlayerAppState extends ConsumerState<SmPlayerApp>
     final i18nValue = ref.watch(smPlayerI18nProvider);
     final libraryValue = ref.watch(libraryContentDataProvider);
     final shareReady = ref.watch(musicShareReadyProvider);
+    if (supportsMusicShareRelayHost) {
+      ref.watch(musicShareRelayHostProvider.notifier);
+    }
     if (!_initialDatabaseSnapshotLoaded &&
         (libraryValue.hasValue || libraryValue.hasError)) {
       _initialDatabaseSnapshotLoaded = true;

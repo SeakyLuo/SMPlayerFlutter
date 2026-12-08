@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'duo_search_workspace.dart';
 import 'package:smplayer_flutter/src/app/app_interaction_colors.dart';
+import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/navigation_icon_button.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
@@ -16,6 +20,7 @@ import '../library/ui/menu_flyout.dart';
 import '../remote/music_share_access.dart';
 
 part 'main_navigation_models.dart';
+part 'main_navigation_duo.dart';
 part 'main_navigation_search.dart';
 part 'main_navigation_sections.dart';
 part 'main_navigation_recent_searches.dart';
@@ -57,6 +62,7 @@ class MainNavigationView extends StatefulWidget {
     this.onRecentSearchSelected,
     this.canGoBack = false,
     this.showTitlebar = true,
+    this.duoRailWidth = 0,
     this.sourceDeviceName,
     this.playlistSource = 'local',
     this.onPlaylistsVisibilityChanged,
@@ -88,6 +94,7 @@ class MainNavigationView extends StatefulWidget {
   final List<SearchHistoryEntry> recentSearches;
   final bool canGoBack;
   final bool showTitlebar;
+  final double duoRailWidth;
   final String? sourceDeviceName;
   final VoidCallback onPaneToggle;
   final ValueChanged<String> onSearchTextChanged;
@@ -393,6 +400,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.duoRailWidth > 0) return _buildDuoNavigation(context);
     final collapsed = !widget.isPaneOpen;
     final visibleRecentSearches = latestSearchHistoryEntries(
       widget.recentSearches,

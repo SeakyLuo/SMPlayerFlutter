@@ -6,10 +6,12 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/main_navigation_view.dart';
 import 'package:smplayer_flutter/src/app/navigation_icon_button.dart';
 import 'package:smplayer_flutter/src/app/shell_colors.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/workspace_app_bar_portal.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
@@ -35,6 +37,7 @@ class SmPlayerShellWorkspaceKeys {
 
 const _workspaceNavigationAppBarTopRowHeight = 40.0;
 const _workspaceNavigationAppBarBottomPadding = 8.0;
+const _duoFloatingAppBarTopPadding = 8.0;
 
 class SmPlayerWorkspace extends ConsumerStatefulWidget {
   const SmPlayerWorkspace({
@@ -46,6 +49,8 @@ class SmPlayerWorkspace extends ConsumerStatefulWidget {
     required this.navigationMenuLabel,
     required this.onNavigationMenuPressed,
     required this.navigationAppBarTopInset,
+    this.duoBar,
+    this.duoWorkspaceInset = 0,
     this.child,
   });
 
@@ -54,8 +59,10 @@ class SmPlayerWorkspace extends ConsumerStatefulWidget {
   final double headerHeight;
   final bool showNavigationAppBar;
   final String navigationMenuLabel;
-  final VoidCallback onNavigationMenuPressed;
+  final VoidCallback? onNavigationMenuPressed;
   final double navigationAppBarTopInset;
+  final DuoTrailingBar? duoBar;
+  final double duoWorkspaceInset;
   final Widget? child;
 
   @override
@@ -166,7 +173,7 @@ class _SmPlayerWorkspaceState extends ConsumerState<SmPlayerWorkspace> {
                 )
             : null;
     final routeSurface =
-        widget.showNavigationAppBar
+        widget.showNavigationAppBar || widget.duoBar != null
             ? shellColors.workspaceSolidSurface
             : shellColors.workspaceSurface;
     final page = _WorkspacePageSurface(
@@ -181,6 +188,8 @@ class _SmPlayerWorkspaceState extends ConsumerState<SmPlayerWorkspace> {
       localTitleContent: localTitleContent,
       headeredPlaylistAppBar: headeredPlaylistAppBar,
       navigationAppBarTopInset: widget.navigationAppBarTopInset,
+      duoBar: widget.duoBar,
+      duoWorkspaceInset: widget.duoWorkspaceInset,
       child: RemotePageAccess(
         device: share.selectedSource,
         location: widget.currentLocation,
@@ -188,7 +197,10 @@ class _SmPlayerWorkspaceState extends ConsumerState<SmPlayerWorkspace> {
       ),
     );
     final workspace = DecoratedBox(
-      decoration: _workspaceDecoration(shellColors: shellColors),
+      decoration:
+          widget.duoBar == null
+              ? _workspaceDecoration(shellColors: shellColors)
+              : const BoxDecoration(),
       child: ClipRect(child: page),
     );
     return RepaintBoundary(child: workspace);
@@ -269,6 +281,8 @@ class _WorkspacePageSurface extends StatelessWidget {
     required this.localTitleContent,
     required this.headeredPlaylistAppBar,
     required this.navigationAppBarTopInset,
+    required this.duoBar,
+    required this.duoWorkspaceInset,
     required this.child,
   });
 
@@ -277,12 +291,14 @@ class _WorkspacePageSurface extends StatelessWidget {
   final double headerHeight;
   final bool showNavigationAppBar;
   final String navigationMenuLabel;
-  final VoidCallback onNavigationMenuPressed;
+  final VoidCallback? onNavigationMenuPressed;
   final Color routeSurface;
   final WorkspaceAppBarPortalEntry? workspaceAppBarPortal;
   final Widget? localTitleContent;
   final HeaderedPlaylistAppBarPortalEntry? headeredPlaylistAppBar;
   final double navigationAppBarTopInset;
+  final DuoTrailingBar? duoBar;
+  final double duoWorkspaceInset;
   final Widget child;
 
   @override
@@ -336,9 +352,29 @@ class _WorkspacePageSurface extends StatelessWidget {
             ? _workspaceNavigationAppBarTopRowHeight +
                 workspaceAppBarBottomPadding
             : _workspaceNavigationAppBarTopRowHeight * 2;
+    final expandedBar = duoBar?.compact == false ? duoBar : null;
+    final floatingHeader = duoBar?.compact == true;
+    final headerTrailingInset = expandedBar?.width ?? duoWorkspaceInset;
+    final header =
+        workspaceNavigationAppBar != null
+            ? SizedBox(height: workspaceNavigationAppBarHeight)
+            : overlayNavigationAppBar
+            ? null
+            : localTitleContent != null
+            ? _WorkspaceLocalHeader(child: localTitleContent!)
+            : pageTitle.isEmpty
+            ? null
+            : _WorkspaceHeader(
+              title: pageTitle,
+              tooltip: workspaceAppBarPortal?.titleTooltip,
+              height: headerHeight,
+            );
     final content = WorkspaceNavigationAppBarScope(
       active: showNavigationAppBar || localTitleContent != null,
-      child: _WorkspaceContentMediaQuery(child: child),
+      child: _WorkspaceContentMediaQuery(
+        trailingInset: duoWorkspaceInset,
+        child: child,
+      ),
     );
     return ColoredBox(
       color: routeSurface,
@@ -350,16 +386,16 @@ class _WorkspacePageSurface extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (workspaceNavigationAppBar != null)
-                  SizedBox(height: workspaceNavigationAppBarHeight)
-                else if (!overlayNavigationAppBar && localTitleContent != null)
-                  _WorkspaceLocalHeader(child: localTitleContent!)
-                else if (!overlayNavigationAppBar && pageTitle.isNotEmpty)
-                  _WorkspaceHeader(
-                    title: pageTitle,
-                    tooltip: workspaceAppBarPortal?.titleTooltip,
-                    height: headerHeight,
-                  ),
+                if (expandedBar != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: expandedBar.top),
+                    child: Padding(
+                      padding: EdgeInsets.only(right: headerTrailingInset),
+                      child: header ?? const SizedBox.shrink(),
+                    ),
+                  )
+                else if (header != null)
+                  header,
                 Expanded(child: content),
               ],
             ),
@@ -367,7 +403,7 @@ class _WorkspacePageSurface extends StatelessWidget {
               Positioned(
                 top: 0,
                 left: 0,
-                right: 0,
+                right: headerTrailingInset,
                 height: workspaceNavigationAppBarHeight,
                 child: workspaceNavigationAppBar,
               ),
@@ -375,11 +411,13 @@ class _WorkspacePageSurface extends StatelessWidget {
               Positioned(
                 top: 0,
                 left: 0,
-                right: 0,
+                right: headerTrailingInset,
                 height:
                     headeredTopInset +
                     _workspaceNavigationAppBarTopRowHeight +
-                    (headeredTopInset == 0
+                    (floatingHeader
+                        ? _duoFloatingAppBarTopPadding
+                        : headeredTopInset == 0
                         ? _workspaceNavigationAppBarBottomPadding
                         : 0),
                 child: _WorkspaceNavigationAppBar(
@@ -393,10 +431,14 @@ class _WorkspacePageSurface extends StatelessWidget {
                   bottomContent: null,
                   bottomPadding: _workspaceNavigationAppBarBottomPadding,
                   topInset: headeredTopInset,
+                  floating: floatingHeader,
                 ),
               ),
             if (!showNavigationAppBar && headeredPlaylistAppBar != null)
-              _HeaderedPlaylistAppBarPortal(entry: headeredPlaylistAppBar!),
+              _HeaderedPlaylistAppBarPortal(
+                entry: headeredPlaylistAppBar!,
+                trailingInset: headerTrailingInset,
+              ),
           ],
         ),
       ),
@@ -404,46 +446,14 @@ class _WorkspacePageSurface extends StatelessWidget {
   }
 }
 
-class _WorkspaceContentMediaQuery extends StatelessWidget {
-  const _WorkspaceContentMediaQuery({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return MediaQuery(
-          data: mediaQuery.copyWith(size: constraints.biggest),
-          child: SizedBox.expand(child: child),
-        );
-      },
-    );
-  }
-}
-
-class _WorkspaceLocalHeader extends StatelessWidget {
-  const _WorkspaceLocalHeader({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 108,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 48, 24, 18),
-        child: child,
-      ),
-    );
-  }
-}
-
 class _HeaderedPlaylistAppBarPortal extends StatelessWidget {
-  const _HeaderedPlaylistAppBarPortal({required this.entry});
+  const _HeaderedPlaylistAppBarPortal({
+    required this.entry,
+    required this.trailingInset,
+  });
 
   final HeaderedPlaylistAppBarPortalEntry entry;
+  final double trailingInset;
 
   @override
   Widget build(BuildContext context) {
@@ -452,7 +462,7 @@ class _HeaderedPlaylistAppBarPortal extends StatelessWidget {
       key: const ValueKey('HeaderedPlaylist.AppBarPortal'),
       top: 8,
       left: 16,
-      right: 8,
+      right: 8 + trailingInset,
       height: 44,
       child: Row(
         children: [
@@ -492,18 +502,20 @@ class _WorkspaceNavigationAppBar extends StatelessWidget {
     required this.bottomContent,
     required this.bottomPadding,
     required this.topInset,
+    this.floating = false,
   });
 
   final HeaderedPlaylistAppBarPortalEntry? headeredPlaylistAppBar;
   final String title;
   final String? titleTooltip;
   final String navigationMenuLabel;
-  final VoidCallback onNavigationMenuPressed;
+  final VoidCallback? onNavigationMenuPressed;
   final Widget? titleContent;
   final Widget? actions;
   final Widget? bottomContent;
   final double bottomPadding;
   final double topInset;
+  final bool floating;
 
   @override
   Widget build(BuildContext context) {
@@ -525,18 +537,20 @@ class _WorkspaceNavigationAppBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            SmPlayerNavigationIconButton(
-              key: SmPlayerShellWorkspaceKeys.navigationMenuButton,
-              icon: FluentIcons.line_horizontal_3_24_regular,
-              tooltip: navigationMenuLabel,
-              onPressed: onNavigationMenuPressed,
-              foreground: navigationColors.textStrong,
-              mutedForeground: navigationColors.textMuted,
-              hoverForeground: navigationColors.highlightText,
-              hoverColor: navigationColors.iconButtonHover,
-              collapsedHoverColor: navigationColors.collapsedHover,
-            ),
-            const SizedBox(width: 10),
+            if (onNavigationMenuPressed case final onPressed?) ...[
+              SmPlayerNavigationIconButton(
+                key: SmPlayerShellWorkspaceKeys.navigationMenuButton,
+                icon: FluentIcons.line_horizontal_3_24_regular,
+                tooltip: navigationMenuLabel,
+                onPressed: onPressed,
+                foreground: navigationColors.textStrong,
+                mutedForeground: navigationColors.textMuted,
+                hoverForeground: navigationColors.highlightText,
+                hoverColor: navigationColors.iconButtonHover,
+                collapsedHoverColor: navigationColors.collapsedHover,
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child:
                   titleContent != null
@@ -595,6 +609,23 @@ class _WorkspaceNavigationAppBar extends StatelessWidget {
         ),
       ),
     );
+    if (floating) {
+      if (title.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          10,
+          topInset + _duoFloatingAppBarTopPadding,
+          10,
+          0,
+        ),
+        child: NativeGlassSurface(
+          key: const ValueKey('WorkspaceNavigationAppBar.FloatingSurface'),
+          borderRadius: _workspaceNavigationAppBarTopRowHeight / 2,
+          child: Material(color: Colors.transparent, child: topRow),
+        ),
+      );
+    }
+
     final appBarContent =
         bottomContent == null
             ? SizedBox(

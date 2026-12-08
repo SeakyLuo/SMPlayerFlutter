@@ -1,5 +1,6 @@
 part of 'media_control.dart';
 
+/// Builds the same mode choices for the player and mini-mode menus.
 List<MenuFlyoutItem> buildPlaybackModeMenuFlyoutItems({
   required SmPlayerI18n i18n,
   required PlaybackMode mode,
@@ -10,6 +11,7 @@ List<MenuFlyoutItem> buildPlaybackModeMenuFlyoutItems({
   return [
     MenuFlyoutItem(
       key: 'playback-mode-list',
+      checked: mode == PlaybackMode.once,
       text: i18n.t('player.playbackModeList'),
       icon: _listPlaybackIcon,
       usePlaylistIcon: true,
@@ -25,6 +27,7 @@ List<MenuFlyoutItem> buildPlaybackModeMenuFlyoutItems({
     ),
     MenuFlyoutItem(
       key: 'playback-mode-shuffle',
+      checked: mode == PlaybackMode.shuffle,
       text: i18n.t('player.playbackModeShuffle'),
       useShuffleIcon: true,
       onPressed: () {
@@ -39,6 +42,7 @@ List<MenuFlyoutItem> buildPlaybackModeMenuFlyoutItems({
     ),
     MenuFlyoutItem(
       key: 'playback-mode-repeat',
+      checked: mode == PlaybackMode.repeat,
       text: i18n.t('player.playbackModeRepeat'),
       icon: _repeatIcon,
       onPressed: () {
@@ -53,6 +57,7 @@ List<MenuFlyoutItem> buildPlaybackModeMenuFlyoutItems({
     ),
     MenuFlyoutItem(
       key: 'playback-mode-repeat-one',
+      checked: mode == PlaybackMode.repeatOne,
       text: i18n.t('player.playbackModeRepeatOne'),
       icon: _repeatOneIcon,
       onPressed: () {
@@ -73,6 +78,7 @@ Future<void> showMediaControlMoreMenu({
   required SmPlayerI18n i18n,
   required bool isMuted,
   required int volumeValue,
+  MenuFlyoutItem? playbackModeItem,
   bool desktopLyricsEnabled = false,
   VoidCallback? onToggleDesktopLyrics,
   required VoidCallback onQuickPlay,
@@ -87,6 +93,8 @@ Future<void> showMediaControlMoreMenu({
   required bool isWindowFullScreen,
   VoidCallback? onEnterMiniMode,
   bool isCompact = false,
+  Offset? position,
+  bool useNativeMiniModeMenu = false,
   LibrarySong? currentSong,
   List<int> nowPlayingSongIds = const [],
   List<LibraryPlaylist> playlists = const [],
@@ -118,6 +126,7 @@ Future<void> showMediaControlMoreMenu({
       i18n: i18n,
       isMuted: isMuted,
       volumeValue: volumeValue,
+      playbackModeItem: playbackModeItem,
       desktopLyricsEnabled: desktopLyricsEnabled,
       onToggleDesktopLyrics: onToggleDesktopLyrics,
       onQuickPlay: onQuickPlay,
@@ -154,6 +163,31 @@ Future<void> showMediaControlMoreMenu({
     );
   }
 
+  if (useNativeMiniModeMenu) {
+    final items = buildItems(preferenceLevel);
+    await showMacosPopupMenu(
+      context,
+      position: position!,
+      items: [
+        ...items.where((item) => item.key == 'add-to'),
+        for (final item in items)
+          if (item.key == 'view')
+            ...item.submenu.where(
+              (action) => const {
+                'see-music-info',
+                'see-artist',
+                'see-album',
+                'see-local-file',
+              }.contains(action.key),
+            ),
+        if (currentSong != null && onToggleDesktopLyrics != null)
+          const MenuFlyoutItem.separator(key: 'mini-desktop-lyrics-separator'),
+        ...items.where((item) => item.key == 'desktop-lyrics'),
+      ],
+    );
+    return;
+  }
+
   final itemsNotifier = ValueNotifier<List<MenuFlyoutItem>>(
     buildItems(preferenceLevel),
   );
@@ -169,8 +203,10 @@ Future<void> showMediaControlMoreMenu({
   }
   await showMenuFlyout(
     context,
+    position: position,
     anchorPlacement: MenuFlyoutAnchorPlacement.above,
     avoidPlayerBar: false,
+    scrollRoot: position != null,
     items: itemsNotifier.value,
     itemsListenable: itemsNotifier,
   );
@@ -183,6 +219,7 @@ List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
   required SmPlayerI18n i18n,
   required bool isMuted,
   required int volumeValue,
+  MenuFlyoutItem? playbackModeItem,
   bool desktopLyricsEnabled = false,
   VoidCallback? onToggleDesktopLyrics,
   required VoidCallback onQuickPlay,
@@ -240,6 +277,7 @@ List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
     ...?randomPlaySubmenu,
   ];
   final items = [
+    if (playbackModeItem != null) playbackModeItem,
     if (currentSong != null || alwaysShowQuickPlay)
       MenuFlyoutItem(
         key: 'quick-play',
@@ -297,14 +335,16 @@ List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
         text: i18n.t('player.volume'),
         icon: playerVolumeIcon(volumeValue, isMuted),
         contentHeight: 42,
-        content: PlayerVolumeMenuItem(
-          label: i18n.t('player.volume'),
-          muted: isMuted,
-          volumeValue: volumeValue,
-          disabled: false,
-          onToggleMute: onToggleMute,
-          onVolumeChange: onVolumeChange,
-        ),
+        content:
+            (layout) => PlayerVolumeMenuItem(
+              layout: layout,
+              label: i18n.t('player.volume'),
+              muted: isMuted,
+              volumeValue: volumeValue,
+              disabled: false,
+              onToggleMute: onToggleMute,
+              onVolumeChange: onVolumeChange,
+            ),
       ),
       if (currentSong != null || showFavoriteWhenUnavailable)
         MenuFlyoutItem(

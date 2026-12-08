@@ -26,6 +26,7 @@ class LibraryAlbumSummary {
     this.playCount = 0,
     required this.duration,
     required this.artists,
+    this.unknownArtistGroup,
     required this.artworkSongId,
     required this.artworkPath,
   });
@@ -34,6 +35,7 @@ class LibraryAlbumSummary {
   final int playCount;
   final int duration;
   final List<String> artists;
+  final String? unknownArtistGroup;
   final int artworkSongId;
   final String artworkPath;
 }

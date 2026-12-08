@@ -57,9 +57,12 @@ class SearchTextInputMetrics {
   static const appBarTextVisualOffset = -4.5;
   static const appBarCursorHeight = 24.0;
 
-  static EdgeInsets contentPaddingForHeight(double height) {
+  static EdgeInsets contentPaddingForHeight(
+    double height, {
+    bool centered = false,
+  }) {
     final availablePadding = height - fontSize;
-    final visualOffset = height >= 38 ? 3.0 : 2.0;
+    final visualOffset = centered ? 0.0 : (height >= 38 ? 3.0 : 2.0);
     final top = availablePadding / 2 + visualOffset;
     return EdgeInsets.only(top: top, bottom: availablePadding - top);
   }

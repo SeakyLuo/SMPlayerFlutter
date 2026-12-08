@@ -32,6 +32,7 @@ class GridArtworkCardContent extends StatelessWidget {
     this.artworkShadow,
     this.selectedMark,
     this.searchQuery = '',
+    this.fillWidth = false,
   });
 
   final String title;
@@ -46,9 +47,14 @@ class GridArtworkCardContent extends StatelessWidget {
   final BoxShadow? artworkShadow;
   final Widget? selectedMark;
   final String searchQuery;
+  final bool fillWidth;
 
   @override
   Widget build(BuildContext context) {
+    final cover = GridArtworkCover(
+      artworkUrls: artworkUrls,
+      fallback: fallback,
+    );
     return Stack(
       children: [
         Column(
@@ -61,19 +67,23 @@ class GridArtworkCardContent extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: SizedBox.square(
-                  key: artworkKey,
-                  dimension: 160,
-                  child: GridArtworkCover(
-                    artworkUrls: artworkUrls,
-                    fallback: fallback,
-                  ),
-                ),
+                child:
+                    fillWidth
+                        ? AspectRatio(
+                          key: artworkKey,
+                          aspectRatio: 1,
+                          child: cover,
+                        )
+                        : SizedBox.square(
+                          key: artworkKey,
+                          dimension: 160,
+                          child: cover,
+                        ),
               ),
             ),
             const SizedBox(height: 12),
             SizedBox(
-              width: 160,
+              width: fillWidth ? double.infinity : 160,
               child: Tooltip(
                 message: title,
                 child: SearchMatchText(
@@ -92,7 +102,7 @@ class GridArtworkCardContent extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             SizedBox(
-              width: 160,
+              width: fillWidth ? double.infinity : 160,
               child: SearchMatchText(
                 text: subtitle,
                 query: searchQuery,

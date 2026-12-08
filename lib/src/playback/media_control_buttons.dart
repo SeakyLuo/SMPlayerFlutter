@@ -22,6 +22,7 @@ class _PlayerIconButton extends StatefulWidget {
     this.holdDuration,
     this.centerListIcon = false,
     this.showSecondarySurface = false,
+    this.pressOnlySurface = false,
   });
 
   final String tooltip;
@@ -43,6 +44,7 @@ class _PlayerIconButton extends StatefulWidget {
   final Duration? holdDuration;
   final bool centerListIcon;
   final bool showSecondarySurface;
+  final bool pressOnlySurface;
 
   @override
   State<_PlayerIconButton> createState() => _PlayerIconButtonState();
@@ -50,6 +52,11 @@ class _PlayerIconButton extends StatefulWidget {
 
 class _PlayerIconButtonState extends State<_PlayerIconButton> {
   var _hovered = false;
+  var _pressed = false;
+
+  void _setPressed(bool pressed) {
+    if (_pressed != pressed) setState(() => _pressed = pressed);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,31 +64,36 @@ class _PlayerIconButtonState extends State<_PlayerIconButton> {
     final padding = widget.padding ?? (widget.primary ? 14.0 : 6.0);
     final iconSize = widget.iconSize ?? size - padding * 2;
     final colors = MediaControlThemeColors.of(context);
-    final hovered = !widget.disabled && _hovered;
+    final primary = widget.primary && !widget.pressOnlySurface;
+    final hovered = !widget.disabled && _hovered && !widget.pressOnlySurface;
     final hoverBackground = colors.buttonActiveBackground;
     final transparentHoverBackground = hoverBackground.withValues(alpha: 0);
     final color =
         widget.disabled
-            ? widget.primary
+            ? primary
                 ? colors.disabledPrimaryIconColor
                 : widget.showDisabledSurface
                 ? colors.buttonForeground
                 : colors.textMuted
             : widget.favorite
             ? MediaControlColors.favorite
-            : widget.primary
+            : primary
             ? Colors.white
             : widget.active || hovered
             ? colors.buttonHoverForeground
             : colors.buttonForeground;
     final background =
-        widget.disabled
-            ? widget.primary
+        widget.pressOnlySurface
+            ? _pressed && !widget.disabled
+                ? hoverBackground
+                : transparentHoverBackground
+            : widget.disabled
+            ? primary
                 ? colors.disabledPrimaryButtonSurface
                 : widget.showDisabledSurface
                 ? MediaControlColors.disabledButtonSurface
                 : transparentHoverBackground
-            : widget.primary
+            : primary
             ? hovered
                 ? colors.primaryButtonHover
                 : MediaControlColors.accent
@@ -97,7 +109,7 @@ class _PlayerIconButtonState extends State<_PlayerIconButton> {
             ? hoverBackground.withValues(alpha: hoverBackground.a * 0.55)
             : transparentHoverBackground;
     final border =
-        widget.primary
+        primary
             ? Border.all(
               color:
                   widget.disabled
@@ -106,18 +118,16 @@ class _PlayerIconButtonState extends State<_PlayerIconButton> {
             )
             : null;
     final shadow =
-        widget.primary
+        primary
             ? widget.disabled
                 ? [colors.primaryButtonShadow]
                 : [colors.primaryButtonShadow]
             : null;
-    final opacity = widget.disabled && !widget.primary ? 0.65 : 1.0;
+    final opacity = widget.disabled && !primary ? 0.65 : 1.0;
     final iconHidden =
-        widget.disabled && widget.primary
-            ? colors.disabledPrimaryIconHidden
-            : false;
+        widget.disabled && primary ? colors.disabledPrimaryIconHidden : false;
 
-    return HoldReleaseAction(
+    final button = HoldReleaseAction(
       tooltip: widget.tooltip,
       holdTooltip: widget.longPressTooltip,
       disabled: widget.disabled,
@@ -196,6 +206,17 @@ class _PlayerIconButtonState extends State<_PlayerIconButton> {
           ),
         );
       },
+    );
+    if (!widget.pressOnlySurface) return button;
+    return Listener(
+      onPointerDown: (event) {
+        if (!widget.disabled && (event.buttons & kPrimaryButton) != 0) {
+          _setPressed(true);
+        }
+      },
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: button,
     );
   }
 }

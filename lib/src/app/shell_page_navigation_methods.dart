@@ -3,6 +3,26 @@
 part of 'shell_page.dart';
 
 extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
+  void _removeShellRecentSearch(int entryId) {
+    final recentSearches = ref.read(recentSearchesProvider.notifier);
+    unawaited(
+      ref
+          .read(libraryRepositoryProvider)
+          .removeRecentSearches([entryId])
+          .then((_) => recentSearches.remove([entryId])),
+    );
+  }
+
+  void _clearShellRecentSearches() {
+    final recentSearches = ref.read(recentSearchesProvider.notifier);
+    unawaited(
+      ref
+          .read(libraryRepositoryProvider)
+          .clearRecentSearches()
+          .then((_) => recentSearches.clear()),
+    );
+  }
+
   void _navigateTo(String target) {
     final currentNavigationRootTarget = _currentNavigationRootTarget(target);
     final restoredTarget =
@@ -149,6 +169,7 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
   }
 
   void _enterMiniMode() {
+    closeOpenMenuFlyouts();
     setState(() {
       _isMiniMode = true;
       _isImmersiveModeOverlayVisible = false;
@@ -162,15 +183,21 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
   }
 
   void _exitMiniMode() {
+    closeOpenMenuFlyouts();
     setState(() {
       _isMiniMode = false;
+      _miniModePanel = null;
+      _miniModePanelLayout = null;
+      _miniModeSizeDuringResize = null;
     });
     unawaited(
       _settingsController.saveDisplayModeState(
         lastDisplayMode: SmPlayerDisplayMode.normal,
       ),
     );
-    unawaited(_desktopFeatureService.exitMiniMode());
+    if (!_resizingMiniModePanel) {
+      unawaited(_desktopFeatureService.exitMiniMode());
+    }
   }
 
   void _startWindowDrag() {

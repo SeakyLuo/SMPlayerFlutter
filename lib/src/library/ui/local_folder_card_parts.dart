@@ -151,6 +151,10 @@ class _FolderArtworkState extends ConsumerState<_FolderArtwork> {
     final selectedStyle = SelectedCollectionCardStyle.forBrightness(
       Theme.of(context).brightness,
     );
+    final cover = GridArtworkCover(
+      artworkUrls: _thumbnailPaths,
+      fallback: const _LocalFolderArtworkFallback(),
+    );
     return AnimatedContainer(
       key: const ValueKey('LocalFolderCard.GridArtworkDropSurface'),
       duration: const Duration(milliseconds: 120),
@@ -184,21 +188,17 @@ class _FolderArtworkState extends ConsumerState<_FolderArtwork> {
             BoxShadow(color: colors.accentSoft, blurRadius: 0, spreadRadius: 5),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox.square(
-          dimension: 160,
-          child: GridArtworkCover(
-            artworkUrls: _thumbnailPaths,
-            fallback: const _LocalFolderArtworkFallback(),
-          ),
-        ),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: ClipRRect(borderRadius: BorderRadius.circular(8), child: cover),
       ),
     );
   }
 
   void _refreshArtwork() {
     if (widget.folder.artworkPaths case final paths?) {
+      _generation++;
+      _signature = '';
       _thumbnailPaths = paths;
       return;
     }
@@ -350,29 +350,34 @@ class _FolderCardActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Row(
-        key: const ValueKey('LocalFolderCard.GridActions'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ArtworkFloatingActionButton(
-            tooltip: i18n.t('local.gridFolderPlayInfo', {'name': folder.name}),
-            icon: const SmPlayerPlayIcon(size: 20, color: Colors.white),
-            onPressed:
-                folder.songCount == 0 ? null : () => onPlayFolder(folder),
-          ),
-          const SizedBox(width: 10),
-          ArtworkFloatingActionButton(
-            tooltip: i18n.t('context.addToPlaylist'),
-            icon: const Icon(FluentIcons.add_20_regular),
-            onPressed:
-                folder.songCount == 0
-                    ? null
-                    : () => _invokeAtButtonBottom(
-                      context,
-                      (position) => onAddFolder(folder, position),
-                    ),
-          ),
-        ],
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          key: const ValueKey('LocalFolderCard.GridActions'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ArtworkFloatingActionButton(
+              tooltip: i18n.t('local.gridFolderPlayInfo', {
+                'name': folder.name,
+              }),
+              icon: const SmPlayerPlayIcon(size: 20, color: Colors.white),
+              onPressed:
+                  folder.songCount == 0 ? null : () => onPlayFolder(folder),
+            ),
+            const SizedBox(width: 10),
+            ArtworkFloatingActionButton(
+              tooltip: i18n.t('context.addToPlaylist'),
+              icon: const Icon(FluentIcons.add_20_regular),
+              onPressed:
+                  folder.songCount == 0
+                      ? null
+                      : () => _invokeAtButtonBottom(
+                        context,
+                        (position) => onAddFolder(folder, position),
+                      ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -469,7 +474,7 @@ class _FolderTypeBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return const CardCornerBadge(
       key: ValueKey('LocalFolderCard.FolderTypeBadge'),
-      child: _FolderTypeBadgeImage(iconSize: 20),
+      child: LocalFolderIcon(size: 20),
     );
   }
 }
@@ -482,23 +487,7 @@ class _FolderListIcon extends StatelessWidget {
     return const SizedBox.square(
       key: ValueKey('LocalFolderCard.ListIconSlot'),
       dimension: 30,
-      child: Center(child: _FolderTypeBadgeImage(iconSize: 22)),
-    );
-  }
-}
-
-class _FolderTypeBadgeImage extends StatelessWidget {
-  const _FolderTypeBadgeImage({required this.iconSize});
-
-  final double iconSize;
-
-  @override
-  Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/branding/folder.png',
-      width: iconSize,
-      height: iconSize,
-      fit: BoxFit.contain,
+      child: Center(child: LocalFolderIcon(size: 22)),
     );
   }
 }

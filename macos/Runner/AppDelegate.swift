@@ -98,6 +98,44 @@ final class SmPlayerExternalFileAccessStore {
 }
 
 class AppDelegate: FlutterAppDelegate {
+  private var dockMenu: NSMenu?
+
+  func updateDockMenu(_ items: [[String: Any]]) {
+    dockMenu = makeDockMenu(items)
+  }
+
+  override func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+    dockMenu
+  }
+
+  private func makeDockMenu(_ items: [[String: Any]]) -> NSMenu {
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    for entry in items {
+      if entry["separator"] as? Bool == true {
+        menu.addItem(.separator())
+        continue
+      }
+      guard let label = entry["label"] as? String else { continue }
+      let item = NSMenuItem(title: label, action: nil, keyEquivalent: "")
+      if let children = entry["children"] as? [[String: Any]] {
+        item.submenu = makeDockMenu(children)
+        item.submenu?.title = label
+      } else {
+        item.target = self
+        item.action = #selector(handleDockMenuAction(_:))
+        item.representedObject = entry
+      }
+      menu.addItem(item)
+    }
+    return menu
+  }
+
+  @objc private func handleDockMenuAction(_ item: NSMenuItem) {
+    guard let entry = item.representedObject as? [String: Any] else { return }
+    (mainFlutterWindow as? MainFlutterWindow)?.sendDockMenuAction(entry)
+  }
+
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     return false
   }
@@ -133,5 +171,184 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationWillTerminate(_ notification: Notification) {
     SmPlayerExternalFileAccessStore.shared.stopAccessingAll()
+  }
+}
+
+final class SmPlayerMacControls {
+  private var popupMenuChannel: FlutterMethodChannel?
+  private var miniToolbarMonitor: Any?
+  private var miniToolbarObservers: [NSObjectProtocol] = []
+  private var miniTrafficLights: [(button: NSButton, origin: NSPoint, postsFrameChanges: Bool)] = []
+
+  func register(with controller: FlutterViewController) {
+    let channel = FlutterMethodChannel(
+      name: "smplayer_flutter/macos_popup_menu",
+      binaryMessenger: controller.engine.binaryMessenger)
+    popupMenuChannel = channel
+    channel.setMethodCallHandler { [weak self, weak controller] call, result in
+      if call.method == "attachMiniToolbar" {
+        let dimensions = call.arguments as! [String: Double]
+        result(self!.attachMiniToolbar(
+          to: controller!, width: dimensions["width"]!,
+          height: dimensions["height"]!, right: dimensions["right"]!))
+        return
+      }
+      if call.method == "detachMiniToolbar" {
+        self?.detachMiniToolbar()
+        result(nil)
+        return
+      }
+      guard call.method == "show" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let args = call.arguments as? [String: Any],
+        let entries = args["items"] as? [[String: Any]],
+        let x = args["x"] as? Double, let y = args["y"] as? Double
+      else {
+        result(FlutterError(code: "invalid_popup", message: nil, details: nil))
+        return
+      }
+
+      DispatchQueue.main.async { [weak controller] in
+        guard let view = controller?.view, let window = view.window else {
+          result(nil)
+          return
+        }
+        let selection = SmPlayerPopupMenu()
+        let menu = selection.build(entries)
+        let anchor = NSPoint(x: x, y: view.isFlipped ? y : view.bounds.maxY - y)
+        let screenPoint = window.convertPoint(toScreen: view.convert(anchor, to: nil))
+        let origin = NSPoint(x: screenPoint.x - menu.size.width, y: screenPoint.y)
+        menu.popUp(positioning: nil, at: origin, in: nil)
+        result(selection.selectedAction)
+      }
+    }
+  }
+
+  private func attachMiniToolbar(
+    to controller: FlutterViewController, width: Double, height: Double, right: Double
+  ) -> Double {
+    detachMiniToolbar()
+    let view = controller.view
+    let window = view.window!
+    let centerFromTop = 26.0
+    let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+    miniTrafficLights = buttons.compactMap { kind in
+      window.standardWindowButton(kind).map {
+        ($0, $0.frame.origin, $0.postsFrameChangedNotifications)
+      }
+    }
+    let notifications = NotificationCenter.default
+    func observeGeometry(_ name: Notification.Name, of object: AnyObject) {
+      miniToolbarObservers.append(notifications.addObserver(
+        forName: name, object: object, queue: .main
+      ) { [weak self, weak view] _ in
+        DispatchQueue.main.async { [weak self, weak view] in
+          guard let view else { return }
+          self?.positionMiniTrafficLights(in: view, centerFromTop: centerFromTop)
+        }
+      })
+    }
+    observeGeometry(NSWindow.didResizeNotification, of: window)
+    for (button, _, _) in miniTrafficLights {
+      button.postsFrameChangedNotifications = true
+      observeGeometry(NSView.frameDidChangeNotification, of: button)
+    }
+    positionMiniTrafficLights(in: view, centerFromTop: centerFromTop)
+    var trackingClick = false
+    miniToolbarMonitor = NSEvent.addLocalMonitorForEvents(
+      matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
+    ) { [weak controller] event in
+      guard let controller, event.window === controller.view.window else { return event }
+      let view = controller.view
+      if event.type == .leftMouseDown {
+        let location = view.convert(event.locationInWindow, from: nil)
+        let top = max(0, centerFromTop - height / 2)
+        let rect = NSRect(
+          x: view.bounds.maxX - right - width,
+          y: view.isFlipped ? top : view.bounds.maxY - top - height,
+          width: width, height: height)
+        trackingClick = rect.contains(location)
+      }
+      guard trackingClick else { return event }
+      switch event.type {
+      case .leftMouseDown:
+        if let window = event.window, !window.isKeyWindow {
+          window.makeKey()
+        }
+        controller.mouseDown(with: event)
+      case .leftMouseDragged:
+        controller.mouseDragged(with: event)
+      case .leftMouseUp:
+        trackingClick = false
+        controller.mouseUp(with: event)
+      default:
+        break
+      }
+      return nil
+    }
+    return centerFromTop
+  }
+
+  private func positionMiniTrafficLights(in view: NSView, centerFromTop: Double) {
+    let y = view.isFlipped ? centerFromTop : view.bounds.maxY - centerFromTop
+    let windowAnchor = view.convert(NSPoint(x: 0, y: y), to: nil)
+    for (button, origin, _) in miniTrafficLights {
+      let center = button.superview!.convert(windowAnchor, from: nil)
+      let position = NSPoint(x: origin.x, y: center.y - button.frame.height / 2)
+      if button.frame.origin != position {
+        button.setFrameOrigin(position)
+      }
+    }
+  }
+
+  private func detachMiniToolbar() {
+    for observer in miniToolbarObservers {
+      NotificationCenter.default.removeObserver(observer)
+    }
+    miniToolbarObservers.removeAll()
+    for (button, origin, postsFrameChanges) in miniTrafficLights {
+      button.postsFrameChangedNotifications = postsFrameChanges
+      button.setFrameOrigin(origin)
+    }
+    miniTrafficLights.removeAll()
+    if let miniToolbarMonitor {
+      NSEvent.removeMonitor(miniToolbarMonitor)
+      self.miniToolbarMonitor = nil
+    }
+  }
+}
+
+private final class SmPlayerPopupMenu: NSObject {
+  private(set) var selectedAction: Int?
+
+  func build(_ entries: [[String: Any]]) -> NSMenu {
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    for entry in entries {
+      if entry["separator"] as? Bool == true {
+        menu.addItem(.separator())
+        continue
+      }
+      let title = entry["title"] as! String
+      let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+      item.isEnabled = entry["enabled"] as! Bool
+      item.state = entry["checked"] as! Bool ? .on : .off
+      if let children = entry["children"] as? [[String: Any]] {
+        item.submenu = build(children)
+        item.submenu?.title = title
+      } else {
+        item.target = self
+        item.action = #selector(selectAction(_:))
+        item.tag = entry["action"] as! Int
+      }
+      menu.addItem(item)
+    }
+    return menu
+  }
+
+  @objc private func selectAction(_ item: NSMenuItem) {
+    selectedAction = item.tag
   }
 }

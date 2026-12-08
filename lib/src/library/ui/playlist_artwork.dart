@@ -7,7 +7,22 @@ final _playlistArtworkUrlsCache = <String, List<String>>{};
 final _localFolderThumbnailUrlsCache = <String, List<String>>{};
 
 String getPlaylistArtworkSignature(List<LibrarySong> songs) {
-  return songs.map((song) => '${song.id}:${song.thumbnailPath}').join('|');
+  return songs
+      .map((song) => '${song.id}:${song.album}:${song.thumbnailPath}')
+      .join('|');
+}
+
+typedef _ArtworkGroup = (String album, int? untaggedSongId);
+
+_ArtworkGroup _artworkGroup(LibrarySong song) =>
+    song.album.trim().isEmpty ? ('', song.id) : (song.album, null);
+
+List<List<LibrarySong>> _groupSongsForArtwork(Iterable<LibrarySong> songs) {
+  final groups = <_ArtworkGroup, List<LibrarySong>>{};
+  for (final song in songs) {
+    groups.putIfAbsent(_artworkGroup(song), () => []).add(song);
+  }
+  return groups.values.toList();
 }
 
 List<String>? getCachedPlaylistArtworkUrls(String signature) {
@@ -19,10 +34,10 @@ void cachePlaylistArtworkUrls(String signature, List<String> artworkUrls) {
 }
 
 List<String> getKnownPlaylistArtworkUrls(List<LibrarySong> songs) {
-  final albums = <String>{};
+  final seenGroups = <_ArtworkGroup>{};
   final paths = <String>[];
   for (final song in songs) {
-    if (song.thumbnailPath.isNotEmpty && albums.add(song.album)) {
+    if (song.thumbnailPath.isNotEmpty && seenGroups.add(_artworkGroup(song))) {
       paths.add(song.thumbnailPath);
       if (paths.length == 4) break;
     }
@@ -35,21 +50,9 @@ Future<List<String>> resolvePlaylistArtworkUrls(
   LibraryRepository repository,
 ) async {
   final artworkUrls = <String>[];
-  final songsByAlbum = <String, List<LibrarySong>>{};
-
-  for (final song in songs) {
-    final album = song.album;
-    final albumSongs = songsByAlbum[album];
-    if (albumSongs == null) {
-      songsByAlbum[album] = [song];
-    } else {
-      albumSongs.add(song);
-    }
-  }
-
   final artworkBySongId = await _resolveSongArtworkMap(songs, repository);
-  for (final albumSongs in songsByAlbum.values) {
-    for (final song in albumSongs) {
+  for (final group in _groupSongsForArtwork(songs)) {
+    for (final song in group) {
       final artworkUrl = artworkBySongId[song.id] ?? '';
       if (artworkUrl.isNotEmpty) {
         artworkUrls.add(artworkUrl);
@@ -69,6 +72,31 @@ List<String> getPlaylistArtworkDisplayUrls(List<String> artworkUrls) {
       ? artworkUrls.take(4).toList()
       : artworkUrls.take(1).toList();
 }
+
+List<List<LibrarySong>> getOriginalFolderThumbnailCandidateGroups(
+  FolderNode node,
+  Map<String, FolderNode> nodes,
+  Map<int, LibrarySong> songsById,
+) {
+  final candidateGroups = _getAlbumSongGroups(
+    node.thumbnailDirectSongIds,
+    songsById,
+  );
+
+  for (final childPath in node.thumbnailChildPaths) {
+    final childNode = nodes[childPath]!;
+    candidateGroups.addAll(
+      _getAlbumSongGroups(childNode.thumbnailSubtreeSongIds, songsById),
+    );
+  }
+
+  return candidateGroups;
+}
+
+List<List<LibrarySong>> _getAlbumSongGroups(
+  List<int> songIds,
+  Map<int, LibrarySong> songsById,
+) => _groupSongsForArtwork(songIds.map((id) => songsById[id]!));
 
 String getFolderThumbnailSignature(
   FolderNode folder,

@@ -226,7 +226,7 @@ class _HeaderedPlaylistScrollbarState extends State<_HeaderedPlaylistScrollbar>
             widget.collapseProgress,
           )! +
           4,
-      right: 2,
+      right: 2 + DuoWorkspaceInset.of(context),
       bottom: widget.bottomOffset,
       width: 10,
       child: LayoutBuilder(

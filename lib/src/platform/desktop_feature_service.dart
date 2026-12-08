@@ -39,6 +39,11 @@ const desktopLyricsOffsetMaxMs = 10000;
 const _desktopFeatureChannel = MethodChannel(
   'smplayer_flutter/desktop_features',
 );
+
+enum MiniModePanel { lyrics, queue, more }
+
+typedef MiniModePanelLayout = ({Size playerSize, Axis axis, bool panelLeft});
+
 const _miniModeWindowSize = Size(360, 360);
 const _defaultWindowMinimumSize = mainWindowMinimumSize;
 

@@ -6,6 +6,7 @@ class _HeaderHeroSliverDelegate extends SliverPersistentHeaderDelegate {
     required this.title,
     required this.info,
     required this.artworkUrls,
+    this.coverTransition,
     required this.coverColor,
     required this.windowDragCallbacks,
     required this.commandBar,
@@ -16,6 +17,7 @@ class _HeaderHeroSliverDelegate extends SliverPersistentHeaderDelegate {
   final String title;
   final String info;
   final List<String> artworkUrls;
+  final AlbumCoverTransition? coverTransition;
   final Color coverColor;
   final SmPlayerWindowDragCallbacks? windowDragCallbacks;
   final Widget commandBar;
@@ -42,6 +44,7 @@ class _HeaderHeroSliverDelegate extends SliverPersistentHeaderDelegate {
       title: title,
       info: info,
       artworkUrls: artworkUrls,
+      coverTransition: coverTransition,
       coverColor: coverColor,
       collapseProgress: collapseProgress,
       windowDragCallbacks: windowDragCallbacks,
@@ -56,6 +59,7 @@ class _HeaderHeroSliverDelegate extends SliverPersistentHeaderDelegate {
         title != oldDelegate.title ||
         info != oldDelegate.info ||
         artworkUrls != oldDelegate.artworkUrls ||
+        coverTransition != oldDelegate.coverTransition ||
         coverColor != oldDelegate.coverColor ||
         windowDragCallbacks != oldDelegate.windowDragCallbacks ||
         commandBar != oldDelegate.commandBar;
@@ -68,6 +72,7 @@ class _HeaderHero extends StatelessWidget {
     required this.title,
     required this.info,
     required this.artworkUrls,
+    this.coverTransition,
     required this.coverColor,
     required this.collapseProgress,
     required this.windowDragCallbacks,
@@ -79,6 +84,7 @@ class _HeaderHero extends StatelessWidget {
   final String title;
   final String info;
   final List<String> artworkUrls;
+  final AlbumCoverTransition? coverTransition;
   final Color coverColor;
   final double collapseProgress;
   final SmPlayerWindowDragCallbacks? windowDragCallbacks;
@@ -136,8 +142,8 @@ class _HeaderHero extends StatelessWidget {
                     ),
                   ),
                 )
-                : _HeaderHeroTitle(
-                  title: title,
+                : ShrinkToFitText(
+                  text: title,
                   minimumFontSize: compact ? 20 : 24,
                   maxLines:
                       compact
@@ -238,7 +244,7 @@ class _HeaderHero extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(
               horizontalPadding,
               heroPaddingTop,
-              horizontalPadding,
+              horizontalPadding + DuoWorkspaceInset.of(context),
               compact ? 4 : lerpDouble(10, 4, collapseProgress)!,
             ),
             child: Flex(
@@ -250,20 +256,7 @@ class _HeaderHero extends StatelessWidget {
               children: [
                 _HeaderHeroDragRegion(
                   windowDragCallbacks: windowDragCallbacks,
-                  child:
-                      loading
-                          ? SmPlayerSkeletonBlock(
-                            width: coverSize,
-                            height: coverSize,
-                            radius: compact ? 8 : 14,
-                          )
-                          : HeaderedPlaylistCover(
-                            artworkUrls: artworkUrls,
-                            title: title,
-                            type: type,
-                            size: coverSize,
-                            collapseProgress: collapseProgress,
-                          ),
+                  child: _buildCover(coverSize, collapseProgress, compact),
                 ),
                 SizedBox(width: compact ? 0 : gap, height: compact ? gap : 0),
                 Expanded(
@@ -319,73 +312,27 @@ class _HeaderHero extends StatelessWidget {
       ),
     );
   }
-}
 
-class _HeaderHeroTitle extends StatelessWidget {
-  const _HeaderHeroTitle({
-    required this.title,
-    required this.minimumFontSize,
-    required this.maxLines,
-    required this.textAlign,
-    required this.style,
-  });
-
-  final String title;
-  final double minimumFontSize;
-  final int maxLines;
-  final TextAlign textAlign;
-  final TextStyle style;
-
-  @override
-  Widget build(BuildContext context) {
-    final resolvedStyle = DefaultTextStyle.of(context).style.merge(style);
-    final textScaler = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          maxLines: maxLines,
-          textAlign: textAlign,
-          textDirection: Directionality.of(context),
-          textScaler: textScaler,
-          locale: Localizations.maybeLocaleOf(context),
-        );
-        bool fits(double fontSize) {
-          painter.text = TextSpan(
-            text: title,
-            style: resolvedStyle.copyWith(fontSize: fontSize),
-          );
-          painter.layout(maxWidth: constraints.maxWidth);
-          return !painter.didExceedMaxLines &&
-              painter.height <= constraints.maxHeight;
-        }
-
-        var fontSize = style.fontSize!;
-        if (!fits(fontSize)) {
-          var lower = minimumFontSize;
-          var upper = fontSize;
-          if (fits(lower)) {
-            for (var step = 0; step < 6; step += 1) {
-              final candidate = (lower + upper) / 2;
-              if (fits(candidate)) {
-                lower = candidate;
-              } else {
-                upper = candidate;
-              }
-            }
-          }
-          fontSize = lower;
-        }
-        painter.dispose();
-        return Text(
-          title,
-          maxLines: maxLines,
-          textAlign: textAlign,
-          textScaler: textScaler,
-          overflow: TextOverflow.ellipsis,
-          style: resolvedStyle.copyWith(fontSize: fontSize),
-        );
-      },
+  Widget _buildCover(double size, double progress, bool compact) {
+    final transition = coverTransition;
+    if (loading && transition == null) {
+      return SmPlayerSkeletonBlock(
+        width: size,
+        height: size,
+        radius: compact ? 8 : 14,
+      );
+    }
+    final cover = HeaderedPlaylistCover(
+      artworkUrls: loading ? [transition!.artworkPath] : artworkUrls,
+      title: title,
+      type: type,
+      size: size,
+      collapseProgress: progress,
+      animateEntrance: transition == null,
     );
+    return transition == null
+        ? cover
+        : AlbumCoverHero(transition: transition, child: cover);
   }
 }
 

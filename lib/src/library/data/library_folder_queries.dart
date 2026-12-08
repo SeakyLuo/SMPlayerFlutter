@@ -53,20 +53,27 @@ List<LibraryFolderSummary> _readFolderSummaries(
     $from WHERE Music.State = 1 AND substr(Path,1,?) = ? $textFilter GROUP BY directory''',
     arguments,
   );
-  final covers = db.select(
-    '''WITH $_directoryArtistTexts, Albums AS (
-    SELECT song_directory(Path) AS directory, Album, MIN(ThumbnailPath) AS artwork, MIN(Music.Id) AS artworkId
+  final covers = db.select('''WITH $_directoryArtistTexts, Albums AS (
+    SELECT song_directory(Path) AS directory, Album, MIN(Music.Id) AS artworkId
     $from WHERE Music.State = 1 AND substr(Path,1,?) = ? $textFilter AND ThumbnailPath <> ''
-    GROUP BY directory, Album
-  ), Ranked AS (SELECT *, ROW_NUMBER() OVER(PARTITION BY directory ORDER BY Album COLLATE NOCASE) AS position FROM Albums)
-  SELECT directory, artwork, artworkId FROM Ranked WHERE position <= 4''',
-    arguments,
-  );
+    GROUP BY directory, Album,
+      CASE WHEN NULLIF(TRIM(Album), '') IS NULL THEN Music.Id END
+  ), Ranked AS (
+    SELECT directory, artworkId, ROW_NUMBER() OVER(
+      PARTITION BY directory ORDER BY Album COLLATE NOCASE, artworkId
+    ) AS position FROM Albums
+  )
+  SELECT directory, Music.ThumbnailPath AS artwork, artworkId
+  FROM Ranked INNER JOIN Music ON Music.Id = Ranked.artworkId
+  WHERE position <= 4 ORDER BY directory, position''', arguments);
   final artwork = <String, Map<int, String>>{};
-  for (final row in covers)
-    artwork.putIfAbsent(row['directory'] as String, () => {})[row['artworkId']
-            as int] =
-        row['artwork'] as String;
+  for (final row in covers) {
+    final directoryCovers = artwork.putIfAbsent(
+      row['directory'] as String,
+      () => {},
+    );
+    directoryCovers[row['artworkId'] as int] = row['artwork'] as String;
+  }
   final counts =
       <
         String,
@@ -156,7 +163,8 @@ Map<String, Map<int, LibrarySong>> _readDirectoryWindows(
       PARTITION BY song_directory(Path) ORDER BY $column $direction, Name COLLATE library_text $direction, Id $direction) - 1 AS position
     $from WHERE Music.State = 1 AND song_directory(Path) IN (SELECT directory FROM Requested) $textFilter
   ) SELECT Ranked.* FROM Ranked INNER JOIN Requested USING(directory)
-    WHERE position >= start AND position < start + 200 ORDER BY directory, position''',
+    WHERE position >= start AND position < start + $libraryDirectoryWindowSize
+    ORDER BY directory, position''',
     [
       jsonEncode(query.directWindows),
       if (query.text.isNotEmpty) query.text.toLowerCase(),

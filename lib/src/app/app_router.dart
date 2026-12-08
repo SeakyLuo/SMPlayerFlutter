@@ -16,6 +16,7 @@ import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/data/library_providers.dart';
 import 'package:smplayer_flutter/src/library/ui/album_detail_page.dart';
+import 'package:smplayer_flutter/src/library/ui/album_cover_hero.dart';
 import 'package:smplayer_flutter/src/library/ui/albums_page.dart';
 import 'package:smplayer_flutter/src/library/ui/artists_page.dart';
 import 'package:smplayer_flutter/src/library/ui/artists_navigation_provider.dart';
@@ -125,8 +126,16 @@ GoRouter createSmPlayerRouter({
                     context: context,
                     state: state,
                     settingsController: settingsController,
-                    pageKey: ValueKey('AlbumDetail.$albumName'),
-                    child: AlbumDetailPage(albumName: albumName),
+                    pageKey: ValueKey(state.uri),
+                    child: AlbumDetailPage(
+                      albumName: albumName,
+                      unknownArtistGroup:
+                          state.uri.queryParameters['artistGroup'],
+                      coverTransition: switch (state.extra) {
+                        final AlbumCoverTransition cover => cover,
+                        _ => null,
+                      },
+                    ),
                   );
                 },
               ),
@@ -198,8 +207,24 @@ GoRouter createSmPlayerRouter({
                       settingsController: settingsController,
                       child: NowPlayingPage(
                         searchQuery: state.uri.queryParameters['search'] ?? '',
+                        initialGallery:
+                            state.uri.queryParameters['view'] == 'gallery',
                       ),
                     ),
+                routes: [
+                  GoRoute(
+                    path: 'gallery',
+                    redirect:
+                        (_, state) =>
+                            Uri(
+                              path: '/now-playing',
+                              queryParameters: {
+                                ...state.uri.queryParameters,
+                                'view': 'gallery',
+                              },
+                            ).toString(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -552,7 +577,11 @@ class _SmPlayerRouteShell extends ConsumerWidget {
         }
 
         if (isAlbumDetailRoute) {
-          context.go('/albums');
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/albums');
+          }
           return;
         }
 

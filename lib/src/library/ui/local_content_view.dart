@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 
 import '../../i18n/app_i18n.dart';
 import '../data/library_models.dart';
+import '../data/library_queries.dart'
+    show libraryDirectoryWindowSize, shouldPrefetchLibraryWindow;
 import 'local_folder_model.dart';
 import 'grid_view_folder.dart';
 import 'local_page_model.dart';
@@ -75,6 +77,24 @@ class LocalContentView extends StatelessWidget {
   final int totalSongs;
   final ValueChanged<int> onAccessSong;
   final void Function(String, int) onAccessFolderSong;
+
+  void _requestSongWindow(int index, LibrarySong? song) {
+    if (song == null) {
+      onAccessSong(index);
+      return;
+    }
+    if (shouldPrefetchLibraryWindow(
+      index,
+      libraryDirectoryWindowSize,
+      totalSongs,
+      songRows.containsKey,
+    )) {
+      onAccessSong(
+        (index ~/ libraryDirectoryWindowSize + 1) * libraryDirectoryWindowSize,
+      );
+    }
+  }
+
   final List<LibrarySong> currentSongs;
   final Map<String, FolderNode> nodes;
   final Map<int, LibrarySong> songsById;
@@ -262,8 +282,8 @@ class LocalContentView extends StatelessWidget {
                   1,
               itemCount: totalSongs,
               itemBuilder: (context, index) {
-                onAccessSong(index);
                 final song = songRows[index];
+                _requestSongWindow(index, song);
                 if (song == null) {
                   return const LibrarySongPlaceholder();
                 }
@@ -276,8 +296,8 @@ class LocalContentView extends StatelessWidget {
               gridDelegate: const LocalSongGridDelegate(),
               itemCount: totalSongs,
               itemBuilder: (context, index) {
-                onAccessSong(index);
                 final song = songRows[index];
+                _requestSongWindow(index, song);
                 if (song == null) {
                   return const LibrarySongPlaceholder();
                 }

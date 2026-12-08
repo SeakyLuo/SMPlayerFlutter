@@ -127,7 +127,8 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
                           : query.source,
                   album:
                       query.kind == LibraryQueryKind.album &&
-                              query.albumNames.isEmpty
+                              query.albumNames.isEmpty &&
+                              query.unknownAlbumArtistGroups.isEmpty
                           ? query.album
                           : null,
                   favoritesOnly: query.kind == LibraryQueryKind.favorites,
@@ -135,6 +136,7 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
                   folder: query.folder,
                   artistNames: query.artists,
                   albumNames: query.albumNames,
+                  unknownAlbumArtistGroups: query.unknownAlbumArtistGroups,
                   directFolders: query.directFolders,
                   recursiveFolders: query.recursiveFolders,
                   limit:

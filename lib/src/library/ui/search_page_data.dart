@@ -77,9 +77,15 @@ class _SearchPageDataCache {
       final titleScore = evaluateString(title, query);
       return SearchResult(
         title: title,
-        subtitle: item.artists.join(', '),
+        subtitle:
+            item.artists.isEmpty
+                ? i18n.t('common.artistUnknown')
+                : item.artists.join(i18n.t('common.artistSeparator')),
         artworkUrl: item.artworkPath,
-        path: '/albums?album=${Uri.encodeQueryComponent(title)}',
+        path: albumDetailLocation(
+          title,
+          unknownArtistGroup: item.unknownArtistGroup,
+        ),
         score: titleScore > artistScore ? titleScore : artistScore,
         songCount: item.songCount,
         playCount: item.playCount,
@@ -89,6 +95,9 @@ class _SearchPageDataCache {
         scope: LibraryDataQuery(
           LibraryQueryKind.album,
           album: item.name,
+          unknownAlbumArtistGroups: [
+            if (item.unknownArtistGroup case final group?) group,
+          ],
           folder: folder.isEmpty ? null : folder,
         ),
       );

@@ -75,7 +75,8 @@ extension _SearchCardMenus on _SearchResultSection {
             onSelectionChanged();
           },
         ),
-        if (_searchResultPreferenceType(section.type) != null)
+        if (_searchResultPreferenceType(section.type) != null &&
+            (card.scope?.unknownAlbumArtistGroups.isEmpty ?? true))
           _buildSearchResultPreferenceMenuItem(card, preferenceLevel),
         if (section.type == SearchResultType.albums)
           MenuFlyoutItem(

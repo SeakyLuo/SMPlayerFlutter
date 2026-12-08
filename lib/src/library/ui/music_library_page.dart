@@ -5,7 +5,6 @@ import 'package:smplayer_flutter/src/remote/music_share_access.dart';
 import '../../remote/music_source_providers.dart';
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui' show ImageFilter;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -15,11 +14,12 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/app_interaction_colors.dart';
-import '../../app/app_surface_colors.dart';
 import '../../app/auto_hide_scrollbar_visibility.dart';
+import '../../app/duo_shell_layout.dart';
 import '../../app/loading_state.dart';
 import '../../app/smplayer_vector_icons.dart';
 import '../../app/undoable_notification.dart';
+import '../../app/uniform_multi_select_icon.dart';
 import '../../app/workspace_app_bar_portal.dart';
 import '../../i18n/app_i18n.dart';
 import '../../playback/media_control_provider.dart';
@@ -35,6 +35,7 @@ import 'menu_flyout.dart';
 import 'menu_flyout_helpers.dart';
 import 'headered_playlist_model.dart' show getNextPlaylistName;
 import 'library_page_actions.dart';
+import 'library_quick_jump_panel.dart';
 import 'music_dialog.dart';
 import 'multi_select_command_bar.dart';
 import 'page_selection_store.dart';
@@ -195,7 +196,16 @@ class _MusicLibraryPageState extends ConsumerState<MusicLibraryPage> {
                   children: [
                     CommandBarButton(
                       key: const ValueKey('MusicLibrary.MultiSelectToggle'),
-                      icon: FluentIcons.multiselect_ltr_24_regular,
+                      iconWidget: Builder(
+                        builder: (context) {
+                          final theme = IconTheme.of(context);
+                          return UniformMultiSelectIcon(
+                            size: theme.size!,
+                            color: theme.color!,
+                            strokeWidth: 1.2,
+                          );
+                        },
+                      ),
                       label: multiSelectLabel,
                       showLabel: false,
                       active: multiSelect,
@@ -217,7 +227,12 @@ class _MusicLibraryPageState extends ConsumerState<MusicLibraryPage> {
                     ),
                     CommandBarButton(
                       key: const ValueKey('MusicLibrary.QuickJumpToggle'),
-                      label: quickJumpLabel ?? '#-Z',
+                      label: quickJumpLabel ?? LibraryQuickJumpIcon.label,
+                      iconWidget:
+                          quickJumpLabel == null
+                              ? const LibraryQuickJumpIcon()
+                              : null,
+                      showLabel: quickJumpLabel != null,
                       active: quickJumpActive,
                       canOverflow: false,
                       minWidth: 40,
@@ -238,5 +253,8 @@ class _MusicLibraryPageState extends ConsumerState<MusicLibraryPage> {
   void _updateLibraryState(VoidCallback action) => setState(action);
 
   @override
-  Widget build(BuildContext context) => _buildLibraryPage(context);
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(right: DuoWorkspaceInset.of(context)),
+    child: _buildLibraryPage(context),
+  );
 }

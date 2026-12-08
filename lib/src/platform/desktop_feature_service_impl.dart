@@ -14,11 +14,9 @@ abstract class DesktopFeatureService {
   Future<bool> updateDesktopLyricsState(DesktopLyricsDisplayState state);
 
   Future<void> enterMiniMode();
-
   Future<void> exitMiniMode();
-
+  Future<MiniModePanelLayout?> setMiniModePanel(MiniModePanel? panel);
   Future<void> startWindowDrag();
-
   Future<void> stopWindowDrag();
 
   Future<void> setWindowFullScreen(bool fullScreen);
@@ -90,6 +88,10 @@ class NoopDesktopFeatureService implements DesktopFeatureService {
 
   @override
   Future<void> exitMiniMode() async {}
+
+  @override
+  Future<MiniModePanelLayout?> setMiniModePanel(MiniModePanel? panel) async =>
+      null;
 
   @override
   Future<void> startWindowDrag() async {}
@@ -209,6 +211,8 @@ class TrayWindowDesktopFeatureService
   DesktopTrayState? _lastTrayState;
   List<String>? _cachedSystemFonts;
   Rect? _boundsBeforeMiniMode;
+  MiniModePanelLayout? _miniModePanelLayout;
+  Offset _miniModePanelShift = Offset.zero;
   Timer? _mainWindowStateSaveDebounce;
   Future<void> _mainWindowStateWriteQueue = Future.value();
   var _wasMaximizedBeforeMiniMode = false;
@@ -267,6 +271,7 @@ class TrayWindowDesktopFeatureService
   @override
   Future<void> updateTray(DesktopTrayState state) async {
     _lastTrayState = state;
+    if (Platform.isMacOS) await _updateDockMenu(state);
     final entries = buildDesktopTrayMenuEntries(state);
     final menu = tray.Menu(items: entries.map(_toTrayMenuItem).toList());
     await _ignorePlatformErrors(windowManager.setTitle(state.appTitle));
@@ -290,6 +295,16 @@ class TrayWindowDesktopFeatureService
       );
     }
   }
+
+  Future<void> _updateDockMenu(DesktopTrayState state) => _ignorePlatformErrors(
+    _desktopFeatureChannel.invokeMethod<void>(
+      'updateDockMenu',
+      buildDesktopTrayMenuEntries(
+        state,
+        includeQuit: false,
+      ).map((entry) => entry.toNativeMenuItem()).toList(),
+    ),
+  );
 
   Future<String> _prepareWindowsJumpListArtworkIcon(
     DesktopRecentSong song,
@@ -426,6 +441,10 @@ class TrayWindowDesktopFeatureService
   Future<void> exitMiniMode() async {
     await _ignorePlatformErrors(_exitMiniMode());
   }
+
+  @override
+  Future<MiniModePanelLayout?> setMiniModePanel(MiniModePanel? panel) =>
+      _setMiniModePanel(panel);
 
   @override
   Future<void> startWindowDrag() async {
@@ -698,6 +717,17 @@ class TrayWindowDesktopFeatureService
       return;
     }
 
+    if (call.method == 'dockMenuAction') {
+      final item = call.arguments as Map;
+      _emit(
+        DesktopFeatureAction(
+          DesktopFeatureCommand.values.byName(item['command'] as String),
+          songId: item['songId'] as int?,
+        ),
+      );
+      return;
+    }
+
     if (call.method != 'desktopCommand') {
       return;
     }
@@ -767,25 +797,4 @@ class TrayWindowDesktopFeatureService
   void _emit(DesktopFeatureAction action) {
     _onAction?.call(action);
   }
-}
-
-Rect miniModeWindowBoundsFor(
-  Rect currentBounds,
-  Rect workArea, {
-  Size miniModeSize = _miniModeWindowSize,
-}) {
-  final x =
-      max(
-        workArea.left,
-        min(
-          currentBounds.left + currentBounds.width - miniModeSize.width,
-          workArea.right - miniModeSize.width,
-        ),
-      ).toDouble();
-  final y =
-      max(
-        workArea.top,
-        min(currentBounds.top, workArea.bottom - miniModeSize.height),
-      ).toDouble();
-  return Rect.fromLTWH(x, y, miniModeSize.width, miniModeSize.height);
 }

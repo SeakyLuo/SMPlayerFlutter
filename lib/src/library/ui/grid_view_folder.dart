@@ -1,4 +1,4 @@
-import 'local_folder_grid_layout.dart';
+import 'collection_card_grid.dart';
 import '../../remote/music_share_access.dart';
 import '../../remote/music_share_models.dart';
 import 'local_page_model.dart';
@@ -92,7 +92,7 @@ class LocalGridViewFolder extends StatelessWidget {
       );
     }
 
-    return LocalFolderGridLayout(
+    return CollectionCardGrid(
       children: [
         for (final folder in childFolders)
           DraggableLocalFolderCard(

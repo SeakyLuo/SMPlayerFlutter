@@ -158,6 +158,7 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
       !showQueueUpdatedNotification ||
       !queueChanged ||
       previousSongIds.isEmpty ||
+      previousMediaState.track.id == null ||
       replaceRevision != _replaceQueueRevision ||
       !listEquals(queueOverrideController.state, nextSongIds)) {
     return;
@@ -172,17 +173,13 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
         previousSongIds,
         recordHistory: true,
       );
-      if (previousMediaState.track.id == null) {
-        controller.clearTrack();
-      } else {
-        controller.playTrack(
-          previousMediaState.track,
-          durationSeconds: previousMediaState.durationSeconds,
-          queueIndex: previousMediaState.selectedQueueIndex,
-          progressSeconds: previousMediaState.progressSeconds,
-          autoplay: previousMediaState.isPlaying,
-        );
-      }
+      controller.playTrack(
+        previousMediaState.track,
+        durationSeconds: previousMediaState.durationSeconds,
+        queueIndex: previousMediaState.selectedQueueIndex,
+        progressSeconds: previousMediaState.progressSeconds,
+        autoplay: previousMediaState.isPlaying,
+      );
       await _updateRecentQueueHistory(container, context, i18n, restoreQueue);
     },
   );

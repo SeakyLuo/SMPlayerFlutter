@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/rendering.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../app/smplayer_glass.dart';
 import '../../i18n/app_i18n.dart';
 import '../../remote/music_share_models.dart';
 import '../../remote/music_source_breadcrumb.dart';
@@ -205,7 +206,7 @@ class _FolderChainListViewState extends ConsumerState<FolderChainListView> {
             ),
           ],
         ),
-        child: GlassContainer(
+        child: SmPlayerGlass(
           key: const ValueKey('FolderChainListView.GlassBackground'),
           useOwnLayer: true,
           quality: GlassQuality.minimal,

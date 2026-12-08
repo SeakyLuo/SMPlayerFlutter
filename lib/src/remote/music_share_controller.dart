@@ -25,6 +25,7 @@ import 'music_share_background_host.dart';
 import 'music_share_background_platform.dart';
 import 'music_share_connection_store.dart';
 import 'music_share_playlist_client.dart';
+import 'music_share_relay_clients.dart';
 
 import '../library/data/library_text.dart' show LibraryIndex;
 
@@ -470,7 +471,9 @@ class MusicShareController extends ChangeNotifier
         final id = json['id'] as String;
         final address = 'https://${datagram.address.address}:${json['port']}';
         final peer = peers.where((peer) => peer.id == id).firstOrNull;
-        if (peer != null && peer.address != address) {
+        if (peer != null &&
+            peer.address != address &&
+            Uri.parse(peer.address).scheme != musicShareRelayScheme) {
           // Discovery is only an address hint. TLS still checks the paired key.
           SystemLog.info(
             'Remote device address changed: device=${peer.name}; '

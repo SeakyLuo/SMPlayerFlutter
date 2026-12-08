@@ -7,6 +7,8 @@ class _MainNavigationViewSection extends StatelessWidget {
     required this.i18n,
     required this.currentPath,
     required this.onItemInvoked,
+    this.buttonRadius = SmPlayerShellMetrics.navigationButtonRadius,
+    this.spacing = 8,
     this.onTooltipRequested,
     this.onTooltipDismissed,
   });
@@ -16,6 +18,8 @@ class _MainNavigationViewSection extends StatelessWidget {
   final SmPlayerI18n i18n;
   final String currentPath;
   final ValueChanged<String> onItemInvoked;
+  final double buttonRadius;
+  final double spacing;
   final _NavigationTooltipRequest? onTooltipRequested;
   final VoidCallback? onTooltipDismissed;
 
@@ -24,7 +28,7 @@ class _MainNavigationViewSection extends StatelessWidget {
     return Column(
       crossAxisAlignment:
           collapsed ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-      spacing: 8,
+      spacing: spacing,
       children:
           items.map((item) {
             return _MainNavigationViewItemButton(
@@ -32,6 +36,7 @@ class _MainNavigationViewSection extends StatelessWidget {
               item: item,
               label: item.labelFor(i18n),
               collapsed: collapsed,
+              borderRadius: buttonRadius,
               active: item.isActive(currentPath),
               onPressed: () {
                 onItemInvoked(item.target);

@@ -114,16 +114,17 @@ extension _SearchQueries on _SearchPageState {
       });
 
   void _accessSearchRow(int index) {
-    final offset = index ~/ 200;
+    final query = _songQuery!;
+    final offset = (index + libraryWindowPrefetchRows) ~/ query.limit!;
     if (!_attemptedSongWindows.add(offset)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || query != _songQuery) return;
       unawaited(
         runMusicShareAction(context, () async {
           await ref
-              .read(libraryPagedQueryProvider(_songQuery!).notifier)
+              .read(libraryPagedQueryProvider(query).notifier)
               .loadWindow(index);
-          _attemptedSongWindows.remove(offset);
+          if (query == _songQuery) _attemptedSongWindows.remove(offset);
         }),
       );
     });

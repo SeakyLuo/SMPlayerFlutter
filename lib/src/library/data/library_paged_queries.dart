@@ -13,12 +13,15 @@ class LibraryPagedQuery
   var _visibleOffset = 0;
   var _visibleIndex = 0;
   final _pages = <int, Map<int, LibrarySong>>{};
-  final _requests = <int, Future<void>>{};
+  late final _requests = LibraryWindowRequests(_loadWindow);
 
   @override
   Future<LibraryContentData> build(LibraryDataQuery query) async {
     final generation = ++_generation;
-    ref.onDispose(() => _generation++);
+    ref.onDispose(() {
+      _generation++;
+      _requests.clear();
+    });
     ref.watch(libraryQueryInvalidationProvider((query.kind, query.source)));
     _watchLibraryCollectionQuery(ref, query);
     if (query.kind == LibraryQueryKind.playlists && query.playlistId != null)
@@ -72,59 +75,70 @@ class LibraryPagedQuery
     final index = rowIndex.clamp(0, current.totalSongCount - 1);
     _visibleIndex = index;
     _visibleOffset = index ~/ size * size;
-    final offsets = [
-      _visibleOffset,
-      if (_visibleOffset + size < current.totalSongCount) _visibleOffset + size,
-    ];
-    await Future.wait(offsets.map(_readPage));
+    await _requests.request(index);
   }
 
-  Future<void> _readPage(int offset) {
-    if (_pages.containsKey(offset)) return Future.value();
-    return _requests.putIfAbsent(offset, () {
-      final generation = _generation;
-      late Future<void> request;
-      request = () async {
-        try {
-          final page = await ref
-              .read(libraryRepositoryProvider)
-              .queryLibrary(arg.withPage(offset: offset));
-          if (generation != _generation) return;
-          _pages[page.pageOffset] = page.songRows;
-          final keep =
-              _pages.keys.toList()..sort(
-                (a, b) => (a - _visibleOffset).abs().compareTo(
-                  (b - _visibleOffset).abs(),
-                ),
-              );
-          final retained = keep.take(3).toSet();
-          _pages.removeWhere((key, _) => !retained.contains(key));
-          final rows = <int, LibrarySong>{
-            for (final page in _pages.values) ...page,
-          };
-          final positions = rows.keys.toList()..sort();
-          if (!state.hasValue) return;
-          final current = state.requireValue;
-          final next = current.withPage(
-            songs: [for (final position in positions) rows[position]!],
-            songRows: rows,
-            totalSongCount: page.totalSongCount,
-            totalDuration: page.totalDuration,
+  Future<void> _loadWindow(int index) async {
+    final current = state.valueOrNull;
+    if (current == null || state.isLoading || state.hasError) return;
+
+    final size = arg.limit!;
+    final offset = index ~/ size * size;
+    final generation = _generation;
+    await _readPage(offset, generation);
+
+    // A newer viewport supersedes any speculative fetch for this viewport.
+    if (generation != _generation || state.hasError || index != _visibleIndex) {
+      return;
+    }
+    final next = offset + size;
+    if (shouldPrefetchLibraryWindow(
+      index,
+      size,
+      state.requireValue.totalSongCount,
+      (row) => _pages.containsKey(row),
+    )) {
+      await _readPage(next, generation);
+    }
+  }
+
+  Future<void> _readPage(int offset, int generation) async {
+    if (_pages.containsKey(offset)) return;
+    try {
+      final page = await ref
+          .read(libraryRepositoryProvider)
+          .queryLibrary(arg.withPage(offset: offset));
+      if (generation != _generation) return;
+      _pages[page.pageOffset] = page.songRows;
+      final keep =
+          _pages.keys.toList()..sort(
+            (a, b) => (a - _visibleOffset).abs().compareTo(
+              (b - _visibleOffset).abs(),
+            ),
           );
-          state = AsyncData(next);
-          await ref.read(libraryLoadedDataProvider.notifier).publish(next, arg);
-        } catch (error, stack) {
-          if (generation == _generation) {
-            state = AsyncError<LibraryContentData>(
-              error,
-              stack,
-            ).copyWithPrevious(state);
-          }
-        } finally {
-          if (identical(_requests[offset], request)) _requests.remove(offset);
-        }
-      }();
-      return request;
-    });
+      final retained = keep.take(3).toSet();
+      _pages.removeWhere((key, _) => !retained.contains(key));
+      final rows = <int, LibrarySong>{
+        for (final page in _pages.values) ...page,
+      };
+      final positions = rows.keys.toList()..sort();
+      if (!state.hasValue) return;
+      final current = state.requireValue;
+      final next = current.withPage(
+        songs: [for (final position in positions) rows[position]!],
+        songRows: rows,
+        totalSongCount: page.totalSongCount,
+        totalDuration: page.totalDuration,
+      );
+      state = AsyncData(next);
+      await ref.read(libraryLoadedDataProvider.notifier).publish(next, arg);
+    } catch (error, stack) {
+      if (generation == _generation) {
+        state = AsyncError<LibraryContentData>(
+          error,
+          stack,
+        ).copyWithPrevious(state);
+      }
+    }
   }
 }

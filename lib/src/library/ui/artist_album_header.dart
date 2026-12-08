@@ -62,6 +62,7 @@ class _ArtistAlbumHeader extends StatelessWidget {
                     children: [
                       _ArtistAlbumTitleLink(
                         albumName: album.name,
+                        unknownArtistGroup: album.unknownArtistGroup,
                         brightness: brightness,
                         compact: compact,
                       ),
@@ -71,10 +72,15 @@ class _ArtistAlbumHeader extends StatelessWidget {
                       ),
                       Text(
                         key: ValueKey('Artists.AlbumSummary.${album.name}'),
-                        i18n.t('artists.albumSummary', {
-                          'songs': album.songCount,
-                          'duration': formatDuration(album.duration),
-                        }),
+                        [
+                          if (album.artistLabel case final artist?) artist,
+                          i18n.t('artists.albumSummary', {
+                            'songs': album.songCount,
+                            'duration': formatDuration(album.duration),
+                          }),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: _ArtistsColors.textMutedFor(brightness),
                           fontSize: 14,

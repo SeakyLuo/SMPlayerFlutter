@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smplayer_flutter/src/app/undoable_notification.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
+import 'package:smplayer_flutter/src/library/data/library_repository.dart';
 import 'package:smplayer_flutter/src/library/data/library_providers.dart';
 import 'package:smplayer_flutter/src/library/ui/music_dialog.dart';
 import 'package:smplayer_flutter/src/library/ui/popup_dialog.dart';
@@ -38,11 +39,13 @@ class AlbumArtworkDialog extends ConsumerStatefulWidget {
     required this.artworkUrl,
     required this.songId,
     required this.onClose,
+    this.albumQuery,
   });
 
   final String albumName;
   final String artworkUrl;
   final int songId;
+  final LibraryDataQuery? albumQuery;
   final VoidCallback onClose;
 
   @override
@@ -202,17 +205,31 @@ class _AlbumArtworkDialogState extends ConsumerState<AlbumArtworkDialog> {
     });
     try {
       final repository = ref.read(libraryRepositoryProvider);
-      if (deleteArtwork) {
-        await repository.deleteAlbumArtwork(
-          widget.albumName,
-          songId: widget.songId,
+      final sourceSong =
+          (await repository.getLibrarySongs(songIds: [widget.songId])).single;
+      final Set<int>? affectedSongIds;
+      if (widget.albumQuery case final query?) {
+        final source = repository.dataSource(sourceSong.source);
+        final ids = await source.resolveSongIds(query);
+        await source.writeArtwork(
+          await repository.songReferences(ids),
+          deleteArtwork ? null : _artworkSourcePath,
         );
+        affectedSongIds = ids.toSet();
       } else {
-        await repository.saveAlbumArtwork(
-          widget.albumName,
-          _artworkSourcePath,
-          songId: widget.songId,
-        );
+        affectedSongIds = null;
+        if (deleteArtwork) {
+          await repository.deleteAlbumArtwork(
+            widget.albumName,
+            songId: widget.songId,
+          );
+        } else {
+          await repository.saveAlbumArtwork(
+            widget.albumName,
+            _artworkSourcePath,
+            songId: widget.songId,
+          );
+        }
       }
       if (!mounted) {
         return;
@@ -222,12 +239,12 @@ class _AlbumArtworkDialogState extends ConsumerState<AlbumArtworkDialog> {
         _artworkSourcePath = '';
         _artworkDeletePending = false;
       });
-      final sourceSong =
-          (await repository.getLibrarySongs(songIds: [widget.songId])).single;
       await refreshCachedSongDetails(
         container,
         (song) =>
-            song.album == sourceSong.album && song.source == sourceSong.source,
+            affectedSongIds?.contains(song.id) ??
+            (song.album == sourceSong.album &&
+                song.source == sourceSong.source),
       );
       container.invalidate(
         libraryAlbumQueryInvalidationProvider((

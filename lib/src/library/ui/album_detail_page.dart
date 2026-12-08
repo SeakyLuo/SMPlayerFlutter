@@ -1,3 +1,4 @@
+import 'album_cover_hero.dart';
 import 'library_scope_access.dart';
 import '../../remote/music_source_providers.dart';
 import 'package:smplayer_flutter/src/library/ui/library_load_failure.dart';
@@ -20,9 +21,16 @@ import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
 import 'package:smplayer_flutter/src/playback/playback_queue_actions.dart';
 
 class AlbumDetailPage extends ConsumerStatefulWidget {
-  const AlbumDetailPage({super.key, required this.albumName});
+  const AlbumDetailPage({
+    super.key,
+    required this.albumName,
+    this.coverTransition,
+    this.unknownArtistGroup,
+  });
 
   final String albumName;
+  final String? unknownArtistGroup;
+  final AlbumCoverTransition? coverTransition;
 
   @override
   ConsumerState<AlbumDetailPage> createState() => _AlbumDetailPageState();
@@ -58,8 +66,13 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
     final pageQuery = LibraryDataQuery(
       LibraryQueryKind.album,
       limit: 200,
+      unknownAlbumArtistGroups: [
+        if (widget.unknownArtistGroup case final group?) group,
+      ],
       album:
-          widget.albumName == context.smPlayerI18n.t('common.albumUnknown')
+          widget.unknownArtistGroup != null ||
+                  widget.albumName ==
+                      context.smPlayerI18n.t('common.albumUnknown')
               ? ''
               : widget.albumName,
     );
@@ -70,8 +83,9 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
 
     if ((i18nValue.isLoading && !i18nValue.hasValue) ||
         (snapshotValue.isLoading && !snapshotValue.hasValue)) {
-      return const HeaderedPlaylistLoadingState(
+      return HeaderedPlaylistLoadingState(
         type: HeaderedPlaylistType.album,
+        coverTransition: widget.coverTransition,
       );
     }
 
@@ -85,8 +99,9 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
       child: snapshotValue.when(
         skipLoadingOnReload: true,
         loading:
-            () => const HeaderedPlaylistLoadingState(
+            () => HeaderedPlaylistLoadingState(
               type: HeaderedPlaylistType.album,
+              coverTransition: widget.coverTransition,
             ),
         error:
             (_, _) => _AlbumDetailPanel(
@@ -101,7 +116,10 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
             ref.watch(libraryDeletedPlaylistIdsProvider),
             ref.watch(libraryPlaylistOrderProvider),
           );
-          final routeAlbumName = widget.albumName;
+          final routeAlbumName =
+              widget.unknownArtistGroup == null
+                  ? widget.albumName
+                  : i18n.t('common.albumUnknown');
           final albumSongs =
               snapshot.songs
                   .where(
@@ -113,8 +131,9 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
                   (left, right) => compareArtistText(left.title, right.title),
                 );
           if (albumSongs.isEmpty && snapshotValue.isLoading) {
-            return const HeaderedPlaylistLoadingState(
+            return HeaderedPlaylistLoadingState(
               type: HeaderedPlaylistType.album,
+              coverTransition: widget.coverTransition,
             );
           }
           if (albumSongs.isEmpty && snapshotValue.hasError) {
@@ -155,23 +174,23 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
             children: [
               HeaderedPlaylistControl(
                 type: HeaderedPlaylistType.album,
-                query: LibraryDataQuery(
-                  LibraryQueryKind.album,
-                  limit: 200,
-                  album: preferenceAlbumId,
-                ),
+                query: pageQuery,
                 page: snapshot,
                 routeLocation: GoRouterState.of(context).uri.toString(),
-                title: routeAlbumName,
+                title:
+                    widget.unknownArtistGroup == null
+                        ? routeAlbumName
+                        : '$routeAlbumName · ${song_display.displayArtists(albumSongs.first, i18n)}',
                 songs: albumSongs,
                 selectedTrackId: mediaControl.trackId,
                 isPlaying: mediaControl.isPlaying,
                 playlists: snapshot.playlists,
                 favoritePlaylistId: snapshot.favoritePlaylistId,
                 artworkUrl: artworkUrl,
+                coverTransition: widget.coverTransition,
                 showAlbum: false,
                 canEditArtwork: true,
-                canSetPreferred: true,
+                canSetPreferred: widget.unknownArtistGroup == null,
                 preferenceType: 'album',
                 preferenceItemId: preferenceAlbumId,
                 onPlayTrack: (trackId, queueSongIds) {
@@ -237,6 +256,8 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
                   albumName: routeAlbumName,
                   artworkUrl: artworkUrl,
                   songId: artworkSong.id,
+                  albumQuery:
+                      widget.unknownArtistGroup == null ? null : pageQuery,
                   onClose: () {
                     setState(() {
                       _showArtworkDialog = false;

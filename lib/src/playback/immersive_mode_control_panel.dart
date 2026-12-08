@@ -10,6 +10,8 @@ import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_constants.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_theme.dart';
 
+import '../app/smplayer_glass.dart';
+
 class ImmersiveModeControlPanel extends ConsumerWidget {
   const ImmersiveModeControlPanel({
     super.key,
@@ -322,11 +324,16 @@ class ImmersiveModeExitSquare extends StatelessWidget {
               color: Colors.transparent,
             ),
           if (dark)
-            BackdropFilter(
+            SmPlayerGlassBackdrop(
               key: const ValueKey('ImmersiveMode.ExitArtworkBackdrop'),
+              borderRadius: 10,
+              brightness: Brightness.dark,
               filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
               child: ImmersiveModeExitOverlay(
-                color: const Color(0x6b080c12),
+                color:
+                    NativeGlassSurface.isSupported
+                        ? Colors.transparent
+                        : const Color(0x6b080c12),
                 iconColor: iconColor,
                 shadows: const [
                   Shadow(

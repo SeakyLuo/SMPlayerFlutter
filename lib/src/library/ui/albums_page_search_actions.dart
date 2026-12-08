@@ -53,6 +53,7 @@ extension _AlbumsPageSearchActions on _AlbumsPageState {
   void _changeSearchFocus(bool focused) {
     _updateState(() {
       _searchFocused = focused;
+      if (focused) _albumQuickJumpPanelOpen = false;
     });
   }
 

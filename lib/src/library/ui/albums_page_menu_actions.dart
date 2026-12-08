@@ -10,9 +10,12 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
     if (!mounted) return;
     final i18n = context.smPlayerI18n;
     final snapshot = ref.read(libraryContentDataProvider).value!;
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('album', album.preferenceId);
+    final preferenceLevel =
+        album.unknownArtistGroup == null
+            ? await ref
+                .read(libraryRepositoryProvider)
+                .getPreferenceLevel('album', album.preferenceId)
+            : null;
     if (!mounted) {
       return;
     }
@@ -70,11 +73,12 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
           onPressed: () {
             _updateState(() {
               _selection.enterMultiSelect();
-              _selection.selectSingle(album.name);
+              _selection.selectSingle(album.selectionKey);
             });
           },
         ),
-        _buildAlbumPreferenceMenuItem(i18n, album, preferenceLevel),
+        if (album.unknownArtistGroup == null)
+          _buildAlbumPreferenceMenuItem(i18n, album, preferenceLevel),
         MenuFlyoutItem(
           key: 'see-album-art',
           text: i18n.t('context.seeAlbumArt'),
@@ -165,6 +169,6 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
       return;
     }
 
-    showMenuFlyout(context, position: position, items: addToItem.submenu);
+    await showMenuFlyout(context, position: position, items: addToItem.submenu);
   }
 }

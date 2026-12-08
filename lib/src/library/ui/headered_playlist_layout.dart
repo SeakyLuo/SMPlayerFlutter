@@ -3,6 +3,7 @@ part of 'headered_playlist_control.dart';
 extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
   Widget _buildBody(BuildContext context) {
     final i18n = context.smPlayerI18n;
+    final trailingInset = DuoWorkspaceInset.of(context);
     final compact = MediaQuery.sizeOf(context).width <= 720;
     final collapseDistance = compact ? 136.0 : 210.0;
     final collapseProgress = (_scrollTop / collapseDistance).clamp(0.0, 1.0);
@@ -112,6 +113,7 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
                       title: widget.title,
                       info: _headerInfo(i18n, headerSongs),
                       artworkUrls: headerArtworkUrls,
+                      coverTransition: widget.coverTransition,
                       coverColor: _headerCoverColor,
                       collapseProgress: 0,
                       windowDragCallbacks: windowDragCallbacks,
@@ -134,6 +136,7 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
                       title: widget.title,
                       info: _headerInfo(i18n, headerSongs),
                       artworkUrls: headerArtworkUrls,
+                      coverTransition: widget.coverTransition,
                       coverColor: _headerCoverColor,
                       windowDragCallbacks: windowDragCallbacks,
                       commandBar: _buildCommandBar(
@@ -146,48 +149,63 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
                       ),
                     ),
                   ),
-                _HeaderedPlaylistListSliver(
-                  showAlbum: widget.showAlbum,
-                  totalCount: page?.totalSongCount,
-                  entryBuilder:
-                      page == null
-                          ? null
-                          : (index) {
-                            final song = page.songRows[index];
-                            if (song == null) {
-                              _requestWindow(index);
-                              return null;
-                            }
-                            return _playlistControlEntryFor(
-                              context: context,
-                              i18n: i18n,
-                              song: song,
-                              queueSongIds: queueSongIds,
-                              nowPlayingSongIds: nowPlayingSongIds,
-                              index: index,
-                              customPlaylists: customPlaylists,
-                              currentPlaylistName: currentPlaylistName,
-                              currentSavedPlaylist: currentSavedPlaylist,
-                            );
-                          },
-                  bottomPadding:
-                      _selection.multiSelect
-                          ? multiSelectCommandBarScrollSpacer
-                          : 56,
-                  entries: [
-                    for (var index = 0; index < visibleSongs.length; index += 1)
-                      _playlistControlEntryFor(
-                        context: context,
-                        i18n: i18n,
-                        song: visibleSongs[index],
-                        queueSongIds: queueSongIds,
-                        nowPlayingSongIds: nowPlayingSongIds,
-                        index: index,
-                        customPlaylists: customPlaylists,
-                        currentPlaylistName: currentPlaylistName,
-                        currentSavedPlaylist: currentSavedPlaylist,
-                      ),
-                  ],
+                SliverPadding(
+                  padding: EdgeInsets.only(right: trailingInset),
+                  sliver: _HeaderedPlaylistListSliver(
+                    showAlbum: widget.showAlbum,
+                    totalCount: page?.totalSongCount,
+                    entryBuilder:
+                        page == null
+                            ? null
+                            : (index) {
+                              final song = page.songRows[index];
+                              if (song == null ||
+                                  shouldPrefetchLibraryWindow(
+                                    index,
+                                    _effectiveQuery!.limit!,
+                                    page.totalSongCount,
+                                    page.songRows.containsKey,
+                                  )) {
+                                _requestWindow(index);
+                              }
+                              if (song == null) {
+                                return null;
+                              }
+                              return _playlistControlEntryFor(
+                                context: context,
+                                i18n: i18n,
+                                song: song,
+                                queueSongIds: queueSongIds,
+                                nowPlayingSongIds: nowPlayingSongIds,
+                                index: index,
+                                customPlaylists: customPlaylists,
+                                currentPlaylistName: currentPlaylistName,
+                                currentSavedPlaylist: currentSavedPlaylist,
+                              );
+                            },
+                    bottomPadding:
+                        _selection.multiSelect
+                            ? multiSelectCommandBarScrollSpacer
+                            : 56,
+                    entries: [
+                      for (
+                        var index = 0;
+                        index < visibleSongs.length;
+                        index += 1
+                      )
+                        _playlistControlEntryFor(
+                          context: context,
+                          i18n: i18n,
+                          song: visibleSongs[index],
+                          queueSongIds: queueSongIds,
+                          nowPlayingSongIds: nowPlayingSongIds,
+                          index: index,
+                          customPlaylists: customPlaylists,
+                          currentPlaylistName: currentPlaylistName,
+                          currentSavedPlaylist: currentSavedPlaylist,
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -197,109 +215,112 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
             collapseProgress: collapseProgress,
             bottomOffset: ref.watch(headeredPlaylistScrollbarBottomProvider),
           ),
-          MultiSelectCommandBar(
-            visible: _selection.multiSelect,
-            bottomInset: multiSelectCommandBarShellBottomInset,
-            selectedCount: _effectiveSelectedSongIds(queueSongIds).length,
-            playlists: customPlaylists,
-            addToSongIds: _effectiveSelectedSongIds(queueSongIds),
-            nowPlayingSongIds: nowPlayingSongIds,
-            includeNowPlayingInAddTo: true,
-            includeFavoritesInAddTo:
-                widget.type != HeaderedPlaylistType.favorites,
-            currentPlaylistName: currentPlaylistName,
-            excludePlaylistName: currentSavedPlaylist?.name,
-            onAddToNowPlaying: () async {
-              await _addSongsToNowPlaying(
-                _effectiveSelectedSongIds(queueSongIds),
-              );
-              _hideSelectionAfterOperation(
-                hideMultiSelectCommandBarAfterOperation,
-              );
-            },
-            onToggleFavorite:
-                widget.type == HeaderedPlaylistType.favorites
-                    ? null
-                    : () {
-                      final songIds = _effectiveSelectedSongIds(queueSongIds);
-                      unawaited(
-                        setSongsFavoriteWithUndo(
-                          context: context,
-                          ref: ref,
-                          i18n: i18n,
-                          songIds: songIds,
-                          favorite: true,
-                        ),
-                      );
-                      _hideSelectionAfterOperation(
-                        hideMultiSelectCommandBarAfterOperation,
-                      );
-                    },
-            onCreatePlaylist: () {
-              unawaited(
-                _createPlaylistFromSongs(
-                  i18n,
+          Padding(
+            padding: EdgeInsets.only(right: trailingInset),
+            child: MultiSelectCommandBar(
+              visible: _selection.multiSelect,
+              bottomInset: multiSelectCommandBarShellBottomInset,
+              selectedCount: _effectiveSelectedSongIds(queueSongIds).length,
+              playlists: customPlaylists,
+              addToSongIds: _effectiveSelectedSongIds(queueSongIds),
+              nowPlayingSongIds: nowPlayingSongIds,
+              includeNowPlayingInAddTo: true,
+              includeFavoritesInAddTo:
+                  widget.type != HeaderedPlaylistType.favorites,
+              currentPlaylistName: currentPlaylistName,
+              excludePlaylistName: currentSavedPlaylist?.name,
+              onAddToNowPlaying: () async {
+                await _addSongsToNowPlaying(
                   _effectiveSelectedSongIds(queueSongIds),
-                ),
-              );
-              _hideSelectionAfterOperation(
-                hideMultiSelectCommandBarAfterOperation,
-              );
-            },
-            removeLabel:
-                widget.type == HeaderedPlaylistType.favorites
-                    ? i18n.t('context.removeFavorite')
-                    : i18n.t('playlists.removeSelected'),
-            onPlay: () {
-              final selectedSongIds = _effectiveSelectedSongIds(queueSongIds);
-              widget.onPlayTrack(selectedSongIds.first, selectedSongIds);
-              _hideSelectionAfterOperation(
-                hideMultiSelectCommandBarAfterOperation,
-              );
-            },
-            onAddToPlaylist: (playlistId) async {
-              final selectedSongIds = _effectiveSelectedSongIds(queueSongIds);
-              await addSongsToPlaylistWithUndo(
-                context: context,
-                ref: ref,
-                i18n: i18n,
-                playlistId: playlistId,
-                songIds: selectedSongIds,
-              );
-              _hideSelectionAfterOperation(
-                hideMultiSelectCommandBarAfterOperation,
-              );
-            },
-            onRemove:
-                widget.removable
-                    ? () {
-                      final selectedSongIds = _effectiveSelectedSongIds(
-                        queueSongIds,
-                      );
-                      unawaited(
-                        _removeSongsFromCurrentPlaylist(selectedSongIds),
-                      );
-                      _updateState(() {
-                        _selection.clearSelection();
-                      });
-                    }
-                    : null,
-            onSelectAll: () {
-              unawaited(_selectScope(queueSongIds, reverse: false));
-            },
-            onReverseSelection: () {
-              unawaited(_selectScope(queueSongIds, reverse: true));
-            },
-            onClearSelection: () {
-              _updateState(() {
-                _selection.clearSelection();
-              });
-            },
-            onCancel: () {
-              _updateState(() {
-                _selection.cancel();
-              });
-            },
+                );
+                _hideSelectionAfterOperation(
+                  hideMultiSelectCommandBarAfterOperation,
+                );
+              },
+              onToggleFavorite:
+                  widget.type == HeaderedPlaylistType.favorites
+                      ? null
+                      : () {
+                        final songIds = _effectiveSelectedSongIds(queueSongIds);
+                        unawaited(
+                          setSongsFavoriteWithUndo(
+                            context: context,
+                            ref: ref,
+                            i18n: i18n,
+                            songIds: songIds,
+                            favorite: true,
+                          ),
+                        );
+                        _hideSelectionAfterOperation(
+                          hideMultiSelectCommandBarAfterOperation,
+                        );
+                      },
+              onCreatePlaylist: () {
+                unawaited(
+                  _createPlaylistFromSongs(
+                    i18n,
+                    _effectiveSelectedSongIds(queueSongIds),
+                  ),
+                );
+                _hideSelectionAfterOperation(
+                  hideMultiSelectCommandBarAfterOperation,
+                );
+              },
+              removeLabel:
+                  widget.type == HeaderedPlaylistType.favorites
+                      ? i18n.t('context.removeFavorite')
+                      : i18n.t('playlists.removeSelected'),
+              onPlay: () {
+                final selectedSongIds = _effectiveSelectedSongIds(queueSongIds);
+                widget.onPlayTrack(selectedSongIds.first, selectedSongIds);
+                _hideSelectionAfterOperation(
+                  hideMultiSelectCommandBarAfterOperation,
+                );
+              },
+              onAddToPlaylist: (playlistId) async {
+                final selectedSongIds = _effectiveSelectedSongIds(queueSongIds);
+                await addSongsToPlaylistWithUndo(
+                  context: context,
+                  ref: ref,
+                  i18n: i18n,
+                  playlistId: playlistId,
+                  songIds: selectedSongIds,
+                );
+                _hideSelectionAfterOperation(
+                  hideMultiSelectCommandBarAfterOperation,
+                );
+              },
+              onRemove:
+                  widget.removable
+                      ? () {
+                        final selectedSongIds = _effectiveSelectedSongIds(
+                          queueSongIds,
+                        );
+                        unawaited(
+                          _removeSongsFromCurrentPlaylist(selectedSongIds),
+                        );
+                        _updateState(() {
+                          _selection.clearSelection();
+                        });
+                      }
+                      : null,
+              onSelectAll: () {
+                unawaited(_selectScope(queueSongIds, reverse: false));
+              },
+              onReverseSelection: () {
+                unawaited(_selectScope(queueSongIds, reverse: true));
+              },
+              onClearSelection: () {
+                _updateState(() {
+                  _selection.clearSelection();
+                });
+              },
+              onCancel: () {
+                _updateState(() {
+                  _selection.cancel();
+                });
+              },
+            ),
           ),
           if (_musicDialog case final dialog?)
             MusicDialog(

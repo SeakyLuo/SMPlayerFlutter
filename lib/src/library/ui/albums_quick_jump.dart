@@ -3,14 +3,14 @@ part of 'albums_page.dart';
 class _AlbumsQuickJump extends StatelessWidget {
   const _AlbumsQuickJump({
     required this.activeKey,
-    this.reverse = false,
+    required this.keys,
     required this.enabledKeys,
     required this.i18n,
     required this.onJump,
   });
 
   final String activeKey;
-  final bool reverse;
+  final List<String> keys;
   final Set<String> enabledKeys;
   final SmPlayerI18n i18n;
   final ValueChanged<String> onJump;
@@ -18,12 +18,6 @@ class _AlbumsQuickJump extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final libraryIndex = i18n.libraryIndex;
-    final standardOrder = libraryQuickJumpKeys(index: libraryIndex);
-    final keys =
-        libraryIndex != LibraryIndex.standard && reverse
-            ? standardOrder.reversed.toList()
-            : standardOrder;
     return Container(
       width: _albumQuickJumpWidth,
       padding: const EdgeInsets.fromLTRB(0, 12, 0, 18),

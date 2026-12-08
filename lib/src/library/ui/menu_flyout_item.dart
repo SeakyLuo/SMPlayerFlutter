@@ -94,12 +94,18 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
         ),
       );
     }
-    if (item.content != null) {
+    if (item.content case final buildContent?) {
+      final metrics = widget.metrics;
       return MouseRegion(
         onEnter: (_) => widget.onPassiveItemEntered(),
         child: SizedBox(
-          height: widget.metrics.contentHeight(item),
-          child: item.content,
+          height: metrics.contentHeight(item),
+          child: buildContent((
+            horizontalPadding: metrics.horizontalPadding,
+            leadingWidth: metrics.leadingWidth,
+            contentGap: metrics.contentGap,
+            iconSize: metrics.iconSize,
+          )),
         ),
       );
     }

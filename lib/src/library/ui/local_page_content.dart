@@ -62,13 +62,17 @@ extension _LocalPageContent on _LocalPageState {
     }
 
     final currentSortMode = localSortModeFromCriterion(currentNode.criterion);
-    if (_sortMode != currentSortMode &&
+    if (!contentUnavailable &&
+        _sortMode != currentSortMode &&
         _sortMode != LocalSortMode.reverse &&
         !_multiSelect) {
       _sortMode = currentSortMode;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _updateLocalPageState(() {});
       });
+      return _remote
+          ? _buildRemoteDirectoryPlaceholder(context, loading: true)
+          : _buildLocalDirectoryPlaceholder(context, snapshot.rootPath);
     }
 
     final currentSongs = sortSongs(

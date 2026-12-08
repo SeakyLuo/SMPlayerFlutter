@@ -2,6 +2,7 @@ import '../platform/system_log.dart';
 import '../account/account_service_client.dart';
 import '../account/account_session_controller.dart';
 import '../remote/music_share_background_platform.dart';
+import '../remote/music_share_relay_host.dart';
 import '../remote/music_share_dialog.dart';
 import '../remote/music_share_access.dart';
 import '../remote/music_share_download_settings.dart';
@@ -21,6 +22,7 @@ import '../remote/music_source_providers.dart';
 import '../remote/music_source_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/clipped_rounded_surface.dart';
 import 'package:smplayer_flutter/src/app/input_dialog.dart';
 import 'package:smplayer_flutter/src/app/shell_colors.dart';
@@ -323,7 +325,12 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             SingleChildScrollView(
               controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(18, 24, 18, 42),
+              padding: EdgeInsets.fromLTRB(
+                18,
+                24,
+                18 + DuoWorkspaceInset.of(context),
+                42,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

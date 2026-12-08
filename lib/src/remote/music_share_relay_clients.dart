@@ -1,0 +1,78 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../account/account_service_client.dart';
+import '../account/account_session_controller.dart';
+import 'music_share_relay_transport.dart';
+
+const musicShareRelayScheme = 'smplayer-relay';
+
+final accountRemoteHostsProvider =
+    FutureProvider.autoDispose<List<AccountRemoteHost>>((ref) {
+      final email = ref.watch(
+        accountSessionProvider.select((value) => value.valueOrNull?.email),
+      );
+      if (email == null) return const [];
+      return ref.read(accountSessionProvider.notifier).listRemoteHosts();
+    });
+
+MusicShareRelayClients? activeMusicShareRelayClients;
+
+final musicShareRelayClientsProvider = Provider<MusicShareRelayClients>((ref) {
+  final controller = ref.read(accountSessionProvider.notifier);
+  final clients = MusicShareRelayClients(controller.remoteAccessToken);
+  ref.listen(
+    accountSessionProvider.select((value) => value.valueOrNull?.email),
+    (_, email) => clients.setAccount(email),
+    fireImmediately: true,
+  );
+  activeMusicShareRelayClients = clients;
+  ref.onDispose(() {
+    if (identical(activeMusicShareRelayClients, clients)) {
+      activeMusicShareRelayClients = null;
+    }
+    clients.setAccount(null);
+  });
+  return clients;
+});
+
+class MusicShareRelayClients {
+  MusicShareRelayClients(this._accessToken);
+
+  final RelayAccessToken _accessToken;
+  final _clients = <String, (MusicShareRelayTransport, Future<Uri>)>{};
+  String? _email;
+
+  void setAccount(String? email) {
+    if (email == _email) return;
+    _email = email;
+    for (final (transport, _) in _clients.values) {
+      unawaited(transport.close());
+    }
+    _clients.clear();
+  }
+
+  Future<Uri> resolve(String deviceId) async {
+    if (_email == null) throw const SocketException('Account sign-in required');
+    final existing = _clients[deviceId];
+    if (existing != null) return existing.$2;
+
+    final transport = MusicShareRelayTransport(
+      deviceId: deviceId,
+      accessToken: _accessToken,
+    );
+    final address = transport.openClient();
+    _clients[deviceId] = (transport, address);
+    try {
+      return await address;
+    } catch (_) {
+      if (identical(_clients[deviceId]?.$1, transport)) {
+        _clients.remove(deviceId);
+      }
+      await transport.close();
+      rethrow;
+    }
+  }
+}

@@ -19,54 +19,46 @@ class _PlaylistDropPlaceholder extends StatelessWidget {
     final borderColor = _PlaylistsColors.accentStrong.withValues(
       alpha: night ? 0.74 : 0.76,
     );
-    return Align(
-      alignment: Alignment.topLeft,
-      child: SizedBox(
-        key: const ValueKey('Playlists.DropPlaceholder'),
-        width: _playlistCardWidth,
-        height: _playlistCardHeight,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: night ? const Color(0x0cffffff) : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow:
-                night
-                    ? [
-                      BoxShadow(
-                        color: const Color(0x0effffff),
-                        spreadRadius: -1,
-                      ),
-                    ]
-                    : null,
-          ),
-          child: CustomPaint(
-            painter: _PlaylistDropPlaceholderPainter(color: borderColor),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox.square(
-                    dimension: 30,
-                    child: CustomPaint(
-                      painter: _PlaylistDropPlusPainter(color: foregroundColor),
+    return SizedBox.expand(
+      key: const ValueKey('Playlists.DropPlaceholder'),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: night ? const Color(0x0cffffff) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow:
+              night
+                  ? [
+                    BoxShadow(color: const Color(0x0effffff), spreadRadius: -1),
+                  ]
+                  : null,
+        ),
+        child: CustomPaint(
+          painter: _PlaylistDropPlaceholderPainter(color: borderColor),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: 30,
+                  child: CustomPaint(
+                    painter: _PlaylistDropPlusPainter(color: foregroundColor),
+                  ),
+                ),
+                const SizedBox(height: 13),
+                SizedBox(
+                  width: 92,
+                  child: Text(
+                    i18n.t('playlists.dropHere'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: foregroundColor,
+                      fontSize: 16,
+                      fontVariations: const [FontVariation.weight(650)],
+                      height: 1.45,
                     ),
                   ),
-                  const SizedBox(height: 13),
-                  SizedBox(
-                    width: 92,
-                    child: Text(
-                      i18n.t('playlists.dropHere'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: foregroundColor,
-                        fontSize: 16,
-                        fontVariations: const [FontVariation.weight(650)],
-                        height: 1.45,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

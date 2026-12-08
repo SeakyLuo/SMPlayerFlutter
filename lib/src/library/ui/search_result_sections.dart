@@ -257,8 +257,16 @@ class _SearchResultSection extends StatelessWidget {
             itemCount: visibleCount.clamp(0, section.count),
             itemBuilder: (context, index) {
               final song = section.songRows[index];
-              if (song == null) {
+              if (song == null ||
+                  shouldPrefetchLibraryWindow(
+                    index,
+                    200,
+                    visibleCount,
+                    section.songRows.containsKey,
+                  )) {
                 onAccessSongRow(index);
+              }
+              if (song == null) {
                 return const LibrarySongPlaceholder();
               }
               return _buildSongRow(context, song, index);
@@ -269,8 +277,16 @@ class _SearchResultSection extends StatelessWidget {
             itemCount: visibleCount.clamp(0, section.count),
             itemBuilder: (context, index) {
               final result = section.lyricsRows[index];
-              if (result == null) {
+              if (result == null ||
+                  shouldPrefetchLibraryWindow(
+                    index,
+                    100,
+                    visibleCount,
+                    section.lyricsRows.containsKey,
+                  )) {
                 onAccessLyricsRow(index);
+              }
+              if (result == null) {
                 return const LibrarySongPlaceholder();
               }
               return _buildLyricsRow(context, result, index);
@@ -489,8 +505,7 @@ class _SearchResultSection extends StatelessWidget {
     }
 
     if (section.type == SearchResultType.playlists) {
-      return _SearchResultCardGrid(
-        type: section.type,
+      return CollectionCardGrid(
         children: [
           for (final card in section.cards.take(visibleCount))
             Builder(
@@ -515,6 +530,7 @@ class _SearchResultSection extends StatelessWidget {
                   selected: selected,
                   selectionMode: selection.multiSelect,
                   showDragHandle: false,
+                  fillWidth: true,
                   selectedMark:
                       selection.multiSelect || selected
                           ? GridViewSelectionMark(
@@ -544,9 +560,7 @@ class _SearchResultSection extends StatelessWidget {
     }
 
     if (section.type == SearchResultType.folders) {
-      return Wrap(
-        spacing: 30,
-        runSpacing: 26,
+      return CollectionCardGrid(
         children: [
           for (final card in section.cards.take(visibleCount))
             if (folderNodes[card.localFolderRelativePath ?? '']

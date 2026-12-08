@@ -108,8 +108,8 @@ class NowPlayingQueueView extends StatelessWidget {
               ? null
               : (index) {
                 final song = songAt!(index);
+                onAccessRow?.call(index);
                 if (song == null) {
-                  onAccessRow!(index);
                   return null;
                 }
                 return _entryFor(

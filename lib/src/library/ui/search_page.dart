@@ -1,3 +1,5 @@
+import 'collection_card_grid.dart';
+import 'album_cover_hero.dart' show albumDetailLocation;
 import 'library_scope_access.dart';
 import '../../playback/source_group_play.dart';
 import '../data/library_repository.dart';
@@ -77,11 +79,13 @@ class SearchPage extends ConsumerStatefulWidget {
     required this.query,
     required this.activeType,
     this.folderRelativePath,
+    this.standalone = false,
   });
 
   final String query;
   final String? activeType;
   final String? folderRelativePath;
+  final bool standalone;
 
   @override
   ConsumerState<SearchPage> createState() => _SearchPageState();
@@ -155,7 +159,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       _lyricsIndexProgress = null;
       return;
     }
-    if (nextFilter != _activeFilter) {
+    if (!widget.standalone && nextFilter != _activeFilter) {
       _activeFilter = nextFilter;
       _selection.cancel();
     }
@@ -174,6 +178,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     required String title,
     required SearchResults results,
   }) {
+    if (widget.standalone) return;
     final signature =
         '$showPortal:$title:$_activeFilter:${results.artists.length}:'
         '${results.albums.length}:${results.songCount}:'
@@ -243,6 +248,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       _activeFilter = filter;
       _selection.cancel();
     });
+    if (widget.standalone) return;
     context.go(
       Uri(
         path: '/search',
@@ -468,6 +474,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         int.parse(key.substring('songs:'.length)),
     };
     final artists = <String>[], albums = <String>[], folders = <String>[];
+    final unknownAlbumGroups = <String>[];
     for (final section in sections) {
       for (final card in section.cards) {
         if (!_selection.isSelected(getSearchResultCardKey(section.type, card)))
@@ -481,7 +488,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           case SearchResultType.artists:
             artists.addAll(scope.artists);
           case SearchResultType.albums:
-            albums.add(scope.album);
+            if (scope.unknownAlbumArtistGroups.isEmpty) albums.add(scope.album);
+            unknownAlbumGroups.addAll(scope.unknownAlbumArtistGroups);
           case SearchResultType.folders:
             folders.add(scope.folder!);
           default:
@@ -503,7 +511,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ).valueOrNull ??
             const [],
       );
-    if (albums.isNotEmpty)
+    if (albums.isNotEmpty || unknownAlbumGroups.isNotEmpty)
       ids.addAll(
         watchLibraryScopeIds(
               ref,
@@ -511,6 +519,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 LibraryQueryKind.album,
                 source: source,
                 albumNames: albums,
+                unknownAlbumArtistGroups: unknownAlbumGroups,
                 folder: _songQuery!.folder,
               ),
             ).valueOrNull ??

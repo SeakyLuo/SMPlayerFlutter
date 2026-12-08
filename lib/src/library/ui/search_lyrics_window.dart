@@ -14,12 +14,16 @@ final _lyricsWindowProvider = AsyncNotifierProvider.autoDispose
 class _LyricsWindowNotifier
     extends AutoDisposeFamilyAsyncNotifier<_LyricsWindow, LibraryDataQuery> {
   final _pages = <int, Map<int, SearchLyricsResult>>{};
-  final _requests = <int, Future<void>>{};
+  late final _requests = LibraryWindowRequests(_loadWindow);
+  var _visibleIndex = 0;
   var _generation = 0;
   @override
   Future<_LyricsWindow> build(LibraryDataQuery query) async {
     final generation = ++_generation;
-    ref.onDispose(() => _generation++);
+    ref.onDispose(() {
+      _generation++;
+      _requests.clear();
+    });
     ref.watch(
       libraryQueryInvalidationProvider((LibraryQueryKind.lyrics, query.source)),
     );
@@ -54,28 +58,49 @@ class _LyricsWindowNotifier
   }
 
   Future<void> loadWindow(int index) {
-    final offset = index ~/ 100 * 100;
-    if (_pages.containsKey(offset)) return Future.value();
-    return _requests.putIfAbsent(offset, () {
-      final generation = _generation;
-      return _read(arg, offset)
-          .then((page) {
-            if (generation != _generation) return;
-            _pages[offset] = page.rows;
-            final keys =
-                _pages.keys.toList()..sort(
-                  (a, b) => (a - offset).abs().compareTo((b - offset).abs()),
-                );
-            final keep = keys.take(3).toSet();
-            _pages.removeWhere((key, _) => !keep.contains(key));
-            state = AsyncData(
-              _LyricsWindow(page.total, {
-                for (final rows in _pages.values) ...rows,
-              }),
-            );
-          })
-          .whenComplete(() => _requests.remove(offset));
-    });
+    _visibleIndex = index;
+    return _requests.request(index);
+  }
+
+  Future<void> _loadWindow(int index) async {
+    if (!state.hasValue || state.isLoading || state.hasError) return;
+    final size = arg.limit!;
+    final offset = index ~/ size * size;
+    final generation = _generation;
+    await _loadPage(offset, generation);
+    if (generation != _generation || state.hasError || index != _visibleIndex) {
+      return;
+    }
+    final next = offset + size;
+    if (shouldPrefetchLibraryWindow(
+      index,
+      size,
+      state.requireValue.total,
+      (row) => _pages.containsKey(row),
+    )) {
+      await _loadPage(next, generation);
+    }
+  }
+
+  Future<void> _loadPage(int offset, int generation) async {
+    if (_pages.containsKey(offset)) return;
+    try {
+      final page = await _read(arg, offset);
+      if (generation != _generation) return;
+      _pages[offset] = page.rows;
+      final keys =
+          _pages.keys.toList()
+            ..sort((a, b) => (a - offset).abs().compareTo((b - offset).abs()));
+      final keep = keys.take(3).toSet();
+      _pages.removeWhere((key, _) => !keep.contains(key));
+      state = AsyncData(
+        _LyricsWindow(page.total, {for (final rows in _pages.values) ...rows}),
+      );
+    } catch (error, stack) {
+      if (generation == _generation) {
+        state = AsyncError<_LyricsWindow>(error, stack).copyWithPrevious(state);
+      }
+    }
   }
 }
 
@@ -96,15 +121,17 @@ extension _SearchLyricsAccess on _SearchPageState {
         },
       );
   void _accessLyricsRow(int index) {
-    if (!_attemptedLyricsWindows.add(index ~/ 100)) return;
+    final query = _lyricsQuery!;
+    final offset = (index + libraryWindowPrefetchRows) ~/ query.limit!;
+    if (!_attemptedLyricsWindows.add(offset)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || query != _lyricsQuery) return;
       unawaited(
         runMusicShareAction(context, () async {
           await ref
-              .read(_lyricsWindowProvider(_lyricsQuery!).notifier)
+              .read(_lyricsWindowProvider(query).notifier)
               .loadWindow(index);
-          _attemptedLyricsWindows.remove(index ~/ 100);
+          if (query == _lyricsQuery) _attemptedLyricsWindows.remove(offset);
         }),
       );
     });

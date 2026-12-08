@@ -1,3 +1,4 @@
+import 'album_cover_hero.dart';
 import 'library_scope_access.dart';
 import '../../app/loading_state.dart';
 import '../data/library_repository.dart';
@@ -16,7 +17,9 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/auto_hide_scrollbar_visibility.dart';
+import 'package:smplayer_flutter/src/app/shrink_to_fit_text.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
 import 'package:smplayer_flutter/src/app/text_icon_button.dart';
 import 'package:smplayer_flutter/src/app/undoable_notification.dart';
@@ -82,6 +85,7 @@ class HeaderedPlaylistControl extends ConsumerStatefulWidget {
     required this.playlists,
     required this.favoritePlaylistId,
     required this.artworkUrl,
+    this.coverTransition,
     required this.onPlayTrack,
     required this.onAddSongToPlaylist,
     this.playlistId,
@@ -129,6 +133,7 @@ class HeaderedPlaylistControl extends ConsumerStatefulWidget {
   final List<LibraryPlaylist> playlists;
   final int favoritePlaylistId;
   final String artworkUrl;
+  final AlbumCoverTransition? coverTransition;
   final bool removable;
   final bool showAlbum;
   final bool canRename;

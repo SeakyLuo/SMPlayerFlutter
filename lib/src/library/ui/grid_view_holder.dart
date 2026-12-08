@@ -27,6 +27,7 @@ class GridViewHolder extends ConsumerStatefulWidget {
     this.sorting = false,
     this.selectionMode = false,
     this.showDragHandle = true,
+    this.fillWidth = false,
     this.dragTooltip,
     this.cardKey,
     this.artworkKey,
@@ -44,6 +45,7 @@ class GridViewHolder extends ConsumerStatefulWidget {
   final bool sorting;
   final bool selectionMode;
   final bool showDragHandle;
+  final bool fillWidth;
   final String? dragTooltip;
   final Key? cardKey;
   final Key? artworkKey;
@@ -140,8 +142,11 @@ class _GridViewHolderState extends ConsumerState<GridViewHolder> {
           child: AnimatedContainer(
             key: widget.cardKey,
             duration: const Duration(milliseconds: 120),
-            width: gridViewHolderWidth,
-            constraints: const BoxConstraints(minHeight: gridViewHolderHeight),
+            width: widget.fillWidth ? double.infinity : gridViewHolderWidth,
+            constraints:
+                widget.fillWidth
+                    ? null
+                    : const BoxConstraints(minHeight: gridViewHolderHeight),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color:
@@ -201,6 +206,7 @@ class _GridViewHolderState extends ConsumerState<GridViewHolder> {
             child: Stack(
               children: [
                 GridArtworkCardContent(
+                  fillWidth: widget.fillWidth,
                   title: widget.playlist.name,
                   subtitle: widget.subtitle,
                   searchQuery: widget.searchQuery,

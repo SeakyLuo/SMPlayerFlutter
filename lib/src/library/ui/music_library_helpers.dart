@@ -43,11 +43,7 @@ class _LibraryColors {
   static const emptyStateSurface = Color(0x94ffffff);
   static const emptyStateBorder = Color(0x94ffffff);
   static const panelShadow = Color(0x1f1f2a38);
-  static const quickJumpPanelShadow = Color(0x1f2a384e);
-  static const quickJumpPanelButton = Color(0xadffffff);
-  static const quickJumpPanelButtonBorder = Color(0x1a677486);
   static const quickJumpBorder = Color(0x1a677486);
-  static const appBarButtonHover = Color(0x12111827);
   static const rowBorder = Color(0x21727e8c);
   static const rowHover = GlobalUI.hoverBgColorDay;
   static const rowSelected = GlobalUI.selectedBgColorDay;
@@ -170,70 +166,6 @@ class _LibraryPalette {
   );
 
   static _LibraryPalette of(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark ? dark : light;
-  }
-}
-
-class _LibraryQuickJumpPanelColors {
-  const _LibraryQuickJumpPanelColors({
-    required this.panel,
-    required this.panelShadow,
-    required this.headerText,
-    required this.toggleHover,
-    required this.buttonBackground,
-    required this.buttonBorder,
-    required this.text,
-    required this.activeBackground,
-    required this.activeBorder,
-    required this.activeText,
-    required this.disabledBackground,
-    required this.disabledText,
-  });
-
-  final Color panel;
-  final Color panelShadow;
-  final Color headerText;
-  final Color toggleHover;
-  final Color buttonBackground;
-  final Color buttonBorder;
-  final Color text;
-  final Color activeBackground;
-  final Color activeBorder;
-  final Color activeText;
-  final Color disabledBackground;
-  final Color disabledText;
-
-  static const light = _LibraryQuickJumpPanelColors(
-    panel: SmPlayerAppSurfaceColors.minimalToolbarSurface,
-    panelShadow: _LibraryColors.quickJumpPanelShadow,
-    headerText: _LibraryColors.textStrong,
-    toggleHover: _LibraryColors.appBarButtonHover,
-    buttonBackground: _LibraryColors.quickJumpPanelButton,
-    buttonBorder: _LibraryColors.quickJumpPanelButtonBorder,
-    text: _LibraryColors.textMuted,
-    activeBackground: _LibraryColors.accentSoft,
-    activeBorder: Color(0x2e0078d7),
-    activeText: _LibraryColors.accentStrong,
-    disabledBackground: _LibraryColors.quickJumpPanelButton,
-    disabledText: _LibraryColors.disabled,
-  );
-
-  static const dark = _LibraryQuickJumpPanelColors(
-    panel: SmPlayerAppSurfaceColors.nightShellSurface,
-    panelShadow: Color(0x5c000000),
-    headerText: Color(0xf0f6f9fc),
-    toggleHover: Color(0x14ffffff),
-    buttonBackground: Color(0xff1d232b),
-    buttonBorder: Color(0x1fd6e0ec),
-    text: Color(0xadcbd5e1),
-    activeBackground: Color(0x2e0078d7),
-    activeBorder: Color(0x570078d7),
-    activeText: Colors.white,
-    disabledBackground: Colors.transparent,
-    disabledText: Color(0x3dcbd5e1),
-  );
-
-  static _LibraryQuickJumpPanelColors of(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark ? dark : light;
   }
 }

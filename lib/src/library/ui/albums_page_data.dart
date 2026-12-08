@@ -41,16 +41,18 @@ final _albumsLibraryDataProvider = Provider.autoDispose.family<
                   ? request.i18n.t('common.albumUnknown')
                   : item.name,
           rawName: item.name,
+          unknownArtistGroup: item.unknownArtistGroup,
           artist:
-              item.artists.first.isEmpty
+              item.artists.isEmpty || item.artists.first.isEmpty
                   ? request.i18n.t('common.artistUnknown')
-                  : item.artists.first,
+                  : item.unknownArtistGroup == null
+                  ? item.artists.first
+                  : item.artists.join(request.i18n.t('common.artistSeparator')),
           artists: [
             for (final artist in item.artists)
               artist.isEmpty ? request.i18n.t('common.artistUnknown') : artist,
           ],
-          songs:
-              snapshot.songs.where((song) => song.album == item.name).toList(),
+          songs: const [],
           duration: item.duration,
           artworkSong: null,
           artworkPath: item.artworkPath,
@@ -70,11 +72,18 @@ typedef _VisibleAlbumsRequest =
       LibraryIndex libraryIndex,
     });
 
+const _minimumAlbumsForSections = 20;
+
 class _VisibleAlbumsData {
-  const _VisibleAlbumsData({required this.albums, required this.quickJumpMap});
+  const _VisibleAlbumsData({
+    required this.albums,
+    required this.sections,
+    required this.indexKeys,
+  });
 
   final List<AlbumView> albums;
-  final Map<String, int> quickJumpMap;
+  final Map<String, List<AlbumView>> sections;
+  final List<String> indexKeys;
 }
 
 final _visibleAlbumsProvider = Provider.autoDispose
@@ -89,13 +98,32 @@ final _visibleAlbumsProvider = Provider.autoDispose
               : searchAlbums(request.albums, request.searchQuery);
       final albums =
           request.reverse ? baseAlbums.reversed.toList() : baseAlbums;
+      if (albums.length < _minimumAlbumsForSections) {
+        return _VisibleAlbumsData(
+          albums: albums,
+          sections: const {},
+          indexKeys: const [],
+        );
+      }
+
+      final keys = libraryQuickJumpKeys(index: request.libraryIndex);
+      final indexKeys = request.reverse ? keys.reversed.toList() : keys;
+      final grouped = <String, List<AlbumView>>{};
+      for (final album in albums) {
+        final key = _albumIndexBucket(
+          album,
+          request.criterion,
+          libraryIndex: request.libraryIndex,
+        );
+        (grouped[key] ??= []).add(album);
+      }
       return _VisibleAlbumsData(
         albums: albums,
-        quickJumpMap: buildAlbumQuickJumpMap(
-          albums,
-          criterion: request.criterion,
-          libraryIndex: request.libraryIndex,
-        ),
+        sections: {
+          for (final key in indexKeys)
+            if (grouped.containsKey(key)) key: grouped[key]!,
+        },
+        indexKeys: indexKeys,
       );
     });
 
@@ -110,26 +138,15 @@ final _albumSearchSuggestionsProvider = Provider.autoDispose
       return searchAlbums(
         request.albums,
         request.searchDraft,
-      ).take(8).map((album) => album.name).toList();
+      ).map((album) => album.name).toSet().take(8).toList();
     });
 
 extension _AlbumSummaryActions on _AlbumsPageState {
   Future<AlbumView> _loadAlbumSummary(AlbumView album) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-    final query = LibraryDataQuery(
-      LibraryQueryKind.album,
-      album: album.preferenceId,
-      source: container.read(musicShareProvider).selectedSource,
-    );
-    final source = container.read(selectedLibraryDataSourceProvider);
+    final query = album.collectionQuery;
+    final source = ref.read(selectedLibraryDataSourceProvider);
     final results = await Future.wait([
-      source.query(
-        LibraryDataQuery(
-          LibraryQueryKind.album,
-          album: album.preferenceId,
-          limit: 1,
-        ),
-      ),
+      source.query(query.withPage(limit: 1)),
       source.resolveSongIds(query),
     ]);
     final page = results[0] as LibraryContentData;
@@ -139,9 +156,7 @@ extension _AlbumSummaryActions on _AlbumsPageState {
   Future<void> _playAlbumSummary(AlbumView album) async {
     final ids = await ref
         .read(selectedLibraryDataSourceProvider)
-        .resolveSongIds(
-          LibraryDataQuery(LibraryQueryKind.album, album: album.preferenceId),
-        );
+        .resolveSongIds(album.collectionQuery);
     if (!mounted) return;
     await recordRecentAlbumPlayback(ref, album.name);
     await _playSongIds(ids);

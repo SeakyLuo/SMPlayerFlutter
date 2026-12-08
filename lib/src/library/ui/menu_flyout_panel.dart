@@ -233,7 +233,7 @@ class _MenuFlyoutGlassPanel extends StatelessWidget {
           ),
         ],
       ),
-      child: GlassContainer(
+      child: SmPlayerGlass(
         key: const ValueKey('MenuFlyout.GlassPanel'),
         useOwnLayer: true,
         quality: GlassQuality.minimal,

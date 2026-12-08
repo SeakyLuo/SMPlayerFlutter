@@ -2,9 +2,14 @@ part of 'headered_playlist_control.dart';
 
 /// Uses the same hero and song-list layout as the loaded collection.
 class HeaderedPlaylistLoadingState extends StatelessWidget {
-  const HeaderedPlaylistLoadingState({super.key, required this.type});
+  const HeaderedPlaylistLoadingState({
+    super.key,
+    required this.type,
+    this.coverTransition,
+  });
 
   final HeaderedPlaylistType type;
+  final AlbumCoverTransition? coverTransition;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +35,7 @@ class HeaderedPlaylistLoadingState extends StatelessWidget {
                       title: '',
                       info: '',
                       artworkUrls: const [],
+                      coverTransition: coverTransition,
                       coverColor: colors.pageSurface,
                       collapseProgress: 0,
                       windowDragCallbacks: null,

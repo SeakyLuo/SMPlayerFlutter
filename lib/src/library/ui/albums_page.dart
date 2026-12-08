@@ -5,39 +5,37 @@ import '../../remote/music_source_providers.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math';
-import 'dart:ui' show DisplayFeatureType, lerpDouble;
+import 'dart:ui' show lerpDouble;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart'
-    show
-        ScrollCacheExtent,
-        SliverConstraints,
-        SliverGridDelegate,
-        SliverGridLayout,
-        SliverGridRegularTileLayout,
-        axisDirectionIsReversed;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/loading_state.dart';
+import '../../app/shell_colors.dart';
 import '../../app/shell_models.dart';
 import '../../app/smplayer_auto_hide_scrollbar.dart';
 import '../../app/workspace_app_bar_portal.dart';
 import '../../i18n/app_i18n.dart';
 import '../../playback/playback_queue_actions.dart';
+import '../../playback/now_playing_gallery_stage.dart'
+    show AlbumShelfCase, GalleryAlbum;
 import '../data/library_models.dart';
 import '../data/library_providers.dart';
 import 'album_artwork_dialog.dart';
+import 'album_cover_hero.dart';
 import 'album_tile.dart';
 import 'artists_page_model.dart';
+import 'collection_grid_columns.dart';
 import 'command_bar.dart';
 import 'menu_flyout.dart';
 import 'menu_flyout_helpers.dart';
 import 'multi_select_command_bar.dart';
 import 'headered_playlist_model.dart' show getNextPlaylistName;
 import 'library_page_actions.dart';
+import 'library_quick_jump_panel.dart';
 import 'page_search_history_panel.dart';
 import 'page_selection_store.dart';
 import 'quick_jump_tooltip.dart';
@@ -45,7 +43,9 @@ import 'quick_jump_rail_column.dart';
 
 part 'albums_page_model.dart';
 part 'albums_page_data.dart';
+part 'albums_page_app_bar.dart';
 part 'albums_grid_delegate.dart';
+part 'albums_shelf.dart';
 part 'albums_toolbar.dart';
 part 'albums_app_bar_actions.dart';
 part 'albums_quick_jump.dart';
@@ -79,8 +79,10 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
   var _processing = false;
   var _targetApplied = false;
   var _albumScrollTop = 0.0;
+  Map<String, double> _albumSectionOffsetMap = const {};
   String? _albumQuickJumpTargetKey;
   var _albumQuickJumpJumping = false;
+  var _albumQuickJumpPanelOpen = false;
   AlbumView? _albumArtPreview;
   Timer? _processingTimer;
   String? _selectionSource;
@@ -118,97 +120,6 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
     super.dispose();
   }
 
-  void _clearAppBarPortalOwner() {
-    clearWorkspaceAppBarPortalOwnerAfterDispose(
-      _appBarPortalNotifier,
-      _appBarPortalOwner,
-    );
-  }
-
-  void _syncAppBarPortal({
-    required bool showPortal,
-    required String routePath,
-    required String title,
-    required SmPlayerI18n i18n,
-    required List<String> searchSuggestions,
-    required List<SearchHistoryEntry> searchHistoryEntries,
-  }) {
-    final signature =
-        '$showPortal:$routePath:$title:$_appBarSearchOpen:$_searchDraft:$_searchQuery:$_sortCriterion:$_searchFocused:${searchSuggestions.length}:${searchHistoryEntries.length}';
-    if (_appBarPortalSignature == signature) {
-      return;
-    }
-    _appBarPortalSignature = signature;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
-      final notifier = ref.read(workspaceAppBarPortalProvider.notifier);
-      if (!showPortal) {
-        if (notifier.state?.owner == _appBarPortalOwner) {
-          notifier.state = null;
-        }
-        return;
-      }
-      notifier.state = WorkspaceAppBarPortalEntry(
-        owner: _appBarPortalOwner,
-        routePath: routePath,
-        routeLocation: routePath,
-        title: title,
-        content: _buildAlbumsAppBarActions(
-          i18n,
-          searchSuggestions: searchSuggestions,
-          searchHistoryEntries: searchHistoryEntries,
-        ),
-        replacesTitle: _appBarSearchOpen,
-      );
-    });
-  }
-
-  Widget _buildAlbumsAppBarActions(
-    SmPlayerI18n i18n, {
-    required List<String> searchSuggestions,
-    required List<SearchHistoryEntry> searchHistoryEntries,
-  }) {
-    return _AlbumsAppBarActions(
-      searchOpen: _appBarSearchOpen,
-      searchDraft: _searchDraft,
-      searchHasText: _searchDraft.isNotEmpty || _searchQuery.isNotEmpty,
-      sortCriterion: _sortCriterion,
-      i18n: i18n,
-      searchFocused: _searchFocused,
-      searchSuggestions: searchSuggestions,
-      searchHistoryEntries: searchHistoryEntries,
-      onOpenSearch: () {
-        setState(() {
-          _appBarSearchOpen = true;
-          _searchFocused = true;
-        });
-      },
-      onCloseSearch: () {
-        setState(() {
-          _appBarSearchOpen = false;
-          _searchFocused = false;
-        });
-      },
-      onSearchChanged: (value) {
-        setState(() {
-          _searchDraft = value;
-        });
-      },
-      onSearchFocusChanged: _changeSearchFocus,
-      onSearchSubmitted: () {
-        _submitSearch(closeAppBar: true);
-      },
-      onClearSearch: _clearSearch,
-      onSelectSearchSuggestion: _selectSearchQuery,
-      onRemoveRecentSearch: _removeRecentSearch,
-      onClearRecentSearches: _clearRecentSearches,
-      onChangeAlbumSort: _changeAlbumSort,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final selectionSource =
@@ -217,7 +128,10 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
       _selectionSource = selectionSource;
       _selection.cancel();
     }
-    if (!TickerMode.valuesOf(context).enabled) return const SizedBox.shrink();
+    if (!TickerMode.valuesOf(context).enabled &&
+        ModalRoute.isCurrentOf(context)!) {
+      return const SizedBox.shrink();
+    }
     final i18nValue = ref.watch(smPlayerI18nProvider);
     listenLibraryPageFailure(
       ref,
@@ -239,17 +153,23 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
       return const _AlbumsPagePanel(child: _AlbumsLoadingGrid());
     }
 
+    final useWorkspaceAppBar = WorkspaceNavigationAppBarScope.of(context);
+    final compactIndex =
+        useWorkspaceAppBar ||
+        _useAlbumQuickJumpPanel(MediaQuery.sizeOf(context).width);
+
     return snapshotValue.when(
       skipLoadingOnReload: true,
       loading: () {
-        final useWorkspaceAppBar = WorkspaceNavigationAppBarScope.of(context);
+        _dismissAlbumQuickJumpAfterLayout();
         _syncAppBarPortal(
-          showPortal: useWorkspaceAppBar,
+          showPortal: widget.targetAlbumName == null,
           routePath: '/albums',
           title: i18n.t('library.allAlbums'),
           i18n: i18n,
           searchSuggestions: const [],
           searchHistoryEntries: const [],
+          showQuickJump: false,
         );
         return _AlbumsPagePanel(
           child: Column(
@@ -281,62 +201,33 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                   onChangeAlbumSort: _changeAlbumSort,
                   onToggleMultiSelect: _toggleMultiSelect,
                 ),
-              Expanded(
-                child: Row(
-                  children: [
-                    _AlbumsQuickJump(
-                      activeKey: '',
-                      enabledKeys: const {},
-                      i18n: i18n,
-                      onJump: (_) {},
-                    ),
-                    const Expanded(
-                      child: _AlbumsLoadingGrid(hasQuickJumpRail: true),
-                    ),
-                  ],
-                ),
-              ),
+              const Expanded(child: _AlbumsLoadingGrid()),
             ],
           ),
         );
       },
-      error:
-          (_, _) => Padding(
-            padding: const EdgeInsets.only(
-              bottom: SmPlayerShellMetrics.playerTopRadius,
-            ),
-            child: LibraryLoadFailure.forQuery(
-              ref,
-              const LibraryDataQuery(LibraryQueryKind.albumIndex),
-            ),
+      error: (_, _) {
+        _dismissAlbumQuickJumpAfterLayout();
+        _syncAppBarPortal(
+          showPortal: widget.targetAlbumName == null,
+          routePath: '/albums',
+          title: i18n.t('library.allAlbums'),
+          i18n: i18n,
+          searchSuggestions: const [],
+          searchHistoryEntries: const [],
+          showQuickJump: false,
+        );
+        return Padding(
+          padding: const EdgeInsets.only(
+            bottom: SmPlayerShellMetrics.playerTopRadius,
           ),
+          child: LibraryLoadFailure.forQuery(
+            ref,
+            const LibraryDataQuery(LibraryQueryKind.albumIndex),
+          ),
+        );
+      },
       data: (rawPage) {
-        final selectedNames =
-            rawPage.albumSummaries
-                .where(
-                  (album) => _selection.isSelected(
-                    album.name.isEmpty
-                        ? i18n.t('common.albumUnknown')
-                        : album.name,
-                  ),
-                )
-                .map((album) => album.name)
-                .toList();
-        final selectedData =
-            selectedNames.isEmpty
-                ? null
-                : watchLibraryScopeIds(
-                  ref,
-                  LibraryDataQuery(
-                    LibraryQueryKind.album,
-                    source:
-                        ref
-                            .read(selectedLibraryDataSourceProvider)
-                            .source
-                            .deviceId,
-                    albumNames: selectedNames,
-                  ),
-                );
         final rawSnapshot = rawPage;
         final libraryData = ref.watch(
           _albumsLibraryDataProvider((
@@ -372,11 +263,36 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
           )),
         );
         final visibleAlbums = visibleData.albums;
-        final albumQuickJumpMap = visibleData.quickJumpMap;
+        final showSections = visibleData.sections.isNotEmpty;
+        final useQuickJumpPanel = showSections && compactIndex;
+        final showQuickJumpRail = showSections && !compactIndex;
         final selectedAlbums =
             visibleAlbums
-                .where((album) => _selection.isSelected(album.name))
+                .where((album) => _selection.isSelected(album.selectionKey))
                 .toList();
+        final selectedData =
+            selectedAlbums.isEmpty
+                ? null
+                : watchLibraryScopeIds(
+                  ref,
+                  LibraryDataQuery(
+                    LibraryQueryKind.album,
+                    source:
+                        ref
+                            .read(selectedLibraryDataSourceProvider)
+                            .source
+                            .deviceId,
+                    albumNames: [
+                      for (final album in selectedAlbums)
+                        if (album.unknownArtistGroup == null)
+                          album.preferenceId,
+                    ],
+                    unknownAlbumArtistGroups: [
+                      for (final album in selectedAlbums)
+                        if (album.unknownArtistGroup case final group?) group,
+                    ],
+                  ),
+                );
         final selectedSongIds = selectedData?.valueOrNull ?? const <int>[];
         final songsById = libraryData.songsById;
         final albumSearchSuggestions = ref.watch(
@@ -401,7 +317,9 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                   ),
                 )
                 .toList();
-        final useWorkspaceAppBar = WorkspaceNavigationAppBarScope.of(context);
+        if (!useQuickJumpPanel) {
+          _dismissAlbumQuickJumpAfterLayout();
+        }
         _syncAppBarPortal(
           showPortal: widget.targetAlbumName == null,
           routePath: '/albums',
@@ -409,8 +327,8 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
           i18n: i18n,
           searchSuggestions: albumSearchSuggestions,
           searchHistoryEntries: albumSearchHistoryEntries,
+          showQuickJump: useQuickJumpPanel,
         );
-
         if (visibleAlbums.isEmpty) {
           return _AlbumsPagePanel(
             child: Column(
@@ -484,35 +402,52 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                 }
               });
             }
-            final albumGridShellGap =
-                compact || mobileGrid
+            final railGap =
+                mobileGrid || compact
                     ? _albumCompactGridShellGap
                     : _albumGridShellGap;
+            final gridWidth =
+                constraints.maxWidth -
+                _albumsPagePadding(context).horizontal -
+                (showQuickJumpRail ? _albumQuickJumpWidth + railGap : 0);
+            final gridPadding =
+                mobileGrid
+                    ? _albumMobileGridPadding
+                    : EdgeInsets.fromLTRB(
+                      14,
+                      8,
+                      8,
+                      _selection.multiSelect
+                          ? multiSelectCommandBarScrollSpacer
+                          : 28,
+                    );
             final columns =
                 mobileColumns ??
-                ((constraints.maxWidth -
-                            _albumQuickJumpWidth -
-                            albumGridShellGap +
-                            _albumColumnGap) /
+                ((gridWidth - gridPadding.horizontal + _albumColumnGap) /
                         (_albumTileTrackWidth + _albumColumnGap))
                     .floor()
                     .clamp(1, 12);
-            final albumRowHeight =
-                mobileGrid
-                    ? _mobileAlbumRowHeight(
-                      constraints.maxWidth -
-                          _albumsPagePadding(context).horizontal -
-                          _albumQuickJumpWidth -
-                          albumGridShellGap,
-                      columns,
-                    )
-                    : (compact ? _albumCompactRowHeight : _albumRowHeight);
-            final activeAlbumQuickJumpKey = _getActiveAlbumQuickJumpKey(
-              visibleAlbums,
-              columns,
-              albumRowHeight,
-              libraryIndex: i18n.libraryIndex,
+            final shelfPadding = gridPadding.copyWith(left: 12, right: 12);
+            final shelfMetrics = _AlbumShelfMetrics(
+              width: gridWidth - shelfPadding.horizontal,
+              columns: columns,
+              caseSizeLimit:
+                  mobileGrid ? double.infinity : _albumTileTrackWidth,
+              textScaler: MediaQuery.textScalerOf(context),
             );
+            final sectionOffsets = _albumSectionOffsets(
+              visibleData.sections,
+              columns: shelfMetrics.columns,
+              rowHeight: shelfMetrics.rowHeight,
+              topPadding: shelfPadding.top,
+            );
+            _albumSectionOffsetMap = sectionOffsets;
+            final activeKey =
+                showSections ? _getActiveAlbumQuickJumpKey(sectionOffsets) : '';
+            final enabledKeys = sectionOffsets.keys.toSet();
+            void jumpToSection(String key) {
+              _jumpToAlbumKey(key, sectionOffsets[key]!);
+            }
 
             return _AlbumsPagePanel(
               child: Stack(
@@ -522,6 +457,10 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                     children: [
                       if (!useWorkspaceAppBar)
                         _AlbumsToolbar(
+                          quickJump:
+                              useQuickJumpPanel
+                                  ? _buildAlbumQuickJumpToggle(i18n)
+                                  : null,
                           searchDraft: _searchDraft,
                           searchHasText:
                               _searchDraft.isNotEmpty ||
@@ -553,97 +492,56 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                       Expanded(
                         child: Row(
                           children: [
-                            _AlbumsQuickJump(
-                              activeKey: activeAlbumQuickJumpKey,
-                              reverse: _reverseDisplayOrder,
-
-                              enabledKeys: albumQuickJumpMap.keys.toSet(),
-                              i18n: i18n,
-                              onJump: (key) {
-                                _jumpToAlbumKey(
-                                  albumQuickJumpMap,
-                                  key,
-                                  columns,
-                                  albumRowHeight,
-                                );
-                              },
-                            ),
-                            SizedBox(width: albumGridShellGap),
+                            if (showQuickJumpRail) ...[
+                              _AlbumsQuickJump(
+                                activeKey: activeKey,
+                                keys: visibleData.indexKeys,
+                                enabledKeys: enabledKeys,
+                                i18n: i18n,
+                                onJump: jumpToSection,
+                              ),
+                              SizedBox(width: railGap),
+                            ],
                             Expanded(
-                              child: SmPlayerAutoHideScrollbar(
+                              child: _AlbumsShelf(
+                                i18n: i18n,
                                 controller: _albumGridScrollController,
-                                child: ScrollConfiguration(
-                                  behavior: ScrollConfiguration.of(
-                                    context,
-                                  ).copyWith(scrollbars: false),
-                                  child: GridView.builder(
-                                    controller: _albumGridScrollController,
-                                    scrollCacheExtent: ScrollCacheExtent.pixels(
-                                      albumRowHeight * _albumOverscanRows,
+                                albums: visibleAlbums,
+                                sections: visibleData.sections,
+                                metrics: shelfMetrics,
+                                padding: shelfPadding,
+                                multiSelect: _selection.multiSelect,
+                                isSelected:
+                                    (album) => _selection.isSelected(
+                                      album.selectionKey,
                                     ),
-                                    padding:
-                                        mobileGrid
-                                            ? _albumMobileGridPadding
-                                            : EdgeInsets.fromLTRB(
-                                              14,
-                                              8,
-                                              8,
-                                              _selection.multiSelect
-                                                  ? multiSelectCommandBarScrollSpacer
-                                                  : 28,
-                                            ),
-                                    gridDelegate:
-                                        mobileGrid
-                                            ? _mobileAlbumGridDelegate(
-                                              columns,
-                                              albumRowHeight,
-                                            )
-                                            : _AlbumGridDelegate(
-                                              crossAxisCount: columns,
-                                              crossAxisExtent:
-                                                  _albumTileTrackWidth,
-                                              mainAxisExtent: albumRowHeight,
-                                              crossAxisSpacing: _albumColumnGap,
-                                            ),
-                                    itemCount: visibleAlbums.length,
-                                    itemBuilder: (context, index) {
-                                      final album = visibleAlbums[index];
-                                      return AlbumTile(
-                                        album: album,
-                                        fillWidth: mobileGrid,
-                                        multiSelect: _selection.multiSelect,
-                                        selected: _selection.isSelected(
-                                          album.name,
-                                        ),
-                                        onOpenAlbum: () {
-                                          _openAlbum(album.name);
-                                        },
-                                        onPlayAlbum: () {
-                                          unawaited(_playAlbumSummary(album));
-                                        },
-                                        onAddAlbum: (position) {
-                                          _showAlbumAddToMenu(
-                                            position,
-                                            album,
-                                            customPlaylists,
-                                            snapshot,
-                                            i18n,
-                                          );
-                                        },
-                                        onToggleSelection: () {
-                                          _toggleAlbumSelection(album.name);
-                                        },
-                                        onOpenContextMenu: (position) {
-                                          return _showAlbumContextMenu(
-                                            position,
-                                            album,
-                                            customPlaylists,
-                                          );
-                                        },
-                                      );
-                                    },
-                                  ),
-                                ),
+                                onSelect: (album) {
+                                  if (_selection.multiSelect) {
+                                    _toggleAlbumSelection(album.selectionKey);
+                                  } else {
+                                    _openAlbum(album.coverTransition);
+                                  }
+                                },
+                                onPlay: (album) {
+                                  unawaited(_playAlbumSummary(album));
+                                },
+                                onAdd:
+                                    (album, position) => _showAlbumAddToMenu(
+                                      position,
+                                      album,
+                                      customPlaylists,
+                                      snapshot,
+                                      i18n,
+                                    ),
+                                onContextMenu: (album, position) {
+                                  unawaited(
+                                    _showAlbumContextMenu(
+                                      position,
+                                      album,
+                                      customPlaylists,
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                           ],
@@ -651,6 +549,18 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                       ),
                     ],
                   ),
+                  if (useQuickJumpPanel)
+                    LibraryQuickJumpPanel(
+                      keyPrefix: 'Albums',
+                      visible: _albumQuickJumpPanelOpen,
+                      activeKey: activeKey,
+                      keys: visibleData.indexKeys,
+                      enabledKeys: enabledKeys,
+                      i18n: i18n,
+                      underWorkspaceAppBar: useWorkspaceAppBar,
+                      onDismiss: _closeAlbumQuickJump,
+                      onJump: jumpToSection,
+                    ),
                   MultiSelectCommandBar(
                     visible: _selection.multiSelect,
                     bottomInset: multiSelectCommandBarShellBottomInset,
@@ -730,14 +640,14 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                     onSelectAll: () {
                       setState(() {
                         _selection.selectAll(
-                          visibleAlbums.map((album) => album.name),
+                          visibleAlbums.map((album) => album.selectionKey),
                         );
                       });
                     },
                     onReverseSelection: () {
                       setState(() {
                         _selection.reverseSelection(
-                          visibleAlbums.map((album) => album.name),
+                          visibleAlbums.map((album) => album.selectionKey),
                         );
                       });
                     },
@@ -753,6 +663,10 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                       albumName: album.name,
                       artworkUrl: album.artworkSong!.thumbnailPath,
                       songId: album.artworkSong!.id,
+                      albumQuery:
+                          album.unknownArtistGroup == null
+                              ? null
+                              : album.collectionQuery,
                       onClose: () {
                         setState(() {
                           _albumArtPreview = null;

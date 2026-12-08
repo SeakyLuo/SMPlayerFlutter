@@ -6,6 +6,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
 import 'package:smplayer_flutter/src/app/text_icon_button.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
@@ -579,13 +580,16 @@ class MultiSelectCommandBar extends ConsumerWidget {
                         ),
                         child: BackdropFilter(
                           filter: multiSelectCommandBarBackdropFilter,
+                          enabled: !NativeGlassSurface.isSupported,
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
                               Opacity(
                                 opacity:
-                                    multiSelectCommandBarGlassOverlayOpacity,
-                                child: GlassContainer(
+                                    NativeGlassSurface.isSupported
+                                        ? 1
+                                        : multiSelectCommandBarGlassOverlayOpacity,
+                                child: SmPlayerGlass(
                                   key: const ValueKey(
                                     'MultiSelectCommandBar.Glass',
                                   ),
@@ -639,12 +643,18 @@ class MultiSelectCommandBar extends ConsumerWidget {
                                     surfaceExtension,
                                   ),
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: style.gradient,
-                                    ),
-                                    color: style.surface,
+                                    gradient:
+                                        NativeGlassSurface.isSupported
+                                            ? null
+                                            : LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: style.gradient,
+                                            ),
+                                    color:
+                                        NativeGlassSurface.isSupported
+                                            ? null
+                                            : style.surface,
                                     boxShadow: [
                                       BoxShadow(
                                         color: style.insetHighlight,

@@ -69,6 +69,10 @@ extension _MusicShareReading on MusicShareController {
               for (final path in query.directFolders)
                 Uri.parse(path).pathSegments.join('/'),
             ]),
+          if (query.unknownAlbumArtistGroups.isNotEmpty)
+            'unknownAlbumArtistGroups': jsonEncode(
+              query.unknownAlbumArtistGroups,
+            ),
           if (query.albumNames.isNotEmpty)
             'albums': jsonEncode(query.albumNames),
           if (query.artists.isNotEmpty) 'artists': jsonEncode(query.artists),
@@ -236,6 +240,10 @@ extension _MusicShareReading on MusicShareController {
                 ).pathSegments.single,
           if (query.limit != null) 'limit': '${query.limit}',
           if (query.includeDirectoryQuickJump) 'directoryQuickJump': 'true',
+          if (query.unknownAlbumArtistGroups.isNotEmpty)
+            'unknownAlbumArtistGroups': jsonEncode(
+              query.unknownAlbumArtistGroups,
+            ),
           if (query.albumNames.isNotEmpty)
             'albums': jsonEncode(query.albumNames),
           'text': query.text,
@@ -367,6 +375,7 @@ extension _MusicShareReading on MusicShareController {
             duration: row['duration'] as int,
             playCount: row['plays'] as int,
             artists: (row['artists'] as List).cast<String>(),
+            unknownArtistGroup: row['unknownArtistGroup'] as String?,
             artworkSongId: row['artworkId'] as int,
             artworkPath: artwork(row),
           ),

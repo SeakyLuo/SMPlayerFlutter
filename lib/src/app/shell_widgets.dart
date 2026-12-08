@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/shell_colors.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
 import 'package:smplayer_flutter/src/library/ui/headered_playlist_app_bar_portal.dart';
@@ -78,7 +79,7 @@ class ShellNavigationGlassSurface extends StatelessWidget {
                   top: -edgeBleed,
                   right: -edgeBleed,
                   bottom: -edgeBleed,
-                  child: GlassContainer(
+                  child: SmPlayerGlass(
                     useOwnLayer: true,
                     quality: GlassQuality.standard,
                     shape: const LiquidRoundedRectangle(borderRadius: 0),

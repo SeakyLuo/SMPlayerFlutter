@@ -68,6 +68,7 @@ class ShellNavigationHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (layout.hasDuoRail) return _buildContent();
     if (layout.navigationMode == SmPlayerNavigationMode.minimal &&
         !layout.isNavigationPaneVisible) {
       return const SizedBox.shrink();
@@ -97,35 +98,37 @@ class ShellNavigationHost extends ConsumerWidget {
           bottom: false,
           child: Padding(
             padding: EdgeInsets.only(top: layout.navigationContentTopInset),
-            child: _ShellNavigationContent(
-              layout: layout,
-              searchText: searchText,
-              onPaneToggle: onPaneToggle,
-              onGoBack: onGoBack,
-              onSearchTextChanged: onSearchTextChanged,
-              onSearchCommitted: onSearchCommitted,
-              onRecentSearchSelected: onRecentSearchSelected,
-              onSearchCleared: onSearchCleared,
-              searchHistoryDismissEpoch: searchHistoryDismissEpoch,
-              onSearchHistoryOpenChanged: onSearchHistoryOpenChanged,
-              onItemInvoked: onItemInvoked,
-              onRecentSearchRemove: onRecentSearchRemove,
-              onRecentSearchesClear: onRecentSearchesClear,
-              onCreatePlaylist: onCreatePlaylist,
-              onDuplicatePlaylist: onDuplicatePlaylist,
-              onRenamePlaylist: onRenamePlaylist,
-              onDeletePlaylist: onDeletePlaylist,
-              onReorderPlaylists: onReorderPlaylists,
-              onPlaylistRandomPlay: onPlaylistRandomPlay,
-              onWindowDragStart: onWindowDragStart,
-              onWindowDragEnd: onWindowDragEnd,
-              onTitlebarTap: onTitlebarTap,
-            ),
+            child: _buildContent(),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildContent() => _ShellNavigationContent(
+    layout: layout,
+    searchText: searchText,
+    onPaneToggle: onPaneToggle,
+    onGoBack: onGoBack,
+    onSearchTextChanged: onSearchTextChanged,
+    onSearchCommitted: onSearchCommitted,
+    onRecentSearchSelected: onRecentSearchSelected,
+    onSearchCleared: onSearchCleared,
+    searchHistoryDismissEpoch: searchHistoryDismissEpoch,
+    onSearchHistoryOpenChanged: onSearchHistoryOpenChanged,
+    onItemInvoked: onItemInvoked,
+    onRecentSearchRemove: onRecentSearchRemove,
+    onRecentSearchesClear: onRecentSearchesClear,
+    onCreatePlaylist: onCreatePlaylist,
+    onDuplicatePlaylist: onDuplicatePlaylist,
+    onRenamePlaylist: onRenamePlaylist,
+    onDeletePlaylist: onDeletePlaylist,
+    onReorderPlaylists: onReorderPlaylists,
+    onPlaylistRandomPlay: onPlaylistRandomPlay,
+    onWindowDragStart: onWindowDragStart,
+    onWindowDragEnd: onWindowDragEnd,
+    onTitlebarTap: onTitlebarTap,
+  );
 }
 
 class _ShellNavigationContent extends ConsumerWidget {
@@ -201,6 +204,7 @@ class _ShellNavigationContent extends ConsumerWidget {
     );
     return MainNavigationView(
       playlistSource: share.selectedSource,
+      duoRailWidth: layout.hasDuoRail ? layout.duoBar!.width : 0,
       onPlaylistsVisibilityChanged: (visible) {
         ref.read(libraryPlaylistSidebarVisibleProvider.notifier).state =
             visible;

@@ -51,10 +51,13 @@ extension LibraryScopeIds on LibraryRepository {
           songIds: ids,
           source: query.kind == LibraryQueryKind.queue ? null : 'local',
           album:
-              query.kind == LibraryQueryKind.album && query.albumNames.isEmpty
+              query.kind == LibraryQueryKind.album &&
+                      query.albumNames.isEmpty &&
+                      query.unknownAlbumArtistGroups.isEmpty
                   ? query.album
                   : null,
           albumNames: query.albumNames,
+          unknownAlbumArtistGroups: query.unknownAlbumArtistGroups,
           directFolders: query.directFolders,
           recursiveFolders: query.recursiveFolders,
           artistNames: query.artists,

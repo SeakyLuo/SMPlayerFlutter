@@ -102,3 +102,50 @@ class _WorkspaceHeader extends StatelessWidget {
     );
   }
 }
+
+class _WorkspaceLocalHeader extends StatelessWidget {
+  const _WorkspaceLocalHeader({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 108,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 48, 24, 18),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _WorkspaceContentMediaQuery extends StatelessWidget {
+  const _WorkspaceContentMediaQuery({
+    required this.child,
+    required this.trailingInset,
+  });
+  final double trailingInset;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return MediaQuery(
+          data: mediaQuery.copyWith(
+            size: Size(
+              constraints.maxWidth - trailingInset,
+              constraints.maxHeight,
+            ),
+          ),
+          child: DuoWorkspaceInset(
+            trailing: trailingInset,
+            child: SizedBox.expand(child: child),
+          ),
+        );
+      },
+    );
+  }
+}

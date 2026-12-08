@@ -35,3 +35,30 @@ class _LibraryQueryCache {
 
   void remove(Object token) => _inactive.remove(token);
 }
+
+// A fast scroll replaces queued work while the current page request finishes.
+class LibraryWindowRequests {
+  LibraryWindowRequests(this._load);
+  final Future<void> Function(int) _load;
+  Future<void>? _active;
+  int? _pending;
+
+  Future<void> request(int index) {
+    _pending = index;
+    return _active ??= Future<void>.microtask(_drain);
+  }
+
+  void clear() => _pending = null;
+
+  Future<void> _drain() async {
+    try {
+      while (_pending != null) {
+        final index = _pending!;
+        _pending = null;
+        await _load(index);
+      }
+    } finally {
+      _active = null;
+    }
+  }
+}

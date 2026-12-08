@@ -447,6 +447,7 @@ bool _usesCompactMinimalUtility({
 class PlayerVolumeMenuItem extends StatefulWidget {
   const PlayerVolumeMenuItem({
     super.key,
+    required this.layout,
     required this.label,
     required this.muted,
     required this.volumeValue,
@@ -455,6 +456,7 @@ class PlayerVolumeMenuItem extends StatefulWidget {
     required this.onVolumeChange,
   });
 
+  final MenuFlyoutContentLayout layout;
   final String label;
   final bool muted;
   final int volumeValue;
@@ -487,25 +489,31 @@ class _PlayerVolumeMenuItemState extends State<PlayerVolumeMenuItem> {
       Theme.of(context).brightness,
     );
     final menuColors = MenuFlyoutThemeColors.of(context);
+    const muteButtonSize = 28.0;
+    final layout = widget.layout;
+    final leadingExtra = (muteButtonSize - layout.leadingWidth) / 2;
     return Padding(
       key: const ValueKey('MediaControl.VolumeMenuItem'),
-      padding: const EdgeInsets.only(left: 6, right: 10),
+      padding: EdgeInsetsDirectional.only(
+        start: layout.horizontalPadding - leadingExtra,
+        end: layout.horizontalPadding,
+      ),
       child: Row(
         children: [
           Tooltip(
             message: widget.label,
             child: SizedBox(
-              width: 28,
-              height: 28,
+              width: muteButtonSize,
+              height: muteButtonSize,
               child: IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
-                  width: 28,
-                  height: 28,
+                  width: muteButtonSize,
+                  height: muteButtonSize,
                 ),
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size.square(28),
+                  minimumSize: const Size.square(muteButtonSize),
                   shape: const CircleBorder(),
                   overlayColor: Colors.transparent,
                 ).copyWith(
@@ -525,7 +533,7 @@ class _PlayerVolumeMenuItemState extends State<PlayerVolumeMenuItem> {
                 ),
                 icon: MediaControlIconGlyph(
                   icon: playerVolumeIcon(_liveValue, _liveMuted),
-                  size: 18,
+                  size: layout.iconSize,
                 ),
                 onPressed:
                     widget.disabled
@@ -539,10 +547,10 @@ class _PlayerVolumeMenuItemState extends State<PlayerVolumeMenuItem> {
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          SizedBox(width: layout.contentGap - leadingExtra),
           Expanded(
             child: VolumeSlider(
-              value: widget.volumeValue,
+              value: _liveValue,
               disabled: widget.disabled,
               activeTrackColor: sliderColors.volumeActive,
               inactiveTrackColor: sliderColors.volumeInactive,

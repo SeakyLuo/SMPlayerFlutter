@@ -13,6 +13,7 @@ import '../data/library_providers.dart';
 import 'artwork_floating_action_button.dart';
 import 'card_corner_badge.dart';
 import 'grid_artwork_card_content.dart';
+import 'local_folder_icon.dart';
 import 'local_folder_model.dart';
 import 'local_i18n_counts.dart';
 import 'local_page_quick_jump.dart';
@@ -143,12 +144,16 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
 
   Widget _buildGridCard(BuildContext context, {required bool dropTarget}) {
     final colors = LocalPageColors.of(context);
+    final platform = Theme.of(context).platform;
+    final showInlineFolderIcon =
+        platform == TargetPlatform.macOS || platform == TargetPlatform.iOS;
     final selectedStyle = SelectedCollectionCardStyle.forBrightness(
       Theme.of(context).brightness,
     );
     final hoverStyle = SelectedCollectionCardStyle.hoverForBrightness(
       Theme.of(context).brightness,
     );
+    final infoColor = widget.selected ? selectedStyle.muted : colors.textMuted;
     final active =
         widget.selected ||
         _hovered ||
@@ -174,8 +179,6 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
                 ? () => widget.onToggleSelection(widget.folder.relativePath)
                 : _open,
         child: Container(
-          width: 180,
-          constraints: const BoxConstraints(minHeight: 232),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color:
@@ -247,11 +250,12 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
                         ),
                       ),
                     ),
-                  const Positioned(
-                    right: 7,
-                    bottom: 7,
-                    child: _FolderTypeBadge(),
-                  ),
+                  if (!showInlineFolderIcon)
+                    const Positioned(
+                      right: 7,
+                      bottom: 7,
+                      child: _FolderTypeBadge(),
+                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -269,16 +273,29 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                _folderInfo,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color:
-                      widget.selected ? selectedStyle.muted : colors.textMuted,
-                  fontSize: 12,
-                  height: 1.35,
-                ),
+              Row(
+                children: [
+                  if (showInlineFolderIcon) ...[
+                    Icon(
+                      FluentIcons.folder_16_regular,
+                      size: 13,
+                      color: infoColor,
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+                  Flexible(
+                    child: Text(
+                      _folderInfo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: infoColor,
+                        fontSize: 12,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

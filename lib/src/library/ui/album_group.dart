@@ -6,11 +6,15 @@ class AlbumGroup {
     required this.songs,
     required this.duration,
     this.sourceName,
+    this.unknownArtistGroup,
+    this.artistLabel,
     this.summarySongCount,
     this.artworkPath,
   });
 
   final String? sourceName;
+  final String? unknownArtistGroup;
+  final String? artistLabel;
   final int? summarySongCount;
   final String? artworkPath;
   int get songCount => summarySongCount ?? songs.length;

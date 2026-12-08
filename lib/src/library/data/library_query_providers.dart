@@ -90,7 +90,11 @@ final libraryArtistQueryInvalidationProvider = Provider.autoDispose
 
 void _watchLibraryCollectionQuery(Ref ref, LibraryDataQuery query) {
   if (query.kind == LibraryQueryKind.album) {
-    final albums = query.albumNames.isEmpty ? [query.album] : query.albumNames;
+    final albums = {
+      ...query.albumNames,
+      if (query.albumNames.isEmpty) query.album,
+      if (query.unknownAlbumArtistGroups.isNotEmpty) '',
+    };
     for (final album in albums) {
       ref.watch(libraryAlbumQueryInvalidationProvider((query.source, album)));
     }

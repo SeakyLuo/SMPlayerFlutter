@@ -37,13 +37,7 @@ extension _AlbumsPageSelectionActions on _AlbumsPageState {
     });
   }
 
-  void _openAlbum(String albumName) {
-    _updateState(() {
-      _searchDraft = albumName;
-      _searchQuery = albumName;
-      _selection.clearSelection();
-    });
-    context.go('/albums?album=${Uri.encodeQueryComponent(albumName)}');
-    _scrollAlbumsToTop();
+  void _openAlbum(AlbumCoverTransition transition) {
+    context.push<void>(transition.location, extra: transition);
   }
 }

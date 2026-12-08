@@ -22,6 +22,7 @@ import 'package:smplayer_flutter/src/app/main_navigation_view.dart';
 import 'package:smplayer_flutter/src/app/shell_desktop_lyrics_host.dart';
 import 'package:smplayer_flutter/src/app/shell_actions.dart';
 import 'package:smplayer_flutter/src/app/shell_colors.dart';
+import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/shell_frame.dart';
 import 'package:smplayer_flutter/src/app/shell_layout_state.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
@@ -46,16 +47,23 @@ import 'package:smplayer_flutter/src/library/ui/headered_playlist_app_bar_portal
 import 'package:smplayer_flutter/src/library/ui/headered_playlist_model.dart';
 import 'package:smplayer_flutter/src/library/ui/headered_playlist_shell_metrics.dart';
 import 'package:smplayer_flutter/src/library/ui/library_page_actions.dart';
+import 'package:smplayer_flutter/src/library/ui/menu_flyout.dart';
+import 'package:smplayer_flutter/src/library/ui/menu_flyout_helpers.dart';
 import 'package:smplayer_flutter/src/library/ui/music_dialog.dart';
 import 'package:smplayer_flutter/src/library/ui/popup_dialog.dart';
 import 'package:smplayer_flutter/src/platform/desktop_feature_service.dart';
 import 'package:smplayer_flutter/src/platform/external_open_model.dart';
 import 'package:smplayer_flutter/src/playback/media_control.dart';
+import 'package:smplayer_flutter/src/playback/immersive_mode_lyrics.dart';
+import 'package:smplayer_flutter/src/playback/immersive_mode_page.dart';
 import 'package:smplayer_flutter/src/playback/media_control_model.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
 import 'package:smplayer_flutter/src/playback/media_control_track_factory.dart';
 import 'package:smplayer_flutter/src/playback/mini_mode_surface.dart';
 import 'package:smplayer_flutter/src/playback/playback_queue_actions.dart';
+import 'package:smplayer_flutter/src/playback/quick_play_model.dart';
+import 'package:smplayer_flutter/src/playback/source_group_play.dart';
+import 'package:smplayer_flutter/src/playback/source_random_play.dart';
 import 'package:smplayer_flutter/src/remote/ai_agent_remote_controller.dart';
 import 'package:smplayer_flutter/src/remote/ai_agent_settings_codec.dart';
 import 'package:smplayer_flutter/src/settings/settings_controller.dart';
@@ -64,6 +72,7 @@ import 'package:smplayer_flutter/src/settings/settings_model.dart';
 part 'shell_page_playback_methods.dart';
 part 'shell_page_audio_source.dart';
 part 'shell_page_player_actions.dart';
+part 'shell_page_mini_mode_actions.dart';
 part 'shell_page_navigation_methods.dart';
 part 'shell_page_desktop_methods.dart';
 part 'shell_page_voice_methods.dart';
@@ -138,6 +147,12 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   var _navigationSearchDismissEpoch = 0;
   var _isImmersiveModeOverlayVisible = false;
   late var _isMiniMode = widget.initialDisplayMode == SmPlayerDisplayMode.mini;
+  MiniModePanel? _miniModePanel;
+  MiniModePanelLayout? _miniModePanelLayout;
+  bool _resizingMiniModePanel = false;
+  final _miniModeMenuAnchor = GlobalKey();
+  late Size _miniModeCompactSize;
+  Size? _miniModeSizeDuringResize;
   var _isWindowVisible = true;
   late var _isWindowFullScreen =
       widget.initialDisplayMode == SmPlayerDisplayMode.fullScreen;
@@ -400,6 +415,15 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
 
   @override
   Widget build(BuildContext context) {
+    final duoBar =
+        ref
+            .watch(
+              duoTrailingBarProvider((
+                MediaQuery.sizeOf(context),
+                MediaQuery.viewPaddingOf(context),
+              )),
+            )
+            .valueOrNull;
     final currentPath = widget.currentPath ?? _currentPath;
     final windowWidth = MediaQuery.sizeOf(context).width;
     _syncNavigationMode(windowWidth);
@@ -440,6 +464,76 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
       minimalNavigationOpen: _isMinimalNavigationOpen,
       canGoBack: canGoBack,
       rawHeaderedPlaylistAppBar: rawHeaderedPlaylistAppBar,
+      duoBar: duoBar,
+    );
+    final navigation = ShellNavigationHost(
+      layout: layout,
+      colors: shellColors,
+      searchText: _searchText,
+      onPaneToggle: _toggleNavigationPane,
+      onGoBack: _goBack,
+      onSearchTextChanged: (value) {
+        setState(() {
+          _searchText = value;
+        });
+      },
+      onSearchCommitted: (value, [type = SearchHistoryType.sidebar]) {
+        _commitSearchWithRepository(
+          value,
+          type,
+          repository: ref.read(libraryRepositoryProvider),
+        );
+      },
+      onRecentSearchSelected: _openSearchWithoutRecording,
+      onSearchCleared: _clearSearch,
+      searchHistoryDismissEpoch: _navigationSearchDismissEpoch,
+      onSearchHistoryOpenChanged: (open) {
+        if (_isNavigationSearchHistoryOpen == open) {
+          return;
+        }
+        setState(() {
+          _isNavigationSearchHistoryOpen = open;
+        });
+      },
+      onItemInvoked: _navigateTo,
+      onRecentSearchRemove: _removeShellRecentSearch,
+      onRecentSearchesClear: _clearShellRecentSearches,
+      onCreatePlaylist: () => _createPlaylistFromNavigationAction(ref),
+      onDuplicatePlaylist: (playlist) {
+        unawaited(
+          _duplicatePlaylistFromNavigation(
+            ref: ref,
+            snapshot: ref.read(libraryContentDataProvider).valueOrNull,
+            playlist: playlist,
+          ),
+        );
+      },
+      onRenamePlaylist:
+          (playlist) => _renamePlaylistFromNavigationAction(ref, playlist),
+      onDeletePlaylist: (playlist) {
+        final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
+        final i18n =
+            ref.read(smPlayerI18nProvider).value ?? context.smPlayerI18n;
+        unawaited(
+          _deletePlaylistFromNavigation(
+            ref: ref,
+            i18n: i18n,
+            snapshot: snapshot,
+            playlist: playlist,
+          ),
+        );
+      },
+      onReorderPlaylists: (playlistIds) {
+        unawaited(
+          _reorderPlaylistsFromNavigation(ref: ref, playlistIds: playlistIds),
+        );
+      },
+      onPlaylistRandomPlay: (playlistId) {
+        unawaited(_randomPlayPlaylist(ref, playlistId));
+      },
+      onWindowDragStart: _startWindowDrag,
+      onWindowDragEnd: _stopWindowDrag,
+      onTitlebarTap: _dismissNavigationSurface,
     );
     return ProviderScope(
       overrides: [
@@ -501,6 +595,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
         colors: shellColors,
         isMiniMode: _isMiniMode,
         miniModeHost: _buildMiniModeHost(),
+        extendTrailingBackground: layout.duoBar != null,
         children: [
           ShellWorkspaceHost(
             layout: layout,
@@ -528,98 +623,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
             leftInset: layout.sidebarSurfaceWidth,
             onDismiss: _dismissNavigationSurface,
           ),
-          ShellNavigationHost(
-            layout: layout,
-            colors: shellColors,
-            searchText: _searchText,
-            onPaneToggle: _toggleNavigationPane,
-            onGoBack: _goBack,
-            onSearchTextChanged: (value) {
-              setState(() {
-                _searchText = value;
-              });
-            },
-            onSearchCommitted: (value, [type = SearchHistoryType.sidebar]) {
-              _commitSearchWithRepository(
-                value,
-                type,
-                repository: ref.read(libraryRepositoryProvider),
-              );
-            },
-            onRecentSearchSelected: _openSearchWithoutRecording,
-            onSearchCleared: _clearSearch,
-            searchHistoryDismissEpoch: _navigationSearchDismissEpoch,
-            onSearchHistoryOpenChanged: (open) {
-              if (_isNavigationSearchHistoryOpen == open) {
-                return;
-              }
-              setState(() {
-                _isNavigationSearchHistoryOpen = open;
-              });
-            },
-            onItemInvoked: _navigateTo,
-            onRecentSearchRemove: (entryId) {
-              final recentSearches = ref.read(recentSearchesProvider.notifier);
-              unawaited(
-                ref
-                    .read(libraryRepositoryProvider)
-                    .removeRecentSearches([entryId])
-                    .then((_) {
-                      return recentSearches.remove([entryId]);
-                    }),
-              );
-            },
-            onRecentSearchesClear: () {
-              final recentSearches = ref.read(recentSearchesProvider.notifier);
-              unawaited(
-                ref.read(libraryRepositoryProvider).clearRecentSearches().then((
-                  _,
-                ) {
-                  return recentSearches.clear();
-                }),
-              );
-            },
-            onCreatePlaylist: () => _createPlaylistFromNavigationAction(ref),
-            onDuplicatePlaylist: (playlist) {
-              unawaited(
-                _duplicatePlaylistFromNavigation(
-                  ref: ref,
-                  snapshot: ref.read(libraryContentDataProvider).valueOrNull,
-                  playlist: playlist,
-                ),
-              );
-            },
-            onRenamePlaylist:
-                (playlist) =>
-                    _renamePlaylistFromNavigationAction(ref, playlist),
-            onDeletePlaylist: (playlist) {
-              final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
-              final i18n =
-                  ref.read(smPlayerI18nProvider).value ?? context.smPlayerI18n;
-              unawaited(
-                _deletePlaylistFromNavigation(
-                  ref: ref,
-                  i18n: i18n,
-                  snapshot: snapshot,
-                  playlist: playlist,
-                ),
-              );
-            },
-            onReorderPlaylists: (playlistIds) {
-              unawaited(
-                _reorderPlaylistsFromNavigation(
-                  ref: ref,
-                  playlistIds: playlistIds,
-                ),
-              );
-            },
-            onPlaylistRandomPlay: (playlistId) {
-              unawaited(_randomPlayPlaylist(ref, playlistId));
-            },
-            onWindowDragStart: _startWindowDrag,
-            onWindowDragEnd: _stopWindowDrag,
-            onTitlebarTap: _dismissNavigationSurface,
-          ),
+          if (!layout.hasDuoRail) navigation,
           ShellNavigationPlayerBackdrop(
             visible: !_isImmersiveModeOverlayVisible,
             layout: layout,
@@ -628,6 +632,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
           if (!_isImmersiveModeOverlayVisible)
             ShellPlayerHost(
               layout: layout,
+              duoNavigation: layout.hasDuoRail ? navigation : null,
               mediaControlController: _mediaControlController,
               settingsController: _settingsController,
               isWindowFullScreen: _isWindowFullScreen,
@@ -645,8 +650,6 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
                 _playPreviousFromCurrentQueue(forcePrevious: true);
               },
               onNext: _playNextFromCurrentQueue,
-              onSelectQueueWheelItem:
-                  (item) => unawaited(_playQueueWheelItem(item)),
               onToggleShuffle: _toggleShufflePlayback,
               onToggleDesktopLyrics: _toggleDesktopLyricsFromPlatform,
               onToggleFavorite: _togglePlayerFavorite,
@@ -701,6 +704,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
           ),
           ShellImmersiveModeOverlayHost(
             visible: _isImmersiveModeOverlayVisible,
+            duoBar: duoBar,
           ),
           ShellTitlebarHost(
             layout: layout,

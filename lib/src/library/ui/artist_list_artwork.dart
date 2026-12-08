@@ -102,6 +102,7 @@ class _ArtistListArtworkState extends State<ArtistListArtwork> {
                             'nowPlaying.randomPlay',
                           ),
                           size: 44,
+                          glassVisible: revealPlay,
                           iconSize: 19,
                           icon: const SmPlayerPlayIcon(
                             color: Colors.white,

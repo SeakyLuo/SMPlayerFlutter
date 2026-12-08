@@ -6,13 +6,15 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart' show DragStartBehavior, kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
+import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/app_interaction_colors.dart';
 import 'package:smplayer_flutter/src/app/exit_fullscreen_icon.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
@@ -26,13 +28,18 @@ import 'package:smplayer_flutter/src/library/ui/menu_flyout_helpers.dart';
 import 'package:smplayer_flutter/src/library/ui/default_album_artwork.dart';
 import 'package:smplayer_flutter/src/library/ui/song_artwork.dart';
 import 'package:smplayer_flutter/src/playback/hold_release_action.dart';
+import 'package:smplayer_flutter/src/playback/immersive_mode_constants.dart'
+    show nowPlayingQueueIcon;
 import 'package:smplayer_flutter/src/playback/media_control_model.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
 import 'package:smplayer_flutter/src/playback/quick_play_model.dart';
 
 import '../remote/music_source_selector.dart';
 
+import '../platform/macos_popup_menu.dart';
+
 part 'media_control_frame.dart';
+part 'media_control_duo.dart';
 part 'media_control_surface.dart';
 part 'media_control_volume.dart';
 part 'media_control_compact.dart';
@@ -147,6 +154,7 @@ class MediaControl extends StatefulWidget {
     this.onToggleDesktopLyrics,
     required this.onQuickPlay,
     required this.onOpenNowPlaying,
+    this.onOpenQueue,
     this.onToggleWindowFullScreen,
     required this.isWindowFullScreen,
     this.onEnterMiniMode,
@@ -181,6 +189,8 @@ class MediaControl extends StatefulWidget {
     this.leadingBuilder,
     this.onMoreClick,
     this.mobileBottomBar = false,
+    this.duoBar,
+    this.duoNavigation,
   });
 
   final MediaControlTrack track;
@@ -221,6 +231,7 @@ class MediaControl extends StatefulWidget {
   final VoidCallback? onToggleDesktopLyrics;
   final VoidCallback onQuickPlay;
   final VoidCallback onOpenNowPlaying;
+  final VoidCallback? onOpenQueue;
   final VoidCallback? onToggleWindowFullScreen;
   final bool isWindowFullScreen;
   final VoidCallback? onEnterMiniMode;
@@ -243,6 +254,8 @@ class MediaControl extends StatefulWidget {
   final MediaControlLeadingBuilder? leadingBuilder;
   final ValueChanged<BuildContext>? onMoreClick;
   final bool mobileBottomBar;
+  final DuoTrailingBar? duoBar;
+  final Widget? duoNavigation;
 
   @override
   State<MediaControl> createState() => _MediaControlState();
@@ -366,7 +379,9 @@ class _MediaControlState extends State<MediaControl> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth <= _playerCompactBreakpoint;
+        final compact =
+            widget.duoBar != null ||
+            constraints.maxWidth <= _playerCompactBreakpoint;
         final leading = leadingBuilder?.call(context, compact);
         final condensedUtility =
             constraints.maxWidth <= _playerCondensedUtilityBreakpoint;
@@ -390,169 +405,174 @@ class _MediaControlState extends State<MediaControl> {
         );
         final randomPlaySubmenu = _resolveRandomPlaySubmenu(context);
 
+        final playerHeight =
+            widget.mobileBottomBar
+                ? SmPlayerShellMetrics.mobilePlayerHeight
+                : SmPlayerShellMetrics.playerHeight;
+        if (compact) {
+          final compactLayout = _CompactMediaControlLayout(
+            leading: leading,
+            pressOnlyButtonSurface: widget.duoBar != null,
+            onMoreClick: onMoreClick,
+            mobileBottomBar: widget.mobileBottomBar,
+            narrow: narrowCompact,
+            track: track,
+            disabled: transportDisabled,
+            isPlaying: isPlaying,
+            volume: clampedVolume,
+            isMuted: isMuted,
+            mode: mode,
+            progressSeconds: progressSeconds,
+            durationSeconds: effectiveDurationSeconds,
+            previousButtonRestartsTrack: previousButtonRestartsTrack,
+            onTogglePlayPause: onTogglePlayPause,
+            playButtonDisabled: emptyTrack ? false : null,
+            playButtonTooltip: emptyTrack ? quickPlayTooltip : null,
+            onPlayButtonPressed: emptyTrack ? onQuickPlay : null,
+            onPrevious: onPrevious,
+            onForcePrevious: onForcePrevious,
+            onNext: onNext,
+            onSeek: onSeek,
+            onBeginSeek: onBeginSeek,
+            onEndSeek: onEndSeek,
+            onVolumeChange: onVolumeChange,
+            onToggleMute: onToggleMute,
+            onToggleShuffle: onToggleShuffle,
+            onToggleRepeat: onToggleRepeat,
+            onToggleRepeatOne: onToggleRepeatOne,
+            onToggleFavorite: onToggleFavorite,
+            desktopLyricsEnabled: desktopLyricsEnabled,
+            onToggleDesktopLyrics: onToggleDesktopLyrics,
+            onQuickPlay: onQuickPlay,
+            onOpenNowPlaying: onOpenNowPlaying,
+            onOpenQueue: widget.onOpenQueue,
+            onToggleWindowFullScreen: onToggleWindowFullScreen,
+            isWindowFullScreen: isWindowFullScreen,
+            onEnterMiniMode: onEnterMiniMode,
+            onOpenVoiceAssistant: onOpenVoiceAssistant,
+            playbackNoticeKey: playbackNoticeKey,
+            currentLyricsLine: currentLyricsLine,
+            currentSong: currentSong,
+            nowPlayingSongIds: nowPlayingSongIds,
+            randomPlaySubmenu: randomPlaySubmenu,
+            loadRandomPlaySubmenu:
+                onPlaySongs == null
+                    ? null
+                    : (context) => loadSourceShuffleMenu(
+                      context,
+                      _mediaControlI18n(context),
+                      onPlaySongs!,
+                      quickPlayDefaultLimit,
+                    ),
+            randomPlayDisabled:
+                nowPlayingSongIds.isEmpty && !widget.libraryHasSongs,
+            onPlayArtist: onPlayArtist,
+            onPlayAlbum: onPlayAlbum,
+            onArtworkError: onArtworkError,
+            playlists: playlists,
+            preferenceLevel: preferenceLevel,
+            onResolvePreferenceLevel: onResolvePreferenceLevel,
+            onAddToNowPlaying: onAddToNowPlaying,
+            onCreatePlaylist: onCreatePlaylist,
+            onAddToPlaylist: onAddToPlaylist,
+            onUndoPreference: onUndoPreference,
+            onSetPreference: onSetPreference,
+            onSeeArtist: onSeeArtist ?? onOpenNowPlaying,
+            onSeeAlbum: onSeeAlbum ?? onOpenNowPlaying,
+            onSeeMusicInfo: onSeeMusicInfo ?? onOpenNowPlaying,
+            onSeeLyrics: onSeeLyrics ?? onOpenNowPlaying,
+            onSeeAlbumArt: onSeeAlbumArt ?? onOpenNowPlaying,
+            onLocateLocal: onLocateLocal,
+            onSeeLocal: onSeeLocal ?? onOpenNowPlaying,
+          );
+          final player = MediaControlPlayerFrame(
+            artworkPath: artworkPath,
+            preserveWideBackground: true,
+            child: Padding(padding: playerPadding, child: compactLayout),
+          );
+          if (widget.duoBar case final bar?) {
+            return _DuoMediaControlLayout(
+              bar: bar,
+              navigation: widget.duoNavigation!,
+              player: player,
+              playerHeight: playerHeight,
+            );
+          }
+          return SizedBox(height: playerHeight, child: player);
+        }
         return SizedBox(
-          height:
-              widget.mobileBottomBar
-                  ? SmPlayerShellMetrics.mobilePlayerHeight
-                  : SmPlayerShellMetrics.playerHeight,
-          child:
-              compact
-                  ? MediaControlPlayerFrame(
+          height: playerHeight,
+          child: MediaControlSurfaceBar(
+            artworkPath: artworkPath,
+            padding: playerPadding,
+            leadingWidth: sideWidth,
+            surfaceFlex: 1,
+            utilityWidth: sideWidth,
+            columnGap: mediaControlPlayerColumnGap(constraints.maxWidth),
+            preserveWideBackground: true,
+            leading:
+                leading ??
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: MediaControlTrackInfo(
+                    track: track,
                     artworkPath: artworkPath,
-                    preserveWideBackground: true,
-                    child: Padding(
-                      padding: playerPadding,
-                      child: _CompactMediaControlLayout(
-                        leading: leading,
-                        onMoreClick: onMoreClick,
-                        mobileBottomBar: widget.mobileBottomBar,
-                        narrow: narrowCompact,
-                        track: track,
-                        disabled: transportDisabled,
-                        isPlaying: isPlaying,
-                        volume: clampedVolume,
-                        isMuted: isMuted,
-                        mode: mode,
-                        progressSeconds: progressSeconds,
-                        durationSeconds: effectiveDurationSeconds,
-                        previousButtonRestartsTrack:
-                            previousButtonRestartsTrack,
-                        onTogglePlayPause: onTogglePlayPause,
-                        playButtonDisabled: emptyTrack ? false : null,
-                        playButtonTooltip: emptyTrack ? quickPlayTooltip : null,
-                        onPlayButtonPressed: emptyTrack ? onQuickPlay : null,
-                        onPrevious: onPrevious,
-                        onForcePrevious: onForcePrevious,
-                        onNext: onNext,
-                        onSeek: onSeek,
-                        onBeginSeek: onBeginSeek,
-                        onEndSeek: onEndSeek,
-                        onVolumeChange: onVolumeChange,
-                        onToggleMute: onToggleMute,
-                        onToggleShuffle: onToggleShuffle,
-                        onToggleRepeat: onToggleRepeat,
-                        onToggleRepeatOne: onToggleRepeatOne,
-                        onToggleFavorite: onToggleFavorite,
-                        desktopLyricsEnabled: desktopLyricsEnabled,
-                        onToggleDesktopLyrics: onToggleDesktopLyrics,
-                        onQuickPlay: onQuickPlay,
-                        onOpenNowPlaying: onOpenNowPlaying,
-                        onToggleWindowFullScreen: onToggleWindowFullScreen,
-                        isWindowFullScreen: isWindowFullScreen,
-                        onEnterMiniMode: onEnterMiniMode,
-                        onOpenVoiceAssistant: onOpenVoiceAssistant,
-                        playbackNoticeKey: playbackNoticeKey,
-                        currentLyricsLine: currentLyricsLine,
-                        currentSong: currentSong,
-                        nowPlayingSongIds: nowPlayingSongIds,
-                        randomPlaySubmenu: randomPlaySubmenu,
-                        loadRandomPlaySubmenu:
-                            onPlaySongs == null
-                                ? null
-                                : (context) => loadSourceShuffleMenu(
-                                  context,
-                                  _mediaControlI18n(context),
-                                  onPlaySongs!,
-                                  quickPlayDefaultLimit,
-                                ),
-                        randomPlayDisabled:
-                            nowPlayingSongIds.isEmpty &&
-                            !widget.libraryHasSongs,
-                        onPlayArtist: onPlayArtist,
-                        onPlayAlbum: onPlayAlbum,
-                        onArtworkError: onArtworkError,
-                        playlists: playlists,
-                        preferenceLevel: preferenceLevel,
-                        onResolvePreferenceLevel: onResolvePreferenceLevel,
-                        onAddToNowPlaying: onAddToNowPlaying,
-                        onCreatePlaylist: onCreatePlaylist,
-                        onAddToPlaylist: onAddToPlaylist,
-                        onUndoPreference: onUndoPreference,
-                        onSetPreference: onSetPreference,
-                        onSeeArtist: onSeeArtist ?? onOpenNowPlaying,
-                        onSeeAlbum: onSeeAlbum ?? onOpenNowPlaying,
-                        onSeeMusicInfo: onSeeMusicInfo ?? onOpenNowPlaying,
-                        onSeeLyrics: onSeeLyrics ?? onOpenNowPlaying,
-                        onSeeAlbumArt: onSeeAlbumArt ?? onOpenNowPlaying,
-                        onLocateLocal: onLocateLocal,
-                        onSeeLocal: onSeeLocal ?? onOpenNowPlaying,
-                      ),
-                    ),
-                  )
-                  : MediaControlSurfaceBar(
-                    artworkPath: artworkPath,
-                    padding: playerPadding,
-                    leadingWidth: sideWidth,
-                    surfaceFlex: 1,
-                    utilityWidth: sideWidth,
-                    columnGap: mediaControlPlayerColumnGap(
-                      constraints.maxWidth,
-                    ),
-                    preserveWideBackground: true,
-                    leading:
-                        leading ??
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: MediaControlTrackInfo(
-                            track: track,
-                            artworkPath: artworkPath,
-                            currentLyricsLine: currentLyricsLine,
-                            onArtworkError: onArtworkError,
-                            disabled: track.id == null,
-                            onPressed: onOpenNowPlaying,
-                          ),
-                        ),
-                    trackId: track.id,
-                    isLoading: track.isLoading,
-                    favorite: track.favorite,
-                    disabled: transportDisabled,
-                    isPlaying: isPlaying,
-                    volume: clampedVolume,
-                    isMuted: isMuted,
-                    mode: mode,
-                    progressSeconds: progressSeconds,
-                    durationSeconds: effectiveDurationSeconds,
-                    previousButtonRestartsTrack: previousButtonRestartsTrack,
-                    onTogglePlayPause: onTogglePlayPause,
-                    playButtonDisabled: emptyTrack ? false : null,
-                    playButtonTooltip: emptyTrack ? quickPlayTooltip : null,
-                    onPlayButtonPressed: emptyTrack ? onQuickPlay : null,
-                    onPrevious: onPrevious,
-                    onForcePrevious: onForcePrevious,
-                    onNext: onNext,
-                    onSeek: onSeek,
-                    onBeginSeek: onBeginSeek,
-                    onEndSeek: onEndSeek,
-                    onVolumeChange: onVolumeChange,
-                    onToggleMute: onToggleMute,
-                    onToggleShuffle: onToggleShuffle,
-                    onToggleRepeat: onToggleRepeat,
-                    onToggleRepeatOne: onToggleRepeatOne,
-                    onToggleFavorite: onToggleFavorite,
-                    desktopLyricsEnabled: desktopLyricsEnabled,
-                    onToggleDesktopLyrics: onToggleDesktopLyrics,
-                    onOpenVoiceAssistant: onOpenVoiceAssistant,
-                    utilityCondensed: condensedUtility,
-                    sliderActiveColor: sliderColors.progressActive,
-                    sliderInactiveColor: sliderColors.progressInactive,
-                    sliderThumbColor: sliderColors.progressThumb,
-                    sliderThumbShadow: sliderColors.progressThumbShadow,
-                    sliderOverlayColor: Colors.transparent,
-                    volumeSliderActiveColor: sliderColors.volumeActive,
-                    volumeSliderInactiveColor: sliderColors.volumeInactive,
-                    volumeSliderThumbColor: sliderColors.volumeThumb,
-                    volumeSliderThumbShadow:
-                        MediaControlSliderColors.volumeThumbShadow,
-                    volumeSliderOverlayColor: Colors.transparent,
-                    onMoreClick:
-                        onMoreClick ??
-                        (moreButtonContext) {
-                          _showPlayerMoreMenu(
-                            moreButtonContext,
-                            i18n: _mediaControlI18n(context),
-                          );
-                        },
+                    currentLyricsLine: currentLyricsLine,
+                    onArtworkError: onArtworkError,
+                    disabled: track.id == null,
+                    onPressed: onOpenNowPlaying,
                   ),
+                ),
+            trackId: track.id,
+            isLoading: track.isLoading,
+            favorite: track.favorite,
+            disabled: transportDisabled,
+            isPlaying: isPlaying,
+            volume: clampedVolume,
+            isMuted: isMuted,
+            mode: mode,
+            progressSeconds: progressSeconds,
+            durationSeconds: effectiveDurationSeconds,
+            previousButtonRestartsTrack: previousButtonRestartsTrack,
+            onTogglePlayPause: onTogglePlayPause,
+            playButtonDisabled: emptyTrack ? false : null,
+            playButtonTooltip: emptyTrack ? quickPlayTooltip : null,
+            onPlayButtonPressed: emptyTrack ? onQuickPlay : null,
+            onPrevious: onPrevious,
+            onForcePrevious: onForcePrevious,
+            onNext: onNext,
+            onSeek: onSeek,
+            onBeginSeek: onBeginSeek,
+            onEndSeek: onEndSeek,
+            onVolumeChange: onVolumeChange,
+            onToggleMute: onToggleMute,
+            onToggleShuffle: onToggleShuffle,
+            onToggleRepeat: onToggleRepeat,
+            onToggleRepeatOne: onToggleRepeatOne,
+            onToggleFavorite: onToggleFavorite,
+            desktopLyricsEnabled: desktopLyricsEnabled,
+            onToggleDesktopLyrics: onToggleDesktopLyrics,
+            onOpenVoiceAssistant: onOpenVoiceAssistant,
+            utilityCondensed: condensedUtility,
+            sliderActiveColor: sliderColors.progressActive,
+            sliderInactiveColor: sliderColors.progressInactive,
+            sliderThumbColor: sliderColors.progressThumb,
+            sliderThumbShadow: sliderColors.progressThumbShadow,
+            sliderOverlayColor: Colors.transparent,
+            volumeSliderActiveColor: sliderColors.volumeActive,
+            volumeSliderInactiveColor: sliderColors.volumeInactive,
+            volumeSliderThumbColor: sliderColors.volumeThumb,
+            volumeSliderThumbShadow: MediaControlSliderColors.volumeThumbShadow,
+            volumeSliderOverlayColor: Colors.transparent,
+            onMoreClick:
+                onMoreClick ??
+                (moreButtonContext) {
+                  _showPlayerMoreMenu(
+                    moreButtonContext,
+                    i18n: _mediaControlI18n(context),
+                  );
+                },
+          ),
         );
       },
     );

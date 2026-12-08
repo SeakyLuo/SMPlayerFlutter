@@ -1,6 +1,9 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
+
+const nowPlayingQueueIcon = FluentIcons.headphones_20_regular;
 
 const immersiveModePlayerHeight = 120.0;
 const immersiveModePlayerTopRadius = 18.0;

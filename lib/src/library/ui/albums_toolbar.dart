@@ -2,6 +2,7 @@ part of 'albums_page.dart';
 
 class _AlbumsToolbar extends StatefulWidget {
   const _AlbumsToolbar({
+    this.quickJump,
     required this.searchDraft,
     required this.searchHasText,
     required this.sortCriterion,
@@ -21,6 +22,7 @@ class _AlbumsToolbar extends StatefulWidget {
     required this.onToggleMultiSelect,
   });
 
+  final Widget? quickJump;
   final String searchDraft;
   final bool searchHasText;
   final AlbumSortCriterion sortCriterion;
@@ -156,6 +158,7 @@ class _AlbumsToolbarState extends State<_AlbumsToolbar> {
               );
             },
           ),
+          if (widget.quickJump case final quickJump?) quickJump,
         ],
       ),
     );

@@ -13,6 +13,8 @@ class PageSearchField extends StatefulWidget {
     this.autofocus = false,
     this.height = 40,
     this.appBar = false,
+    this.centerTextVertically = false,
+    this.glassSurface = false,
     this.leadingGap = 0,
     this.searchSurface,
     this.insetHighlight,
@@ -31,6 +33,8 @@ class PageSearchField extends StatefulWidget {
   final bool autofocus;
   final double height;
   final bool appBar;
+  final bool centerTextVertically;
+  final bool glassSurface;
   final double leadingGap;
   final Color? searchSurface;
   final Color? insetHighlight;
@@ -99,35 +103,38 @@ class _PageSearchFieldState extends State<PageSearchField> {
             ? SearchTextInputMetrics.appBarStrutStyleForHeight(widget.height)
             : SearchTextInputMetrics.strutStyle;
     const borderRadius = 10.0;
-    return SizedBox(
+    final field = SizedBox(
       height: widget.height,
       child: TextFieldTapRegion(
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: focused ? colors.focusedSurface : searchSurface,
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(
-              color: focused ? colors.focusedBorder : colors.border,
-            ),
-            boxShadow:
-                focused
-                    ? [
-                      BoxShadow(
-                        color: colors.focusRing,
-                        blurRadius: 0,
-                        spreadRadius: 3,
-                      ),
-                    ]
-                    : [
-                      BoxShadow(
-                        color: insetHighlight,
-                        offset: Offset(0, 1),
-                        blurRadius: 0,
-                        spreadRadius: 0,
-                        blurStyle: BlurStyle.inner,
-                      ),
-                    ],
-          ),
+          decoration:
+              widget.glassSurface
+                  ? const BoxDecoration()
+                  : BoxDecoration(
+                    color: focused ? colors.focusedSurface : searchSurface,
+                    borderRadius: BorderRadius.circular(borderRadius),
+                    border: Border.all(
+                      color: focused ? colors.focusedBorder : colors.border,
+                    ),
+                    boxShadow:
+                        focused
+                            ? [
+                              BoxShadow(
+                                color: colors.focusRing,
+                                blurRadius: 0,
+                                spreadRadius: 3,
+                              ),
+                            ]
+                            : [
+                              BoxShadow(
+                                color: insetHighlight,
+                                offset: Offset(0, 1),
+                                blurRadius: 0,
+                                spreadRadius: 0,
+                                blurStyle: BlurStyle.inner,
+                              ),
+                            ],
+                  ),
           child: Row(
             children: [
               SizedBox.square(
@@ -189,6 +196,9 @@ class _PageSearchFieldState extends State<PageSearchField> {
         ),
       ),
     );
+    return widget.glassSurface
+        ? NativeGlassSurface(borderRadius: widget.height / 2, child: field)
+        : field;
   }
 
   TextField _buildTextField(
@@ -201,7 +211,10 @@ class _PageSearchFieldState extends State<PageSearchField> {
             ? SearchTextInputMetrics.appBarContentPaddingForHeight(
               widget.height,
             )
-            : SearchTextInputMetrics.contentPaddingForHeight(widget.height);
+            : SearchTextInputMetrics.contentPaddingForHeight(
+              widget.height,
+              centered: widget.centerTextVertically,
+            );
     return TextField(
       autofocus: widget.autofocus,
       controller: _controller,

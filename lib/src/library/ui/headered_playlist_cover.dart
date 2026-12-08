@@ -8,6 +8,7 @@ class HeaderedPlaylistCover extends StatelessWidget {
     required this.type,
     this.size = 240,
     this.collapseProgress = 0,
+    this.animateEntrance = true,
   });
 
   final List<String> artworkUrls;
@@ -15,6 +16,7 @@ class HeaderedPlaylistCover extends StatelessWidget {
   final HeaderedPlaylistType type;
   final double size;
   final double collapseProgress;
+  final bool animateEntrance;
 
   @override
   Widget build(BuildContext context) {
@@ -49,20 +51,21 @@ class HeaderedPlaylistCover extends StatelessWidget {
             ? const _CoverFallback()
             : _CoverImage(artworkUrl: artworkUrls.first, decodeWidth: 240);
 
+    final surface = DecoratedBox(
+      decoration: decoration,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: SizedBox.square(dimension: size, child: child),
+      ),
+    );
+    if (!animateEntrance || MediaQuery.disableAnimationsOf(context)) {
+      return surface;
+    }
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration:
-          MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
-      child: DecoratedBox(
-        decoration: decoration,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: SizedBox.square(dimension: size, child: child),
-        ),
-      ),
+      child: surface,
       builder:
           (context, progress, child) => Opacity(
             opacity: progress,

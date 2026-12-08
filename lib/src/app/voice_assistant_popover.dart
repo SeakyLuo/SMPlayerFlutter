@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import 'smplayer_glass.dart';
 import 'voice_assistant_startup_pulse.dart';
 
 enum VoiceAssistantCaptureState { starting, idle, capturing, processing }
@@ -69,7 +70,8 @@ class VoiceAssistantPopover extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: radius,
-          child: BackdropFilter(
+          child: SmPlayerGlassBackdrop(
+            borderRadius: radius.topLeft.x,
             filter: ImageFilter.blur(
               sigmaX: dark ? 48 : 46,
               sigmaY: dark ? 48 : 46,
@@ -81,15 +83,26 @@ class VoiceAssistantPopover extends StatelessWidget {
                   color:
                       dark ? const Color(0x2edde7f3) : const Color(0xd1ffffff),
                 ),
-                color: dark ? const Color(0xc210151d) : const Color(0xb8f6faff),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors:
-                      dark
-                          ? const [Color(0xe027303d), Color(0xe00c1119)]
-                          : const [Color(0xf5ffffff), Color(0xd9e5edf8)],
-                ),
+                color:
+                    NativeGlassSurface.isSupported
+                        ? null
+                        : dark
+                        ? const Color(0xc210151d)
+                        : const Color(0xb8f6faff),
+                gradient:
+                    NativeGlassSurface.isSupported
+                        ? null
+                        : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors:
+                              dark
+                                  ? const [Color(0xe027303d), Color(0xe00c1119)]
+                                  : const [
+                                    Color(0xf5ffffff),
+                                    Color(0xd9e5edf8),
+                                  ],
+                        ),
               ),
               child: Stack(
                 alignment: Alignment.center,

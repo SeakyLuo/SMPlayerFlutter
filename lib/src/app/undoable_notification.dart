@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/text_icon_button.dart';
 import 'package:smplayer_flutter/src/app/notification_diagnostics.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
@@ -529,7 +530,7 @@ class _AppNotificationOverlay extends StatelessWidget {
           ),
         ],
       ),
-      child: GlassContainer(
+      child: SmPlayerGlass(
         useOwnLayer: true,
         quality: GlassQuality.minimal,
         clipBehavior: Clip.hardEdge,
@@ -552,11 +553,14 @@ class _AppNotificationOverlay extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border.all(color: colors.border),
             borderRadius: BorderRadius.circular(_appNotificationRadius),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [colors.top, colors.bottom],
-            ),
+            gradient:
+                NativeGlassSurface.isSupported
+                    ? null
+                    : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [colors.top, colors.bottom],
+                    ),
           ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(16, 15, actions.isEmpty ? 16 : 10, 15),

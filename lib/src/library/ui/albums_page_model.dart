@@ -5,9 +5,6 @@ const _albumColumnGap = 30.0;
 const _albumQuickJumpWidth = 30.0;
 const _albumGridShellGap = 4.0;
 const _albumCompactGridShellGap = 10.0;
-const _albumRowHeight = 250.0;
-const _albumCompactRowHeight = 234.0;
-const _albumOverscanRows = 2;
 
 class AlbumView extends AlbumTileData {
   const AlbumView({
@@ -20,16 +17,31 @@ class AlbumView extends AlbumTileData {
     super.summarySongCount,
     super.referenceIds,
     this.rawName,
+    this.unknownArtistGroup,
     required this.artists,
   });
 
   final List<String> artists;
 
   final String? rawName;
+  final String? unknownArtistGroup;
+  String get selectionKey =>
+      albumDetailLocation(name, unknownArtistGroup: unknownArtistGroup);
+  LibraryDataQuery get collectionQuery => LibraryDataQuery(
+    LibraryQueryKind.album,
+    album: preferenceId,
+    unknownAlbumArtistGroups: [if (unknownArtistGroup case final group?) group],
+  );
+  AlbumCoverTransition get coverTransition => AlbumCoverTransition(
+    name,
+    artworkPath ?? artworkSong!.thumbnailPath,
+    unknownArtistGroup: unknownArtistGroup,
+  );
   String get preferenceId => rawName ?? songs.first.album.trim();
   AlbumView withSongs(List<LibrarySong> values, {List<int>? ids}) => AlbumView(
     name: name,
     rawName: preferenceId,
+    unknownArtistGroup: unknownArtistGroup,
     artist: artist,
     artists: artists,
     songs: values,
@@ -109,7 +121,13 @@ List<AlbumView> searchAlbums(List<AlbumView> albums, String query) {
           .map(
             (album) => (
               album: album,
-              score: evaluateString(album.name, keyword),
+              score:
+                  album.unknownArtistGroup == null
+                      ? evaluateString(album.name, keyword)
+                      : max(
+                        evaluateString(album.name, keyword),
+                        evaluateString(album.artist, keyword),
+                      ),
             ),
           )
           .where((result) => result.score > 0)
@@ -118,32 +136,18 @@ List<AlbumView> searchAlbums(List<AlbumView> albums, String query) {
   return scored.map((result) => result.album).toList();
 }
 
-Map<String, int> buildAlbumQuickJumpMap(
-  List<AlbumView> albums, {
-  AlbumSortCriterion criterion = AlbumSortCriterion.defaultSort,
-  LibraryIndex libraryIndex = LibraryIndex.standard,
-}) {
-  final indexes = <String, int>{};
-  for (var index = 0; index < albums.length; index += 1) {
-    indexes.putIfAbsent(
-      _albumIndexBucket(albums[index], criterion, libraryIndex: libraryIndex),
-      () => index,
-    );
-  }
-  return indexes;
-}
-
 String _albumIndexBucket(
   AlbumView album,
   AlbumSortCriterion criterion, {
   required LibraryIndex libraryIndex,
-}) => getArtistQuickJumpBucket(
-  libraryIndex != LibraryIndex.standard &&
-          criterion == AlbumSortCriterion.artist
-      ? album.artist
-      : album.name,
-  index: libraryIndex,
-);
+}) {
+  if (album.preferenceId.isEmpty) return '#';
+
+  return getArtistQuickJumpBucket(
+    criterion == AlbumSortCriterion.artist ? album.artist : album.name,
+    index: libraryIndex,
+  );
+}
 
 List<AlbumView> sortAlbums(
   List<AlbumView> albums,

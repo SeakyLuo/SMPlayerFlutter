@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'smplayer_glass.dart';
+
 class SmPlayerSwitch extends StatefulWidget {
   const SmPlayerSwitch({
     super.key,
@@ -91,7 +93,7 @@ class _SmPlayerSwitchThumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget surface =
         glass
-            ? const GlassContainer(
+            ? const SmPlayerGlass(
               useOwnLayer: true,
               quality: GlassQuality.minimal,
               shape: LiquidRoundedRectangle(borderRadius: 999),

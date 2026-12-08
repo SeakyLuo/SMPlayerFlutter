@@ -57,6 +57,30 @@ class _SettingsMusicSharingState extends ConsumerState<_SettingsMusicSharing> {
                 }
               }),
         ),
+        if (supportsMusicShareRelayHost)
+          Consumer(
+            builder: (context, ref, _) {
+              final signedIn = ref.watch(
+                accountSessionProvider.select(
+                  (account) => account.valueOrNull != null,
+                ),
+              );
+              if (!signedIn) return const SizedBox.shrink();
+              final relay = ref.watch(musicShareRelayHostProvider);
+              return ToggleSettingRow(
+                label: i18n.t('share.remoteAccess'),
+                hint: i18n.t('share.remoteAccessHint'),
+                checked: relay.registered,
+                enabled: !relay.busy && (running || relay.registered),
+                loading: relay.busy,
+                onChange:
+                    (enabled) => runMusicShareAction(
+                      context,
+                      () => relay.setEnabled(enabled),
+                    ),
+              );
+            },
+          ),
         const SizedBox(height: 16),
         if (share.initialized)
           _PortSettingRow(

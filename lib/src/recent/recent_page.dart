@@ -224,20 +224,17 @@ class _RecentPageState extends ConsumerState<RecentPage>
       ),
     );
 
-    if (i18nValue.isLoading) {
-      return const _RecentPagePanel(child: SmPlayerLoadingState());
-    }
-
     final i18n = i18nValue.valueOrNull;
     if (i18n == null) {
+      if (i18nValue.isLoading) {
+        return const _RecentPagePanel(child: SmPlayerLoadingState());
+      }
       return const _RecentPagePanel(
         child: _RecentEmptyState(title: 'Recent failed to load', message: ''),
       );
     }
 
     return snapshotValue.when(
-      skipLoadingOnRefresh: false,
-      skipLoadingOnReload: true,
       loading:
           () => _buildRecentFrame(
             i18n: i18n,

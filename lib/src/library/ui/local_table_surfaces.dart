@@ -194,8 +194,6 @@ class _LocalTableActions extends StatelessWidget {
 }
 
 class _LocalTableTypeIcon extends StatelessWidget {
-  const _LocalTableTypeIcon.folder() : assetPath = 'assets/branding/folder.png';
-
   const _LocalTableTypeIcon.song()
     : assetPath = 'assets/branding/colorful_no_bg.png';
 

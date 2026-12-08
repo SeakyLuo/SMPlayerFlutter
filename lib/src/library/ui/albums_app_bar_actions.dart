@@ -3,6 +3,7 @@ part of 'albums_page.dart';
 class _AlbumsAppBarActions extends StatefulWidget {
   const _AlbumsAppBarActions({
     required this.searchOpen,
+    this.quickJump,
     required this.searchDraft,
     required this.searchHasText,
     required this.sortCriterion,
@@ -23,6 +24,7 @@ class _AlbumsAppBarActions extends StatefulWidget {
   });
 
   final bool searchOpen;
+  final Widget? quickJump;
   final String searchDraft;
   final bool searchHasText;
   final AlbumSortCriterion sortCriterion;
@@ -85,6 +87,7 @@ class _AlbumsAppBarActionsState extends State<_AlbumsAppBarActions> {
         color: Colors.transparent,
         child: CommandBar(
           style: CommandBarStyleVariant.appBar,
+          dynamicOverflow: false,
           overflowLabel: widget.i18n.t('player.more'),
           children: [
             CommandBarButton(
@@ -113,6 +116,7 @@ class _AlbumsAppBarActionsState extends State<_AlbumsAppBarActions> {
                 );
               },
             ),
+            if (widget.quickJump case final quickJump?) quickJump,
           ],
         ),
       );
