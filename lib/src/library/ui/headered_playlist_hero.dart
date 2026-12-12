@@ -204,6 +204,8 @@ class _HeaderHero extends StatelessWidget {
         ],
       ],
     );
+    final heroTitle =
+        loading ? SmPlayerSkeletonShimmer(child: titleBlock) : titleBlock;
     final commandBarContent = ClipRect(
       child: SizedBox(width: double.infinity, child: commandBar),
     );
@@ -277,9 +279,9 @@ class _HeaderHero extends StatelessWidget {
                                 : CrossAxisAlignment.start,
                         children: [
                           if (compact)
-                            titleBlock
+                            heroTitle
                           else
-                            Flexible(child: titleBlock),
+                            Flexible(child: heroTitle),
                           if (compact && !collapsedDesktop)
                             SizedBox(height: commandMargin),
                           if (compact)
@@ -316,10 +318,12 @@ class _HeaderHero extends StatelessWidget {
   Widget _buildCover(double size, double progress, bool compact) {
     final transition = coverTransition;
     if (loading && transition == null) {
-      return SmPlayerSkeletonBlock(
-        width: size,
-        height: size,
-        radius: compact ? 8 : 14,
+      return SmPlayerSkeletonShimmer(
+        child: SmPlayerSkeletonBlock(
+          width: size,
+          height: size,
+          radius: compact ? 8 : 14,
+        ),
       );
     }
     final cover = HeaderedPlaylistCover(

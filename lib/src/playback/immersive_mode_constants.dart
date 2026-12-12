@@ -6,7 +6,6 @@ import 'package:smplayer_flutter/src/app/shell_models.dart';
 const nowPlayingQueueIcon = FluentIcons.headphones_20_regular;
 
 const immersiveModePlayerHeight = 120.0;
-const immersiveModePlayerTopRadius = 18.0;
 const immersiveModeLayoutCompactBreakpoint = 760.0;
 const immersiveModeImmersiveCompactBreakpoint = 800.0;
 const immersiveModeQueueRowHeight = 78.0;

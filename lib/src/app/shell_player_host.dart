@@ -13,6 +13,7 @@ import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/data/library_providers.dart';
 import 'package:smplayer_flutter/src/library/ui/music_dialog.dart';
+import 'package:smplayer_flutter/src/library/ui/song_display_helpers.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_page.dart';
 import 'package:smplayer_flutter/src/playback/media_control.dart';
 import 'package:smplayer_flutter/src/playback/media_control_model.dart';
@@ -144,7 +145,13 @@ class ShellPlayerHost extends StatelessWidget {
             final mediaControlState = mediaControlController.state;
             final snapshot = ref.watch(libraryContentDataProvider).valueOrNull;
             scheduleRestorePlaybackTrack(snapshot);
-            final currentSong = resolvePlayerSong(mediaControlState, snapshot);
+            final currentSong =
+                ref.watch(
+                  librarySongOverridesProvider.select(
+                    (songs) => songs[mediaControlState.track.id],
+                  ),
+                ) ??
+                resolvePlayerSong(mediaControlState, snapshot);
             ref.watch(nowPlayingQueueOverrideProvider);
             final playbackIds =
                 snapshot == null ? const <int>[] : playbackSongIds(snapshot);
@@ -273,6 +280,7 @@ class ShellPlayerHost extends StatelessWidget {
                           : () {
                             onToggleFavorite(ref, currentSong);
                           },
+                  onPlayWithoutTrack: onTogglePlayPause,
                   onQuickPlay: () {
                     onQuickPlay(ref);
                   },
@@ -327,31 +335,23 @@ class ShellPlayerHost extends StatelessWidget {
                   onUndoPreference:
                       currentSong == null
                           ? null
-                          : () {
-                            unawaited(
-                              ref
-                                  .read(libraryRepositoryProvider)
-                                  .removePreferenceItem(
-                                    'song',
-                                    '${currentSong.id}',
-                                  ),
-                            );
-                          },
+                          : () => ref
+                              .read(libraryRepositoryProvider)
+                              .removePreferenceItem(
+                                'song',
+                                '${currentSong.id}',
+                              ),
                   onSetPreference:
                       currentSong == null
                           ? null
-                          : (level) {
-                            unawaited(
-                              ref
-                                  .read(libraryRepositoryProvider)
-                                  .addPreferenceItem(
-                                    'song',
-                                    '${currentSong.id}',
-                                    currentSong.title,
-                                    level,
-                                  ),
-                            );
-                          },
+                          : (level) => ref
+                              .read(libraryRepositoryProvider)
+                              .addPreferenceItem(
+                                'song',
+                                '${currentSong.id}',
+                                currentSong.title,
+                                level,
+                              ),
                   onSeeArtist:
                       currentSong == null
                           ? null
@@ -479,7 +479,13 @@ class _ShellPlayerTrackInfo extends ConsumerWidget {
           (context, constraints) => Align(
             alignment: Alignment.centerLeft,
             child: MediaControlTrackInfo(
-              track: playback.track,
+              track: playback.track.copyWith(
+                title: currentSong?.title,
+                artist:
+                    currentSong == null
+                        ? null
+                        : displayArtists(currentSong!, context.smPlayerI18n),
+              ),
               artworkPath: resolvePlayerArtworkPath(
                 playback.track,
                 currentSong,

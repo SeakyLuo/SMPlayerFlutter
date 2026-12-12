@@ -293,113 +293,103 @@ Future<void> _showGroupContextMenuForArtistsPage(
   required List<LibrarySong> songs,
   bool showLocateArtist = false,
   String? unknownArtistGroup,
-}) async {
-  final i18n = state.context.smPlayerI18n;
-  final preferenceType =
-      type == _ArtistGroupMenuType.artist ? 'artist' : 'album';
-  final preferenceLevel =
-      unknownArtistGroup == null
-          ? await state.ref
-              .read(libraryRepositoryProvider)
-              .getPreferenceLevel(preferenceType, label)
-          : null;
-  if (!state.mounted) {
-    return;
-  }
-  final snapshot = state.ref.read(libraryContentDataProvider).value!;
-  final source = state.ref.read(selectedLibraryDataSourceProvider);
-  final songIds = await source.resolveSongIds(
-    LibraryDataQuery(
-      type == _ArtistGroupMenuType.artist
-          ? LibraryQueryKind.artist
-          : LibraryQueryKind.album,
-      artists:
-          type == _ArtistGroupMenuType.artist
-              ? [label == i18n.t('common.artistUnknown') ? '' : label]
-              : const [],
-      album: label == i18n.t('common.albumUnknown') ? '' : label,
-      unknownAlbumArtistGroups: [
-        if (unknownArtistGroup != null) unknownArtistGroup,
-      ],
-    ),
-  );
-  if (!state.mounted) return;
-  final customLibraryPlaylists =
-      state.ref
-          .read(currentLibraryPlaylistsProvider)
-          .where(
-            (playlist) =>
-                !playlist.isBuiltIn &&
-                playlist.source == source.source &&
-                canEditPlaylist(playlist),
-          )
-          .toList();
-  final customPlaylists =
-      customLibraryPlaylists
-          .map(
-            (playlist) => MultiSelectCommandBarPlaylist(
-              id: playlist.id,
-              name: playlist.name,
-              songIds: playlist.songIds,
-            ),
-          )
-          .toList();
-  final notFavoriteIds = songIds;
-  final addToItem = buildAddToPlaylistMenuFlyoutItem(
-    i18n: i18n,
-    songIds: songIds,
-    playlists: customPlaylists,
-    includeNowPlaying: shouldShowNowPlayingAddToTarget(
+}) => showMenuFlyout(
+  state.context,
+  position: position,
+  items: const [],
+  loadItems: () async {
+    final i18n = state.context.smPlayerI18n;
+    final snapshot = state.ref.read(libraryContentDataProvider).value!;
+    final source = state.ref.read(selectedLibraryDataSourceProvider);
+    final songIds = await source.resolveSongIds(
+      LibraryDataQuery(
+        type == _ArtistGroupMenuType.artist
+            ? LibraryQueryKind.artist
+            : LibraryQueryKind.album,
+        artists:
+            type == _ArtistGroupMenuType.artist
+                ? [label == i18n.t('common.artistUnknown') ? '' : label]
+                : const [],
+        album: label == i18n.t('common.albumUnknown') ? '' : label,
+        unknownAlbumArtistGroups: [
+          if (unknownArtistGroup != null) unknownArtistGroup,
+        ],
+      ),
+    );
+    if (!state.mounted) return const [];
+    final customLibraryPlaylists =
+        state.ref
+            .read(currentLibraryPlaylistsProvider)
+            .where(
+              (playlist) =>
+                  !playlist.isBuiltIn &&
+                  playlist.source == source.source &&
+                  canEditPlaylist(playlist),
+            )
+            .toList();
+    final customPlaylists =
+        customLibraryPlaylists
+            .map(
+              (playlist) => MultiSelectCommandBarPlaylist(
+                id: playlist.id,
+                name: playlist.name,
+                songIds: playlist.songIds,
+              ),
+            )
+            .toList();
+    final notFavoriteIds = songIds;
+    final addToItem = buildAddToPlaylistMenuFlyoutItem(
+      i18n: i18n,
       songIds: songIds,
-      nowPlayingSongIds: snapshot.nowPlaying.songIds,
-      isNowPlayingContext: false,
-    ),
-    includeFavorites: notFavoriteIds.isNotEmpty,
-    onAddToNowPlaying: () async {
-      await addSongsToNowPlayingWithUndo(
-        context: state.context,
-        ref: state.ref,
-        i18n: i18n,
+      playlists: customPlaylists,
+      includeNowPlaying: shouldShowNowPlayingAddToTarget(
         songIds: songIds,
-      );
-    },
-    onToggleFavorite:
-        notFavoriteIds.isEmpty
-            ? null
-            : () {
-              setSongsFavoriteWithUndo(
-                context: state.context,
-                ref: state.ref,
-                i18n: i18n,
-                songIds: notFavoriteIds,
-                favorite: true,
-              );
-            },
-    onCreatePlaylist: () async {
-      await createPlaylistWithSongs(
-        context: state.context,
-        ref: state.ref,
-        i18n: i18n,
-        playlists: customLibraryPlaylists,
-        defaultName: label,
-        songIds: songIds,
-      );
-    },
-    onAddToPlaylist: (playlistId) async {
-      await addSongsToPlaylistWithUndo(
-        context: state.context,
-        ref: state.ref,
-        i18n: i18n,
-        playlistId: playlistId,
-        songIds: songIds,
-      );
-    },
-  );
+        nowPlayingSongIds: snapshot.nowPlaying.songIds,
+        isNowPlayingContext: false,
+      ),
+      includeFavorites: notFavoriteIds.isNotEmpty,
+      onAddToNowPlaying: () async {
+        await addSongsToNowPlayingWithUndo(
+          context: state.context,
+          ref: state.ref,
+          i18n: i18n,
+          songIds: songIds,
+        );
+      },
+      onToggleFavorite:
+          notFavoriteIds.isEmpty
+              ? null
+              : () {
+                setSongsFavoriteWithUndo(
+                  context: state.context,
+                  ref: state.ref,
+                  i18n: i18n,
+                  songIds: notFavoriteIds,
+                  favorite: true,
+                );
+              },
+      onCreatePlaylist: () async {
+        await createPlaylistWithSongs(
+          context: state.context,
+          ref: state.ref,
+          i18n: i18n,
+          playlists: customLibraryPlaylists,
+          defaultName: label,
+          songIds: songIds,
+        );
+      },
+      onAddToPlaylist: (playlistId) async {
+        await addSongsToPlaylistWithUndo(
+          context: state.context,
+          ref: state.ref,
+          i18n: i18n,
+          playlistId: playlistId,
+          songIds: songIds,
+        );
+      },
+    );
 
-  await showMenuFlyout(
-    state.context,
-    position: position,
-    items: [
+    return [
       MenuFlyoutItem(
         key: 'shuffle',
         text: i18n.t('nowPlaying.randomPlay'),
@@ -436,7 +426,12 @@ Future<void> _showGroupContextMenuForArtistsPage(
         },
       ),
       if (unknownArtistGroup == null)
-        state._buildGroupPreferenceMenuItem(i18n, type, label, preferenceLevel),
+        state._buildGroupPreferenceMenuItem(
+          i18n,
+          type,
+          label,
+          source.source.deviceId,
+        ),
       if (type == _ArtistGroupMenuType.artist && showLocateArtist)
         MenuFlyoutItem(
           key: 'locate-artist',
@@ -460,35 +455,41 @@ Future<void> _showGroupContextMenuForArtistsPage(
             );
           },
         ),
-    ],
-  );
-}
+    ];
+  },
+);
 
 MenuFlyoutItem _buildGroupPreferenceMenuItemForArtistsPage(
   _ArtistsPageState state,
   SmPlayerI18n i18n,
   _ArtistGroupMenuType type,
   String label,
-  String? preferenceLevel,
+  String device,
 ) {
   final preferenceType =
       type == _ArtistGroupMenuType.artist ? 'artist' : 'album';
   return buildPreferenceMenuFlyoutItem(
     i18n: i18n,
     key: 'preference',
-    preferenceLevel: preferenceLevel,
+    preferenceLevel: null,
+    loadPreferenceLevel:
+        () => state.ref
+            .read(libraryRepositoryProvider)
+            .getPreferenceLevel(preferenceType, label, source: device),
     onUndoPreference:
-        preferenceLevel == null
-            ? null
-            : () async {
-              await state.ref
-                  .read(libraryRepositoryProvider)
-                  .removePreferenceItem(preferenceType, label);
-            },
+        () => state.ref
+            .read(libraryRepositoryProvider)
+            .removePreferenceItem(preferenceType, label, source: device),
     onSetPreference: (level) async {
       await state.ref
           .read(libraryRepositoryProvider)
-          .addPreferenceItem(preferenceType, label, label, level);
+          .addPreferenceItem(
+            preferenceType,
+            label,
+            label,
+            level,
+            source: device,
+          );
     },
   );
 }
@@ -504,12 +505,6 @@ Future<void> _showSongContextMenuForArtistsPage(
   final snapshot = state.ref.read(libraryContentDataProvider).value!;
   final mediaState = state.ref.read(mediaControlControllerProvider).state;
   final currentTrackId = mediaState.track.id;
-  final preferenceLevel = await state.ref
-      .read(libraryRepositoryProvider)
-      .getPreferenceLevel('song', '${song.id}');
-  if (!state.mounted) {
-    return;
-  }
   await showMenuFlyout(
     state.context,
     position: position,
@@ -524,15 +519,14 @@ Future<void> _showSongContextMenuForArtistsPage(
       nowPlayingSongIds: snapshot.nowPlaying.songIds,
       songPath: song.path,
       playlists: playlists,
-      preferenceLevel: preferenceLevel,
+      loadPreferenceLevel:
+          () => state.ref
+              .read(libraryRepositoryProvider)
+              .getPreferenceLevel('song', '${song.id}'),
       onUndoPreference:
-          preferenceLevel == null
-              ? null
-              : () async {
-                await state.ref
-                    .read(libraryRepositoryProvider)
-                    .removePreferenceItem('song', '${song.id}');
-              },
+          () => state.ref
+              .read(libraryRepositoryProvider)
+              .removePreferenceItem('song', '${song.id}'),
       onPlay: () {
         state._moveToMusicOrPlay(song.id);
       },
@@ -612,13 +606,13 @@ Future<void> _showSongContextMenuForArtistsPage(
         );
       },
       onSeeMusicInfo: () {
-        state._openMusicDialog(song, SongDialogMode.properties, queueSongIds);
+        state._openMusicDialog(song, SongDialogMode.properties);
       },
       onSeeLyrics: () {
-        state._openMusicDialog(song, SongDialogMode.lyrics, queueSongIds);
+        state._openMusicDialog(song, SongDialogMode.lyrics);
       },
       onSeeAlbumArt: () {
-        state._openMusicDialog(song, SongDialogMode.albumArt, queueSongIds);
+        state._openMusicDialog(song, SongDialogMode.albumArt);
       },
       onLocateLocal: () => locateSongInLocal(state.context, song.id),
       onSeeLocal: () {
@@ -733,5 +727,9 @@ Future<void> _showSongAddToMenuForArtistsPage(
   if (addToItem == null) {
     return;
   }
-  await showMenuFlyout(buttonContext, items: addToItem.submenu);
+  await showMenuFlyout(
+    buttonContext,
+    items: const [],
+    loadItems: () => loadAddToMenuItems(buttonContext, addToItem),
+  );
 }

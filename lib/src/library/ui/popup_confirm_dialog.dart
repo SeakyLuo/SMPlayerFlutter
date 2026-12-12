@@ -46,6 +46,18 @@ Future<bool> showPopupConfirmDialog({
                 await SchedulerBinding.instance.endOfFrame;
                 try {
                   await callback();
+                } catch (error) {
+                  if (dialogContext.mounted) {
+                    showAppNotification(
+                      context: dialogContext,
+                      message: dialogI18n.t(
+                        error is MusicShareException
+                            ? error.messageKey
+                            : 'song.updateFailed',
+                      ),
+                    );
+                  }
+                  return;
                 } finally {
                   if (dialogContext.mounted) {
                     setDialogState(() => submitting = false);

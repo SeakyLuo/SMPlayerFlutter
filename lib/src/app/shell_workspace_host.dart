@@ -12,6 +12,7 @@ class ShellWorkspaceHost extends StatelessWidget {
     required this.navigationMenuLabel,
     required this.onNavigationMenuPressed,
     required this.suspended,
+    this.prepareNavigation = false,
     required this.child,
   });
 
@@ -20,6 +21,7 @@ class ShellWorkspaceHost extends StatelessWidget {
   final String navigationMenuLabel;
   final VoidCallback onNavigationMenuPressed;
   final bool suspended;
+  final bool prepareNavigation;
   final Widget child;
 
   @override
@@ -51,7 +53,10 @@ class ShellWorkspaceHost extends StatelessWidget {
     );
     final workspaceContent = ExcludeSemantics(
       excluding: suspended,
-      child: TickerMode(enabled: !suspended, child: workspace),
+      child: TickerMode(
+        enabled: !suspended || prepareNavigation,
+        child: workspace,
+      ),
     );
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 180),

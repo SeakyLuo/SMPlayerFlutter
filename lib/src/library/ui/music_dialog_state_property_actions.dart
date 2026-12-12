@@ -75,7 +75,15 @@ extension _MusicDialogStatePropertyActions on _MusicDialogState {
       year: _parseElectronNumericField(_yearController.text),
       playCount: int.tryParse(_playCountController.text) ?? 0,
     );
-    if (!_isPropertiesModified(nextProperties, _originalProperties!)) {
+    final metadataChanged = _isPropertiesModified(
+      nextProperties,
+      _originalProperties!,
+    );
+    final renameFile =
+        _renameFileWithTitle &&
+        !isRemoteMusicPath(nextProperties.path) &&
+        nextProperties.title != p.basenameWithoutExtension(nextProperties.path);
+    if (!metadataChanged && !renameFile) {
       _applyProperties(nextProperties);
       ref
           .read(musicDialogPropertiesStateProvider(sessionKey).notifier)
@@ -87,37 +95,91 @@ extension _MusicDialogStatePropertyActions on _MusicDialogState {
       musicDialogPropertiesStateProvider(sessionKey).notifier,
     );
     notifier.begin(MusicDialogOperation.saveProperties);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final songId = widget.song.id;
+    final source = widget.song.source.deviceId;
+    final SongFileRelocation? relocation;
     try {
-      await ref
+      relocation = await ref
           .read(libraryRepositoryProvider)
           .updateSongProperties(
-            widget.song.id,
-            SongPropertiesUpdate(
-              title: nextProperties.title,
-              subtitle: nextProperties.subtitle,
-              artist: nextProperties.artist,
-              artists: nextProperties.artists,
-              album: nextProperties.album,
-              albumArtist: nextProperties.albumArtist,
-              publisher: nextProperties.publisher,
-              trackNumber: nextProperties.trackNumber,
-              year: nextProperties.year,
-              playCount: nextProperties.playCount,
-            ),
+            songId,
+            metadataChanged
+                ? SongPropertiesUpdate(
+                  title: nextProperties.title,
+                  subtitle: nextProperties.subtitle,
+                  artist: nextProperties.artist,
+                  artists: nextProperties.artists,
+                  album: nextProperties.album,
+                  albumArtist: nextProperties.albumArtist,
+                  publisher: nextProperties.publisher,
+                  trackNumber: nextProperties.trackNumber,
+                  year: nextProperties.year,
+                  playCount: nextProperties.playCount,
+                )
+                : null,
+            fileName: renameFile ? nextProperties.title : null,
           );
-      if (!mounted || _dialogSessionKey != sessionKey) {
-        return;
-      }
-      _applyProperties(nextProperties);
-      _syncSongMutation(_songWithProperties(nextProperties), i18n);
-      _notifySaved();
-      notifier.finish(dirty: false, refresh: true);
-      _showMessage(i18n.t('song.propertiesUpdated'));
-    } catch (_) {
+    } catch (error, stack) {
+      SystemLog.error('Could not save song properties', error, stack);
       if (mounted && _dialogSessionKey == sessionKey) {
-        notifier.finish(dirty: _propertiesDirty);
-        _showMessage(i18n.t('song.updateFailed'));
+        ref
+            .read(musicDialogPropertiesStateProvider(sessionKey).notifier)
+            .finish(dirty: _propertiesDirty);
+        _showMessage(
+          i18n.t(
+            error is MusicShareException
+                ? error.messageKey
+                : 'song.updateFailed',
+          ),
+        );
       }
+      return;
+    }
+
+    final savedProperties = nextProperties.copyWith(
+      path: relocation?.paths.first.$2,
+    );
+    if (mounted && _dialogSessionKey == sessionKey) {
+      _applyProperties(savedProperties);
+      ref
+          .read(musicDialogPropertiesStateProvider(sessionKey).notifier)
+          .finish(dirty: false, refresh: true);
+      _showMessage(i18n.t('song.propertiesUpdated'));
+    }
+    try {
+      if (relocation != null) {
+        final (oldPath, newPath) = relocation.paths.first;
+        updateLibraryAfterLocalMove(
+          container,
+          LocalItemsMoveResult(
+            songs: [
+              LocalSongMove(
+                id: relocation.songId,
+                oldPath: oldPath,
+                newPath: newPath,
+              ),
+            ],
+            folders: const [],
+          ),
+          undo: false,
+        );
+      }
+    } catch (error, stack) {
+      SystemLog.error('Could not refresh renamed song path', error, stack);
+    }
+    try {
+      if (mounted && _dialogSessionKey == sessionKey) {
+        _syncSongMutation(_songWithProperties(savedProperties), i18n);
+      }
+      invalidateSongMetadataQueries(container, source);
+      if (mounted && _dialogSessionKey == sessionKey) _notifySaved();
+    } catch (error, stack) {
+      SystemLog.error(
+        'Could not refresh after saving song properties',
+        error,
+        stack,
+      );
     }
   }
 

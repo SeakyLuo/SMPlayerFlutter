@@ -270,24 +270,16 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
       onUndoPreference:
           song == null
               ? null
-              : () {
-                unawaited(
-                  repository.removePreferenceItem('song', '${song.id}'),
-                );
-              },
+              : () => repository.removePreferenceItem('song', '${song.id}'),
       onSetPreference:
           song == null
               ? null
-              : (level) {
-                unawaited(
-                  repository.addPreferenceItem(
-                    'song',
-                    '${song.id}',
-                    song.title,
-                    level,
-                  ),
-                );
-              },
+              : (level) => repository.addPreferenceItem(
+                'song',
+                '${song.id}',
+                song.title,
+                level,
+              ),
       onAddToNowPlaying:
           song == null ? null : () => _addPlayerSongToNowPlaying(ref, song),
       onCreatePlaylist:

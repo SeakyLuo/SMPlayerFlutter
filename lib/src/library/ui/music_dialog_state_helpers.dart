@@ -78,14 +78,7 @@ extension _MusicDialogStateHelpers on _MusicDialogState {
       return;
     }
 
-    widget.onPlayTrack?.call(widget.song.id, _playQueueSongIds);
-  }
-
-  List<int> get _playQueueSongIds {
-    if (widget.queueSongIds.contains(widget.song.id)) {
-      return widget.queueSongIds;
-    }
-    return [...widget.queueSongIds, widget.song.id];
+    widget.onPlaySong(widget.song.id);
   }
 
   void _notifySaved() {
@@ -103,6 +96,7 @@ extension _MusicDialogStateHelpers on _MusicDialogState {
     final song =
         ref.read(librarySongOverridesProvider)[widget.song.id] ?? widget.song;
     return song.copyWith(
+      path: properties.path,
       title: properties.title,
       artist: properties.artist,
       artists: properties.artists,
@@ -147,7 +141,11 @@ extension _MusicDialogStateHelpers on _MusicDialogState {
       return false;
     }
 
-    return _titleController.text != original.title ||
+    return (_renameFileWithTitle &&
+            !isRemoteMusicPath(original.path) &&
+            _titleController.text.trim() !=
+                p.basenameWithoutExtension(original.path)) ||
+        _titleController.text != original.title ||
         _subtitleController.text != original.subtitle ||
         _albumController.text != original.album ||
         _albumArtistController.text != original.albumArtist ||

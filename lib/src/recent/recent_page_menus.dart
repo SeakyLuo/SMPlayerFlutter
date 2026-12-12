@@ -22,12 +22,6 @@ extension _RecentPageMenus on _RecentPageState {
     final mediaState = ref.read(mediaControlControllerProvider).state;
     final currentTrackId = mediaState.track.id;
     final snapshot = ref.read(recentPageDataProvider).value!;
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('song', '${song.id}');
-    if (!mounted) {
-      return;
-    }
     final canRemove =
         _activeTab == RecentTab.played &&
         _activePlayedFilter == RecentPlayedFilter.songs;
@@ -48,15 +42,15 @@ extension _RecentPageMenus on _RecentPageState {
         ),
         songPath: song.path,
         playlists: playlists,
-        preferenceLevel: preferenceLevel,
+
+        loadPreferenceLevel:
+            () => ref
+                .read(libraryRepositoryProvider)
+                .getPreferenceLevel('song', '${song.id}'),
         onUndoPreference:
-            preferenceLevel == null
-                ? null
-                : () async {
-                  await ref
-                      .read(libraryRepositoryProvider)
-                      .removePreferenceItem('song', '${song.id}');
-                },
+            () => ref
+                .read(libraryRepositoryProvider)
+                .removePreferenceItem('song', '${song.id}'),
         showRemove: canRemove,
         onPlay: () {
           _playSong(song, queueSongIds, queueSongIds.indexOf(song.id));
@@ -145,13 +139,13 @@ extension _RecentPageMenus on _RecentPageState {
           );
         },
         onSeeMusicInfo: () {
-          _openMusicDialog(song, SongDialogMode.properties, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.properties);
         },
         onSeeLyrics: () {
-          _openMusicDialog(song, SongDialogMode.lyrics, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.lyrics);
         },
         onSeeAlbumArt: () {
-          _openMusicDialog(song, SongDialogMode.albumArt, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.albumArt);
         },
         onLocateLocal: () => locateSongInLocal(context, song.id),
         onSeeLocal: () {
@@ -161,13 +155,9 @@ extension _RecentPageMenus on _RecentPageState {
     );
   }
 
-  void _openMusicDialog(
-    LibrarySong song,
-    SongDialogMode mode,
-    List<int> queueSongIds,
-  ) {
+  void _openMusicDialog(LibrarySong song, SongDialogMode mode) {
     setState(() {
-      _musicDialog = (song: song, mode: mode, queueSongIds: queueSongIds);
+      _musicDialog = (song: song, mode: mode);
     });
   }
 
@@ -236,7 +226,12 @@ extension _RecentPageMenus on _RecentPageState {
       return;
     }
 
-    await showMenuFlyout(context, position: position, items: addToItem.submenu);
+    await showMenuFlyout(
+      context,
+      position: position,
+      items: const [],
+      loadItems: () => loadAddToMenuItems(context, addToItem),
+    );
   }
 
   Future<void> _showArtistContextMenu(
@@ -244,6 +239,7 @@ extension _RecentPageMenus on _RecentPageState {
     RecentArtistView artist,
     List<MultiSelectCommandBarPlaylist> playlists,
   ) async {
+    final source = ref.read(selectedLibraryDataSourceProvider).source.deviceId;
     final i18n = context.smPlayerI18n;
     final snapshot = ref.read(recentPageDataProvider).value!;
     final songIds = artist.songs.map((song) => song.id).toList();
@@ -252,12 +248,6 @@ extension _RecentPageMenus on _RecentPageState {
             .where((song) => !song.favorite)
             .map((song) => song.id)
             .toList();
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('artist', artist.name);
-    if (!mounted) {
-      return;
-    }
     final addToItem = buildAddToPlaylistMenuFlyoutItem(
       i18n: i18n,
       songIds: songIds,
@@ -343,99 +333,129 @@ extension _RecentPageMenus on _RecentPageState {
         buildPreferenceMenuFlyoutItem(
           i18n: i18n,
           key: 'preference',
-          preferenceLevel: preferenceLevel,
+          preferenceLevel: null,
+          loadPreferenceLevel:
+              () => ref
+                  .read(libraryRepositoryProvider)
+                  .getPreferenceLevel('artist', artist.name, source: source),
           onUndoPreference:
-              preferenceLevel == null
-                  ? null
-                  : () async {
-                    await ref
-                        .read(libraryRepositoryProvider)
-                        .removePreferenceItem('artist', artist.name);
-                  },
+              () => ref
+                  .read(libraryRepositoryProvider)
+                  .removePreferenceItem('artist', artist.name, source: source),
           onSetPreference: (level) async {
             await ref
                 .read(libraryRepositoryProvider)
-                .addPreferenceItem('artist', artist.name, artist.name, level);
+                .addPreferenceItem(
+                  'artist',
+                  artist.name,
+                  artist.name,
+                  level,
+                  source: source,
+                );
           },
         ),
       ],
     );
   }
 
-  Future<void> _removeRecentSearchesWithUndo(List<int> entryIds) async {
-    final repository = ref.read(libraryRepositoryProvider);
-    final recentSearches = ref.read(recentSearchesProvider.notifier);
-    final entryIdSet = entryIds.toSet();
-    final entries =
-        ref
-            .read(recentSearchesProvider)
-            .value!
-            .where((entry) => entryIdSet.contains(entry.id))
-            .toList();
-    await repository.removeRecentSearches(entryIds);
-    await recentSearches.remove(entryIds);
-    if (!mounted) {
-      return;
-    }
-    showUndoableNotification(
-      context: context,
-      i18n: context.smPlayerI18n,
-      message: context.smPlayerI18n.t('notification.operationDone'),
-      onUndo: () async {
-        await repository.restoreRecentSearches(entries);
-        await recentSearches.restore(entries);
-      },
-    );
-  }
+  Future<void> _removeRecentSearchesWithUndo(List<int> entryIds) =>
+      runMusicShareAction(
+        context,
+        showLoading:
+            ref.read(selectedLibraryDataSourceProvider).source.deviceId !=
+            'local',
+        () async {
+          final repository = ref.read(libraryRepositoryProvider);
+          final recentSearches = ref.read(recentSearchesProvider.notifier);
+          final entryIdSet = entryIds.toSet();
+          final entries =
+              ref
+                  .read(recentSearchesProvider)
+                  .value!
+                  .where((entry) => entryIdSet.contains(entry.id))
+                  .toList();
+          await repository.removeRecentSearches(entryIds);
+          await recentSearches.remove(entryIds);
+          if (!mounted) {
+            return;
+          }
+          showUndoableNotification(
+            context: context,
+            i18n: context.smPlayerI18n,
+            message: context.smPlayerI18n.t('notification.operationDone'),
+            onUndo:
+                () => runMusicShareAction(context, () async {
+                  await repository.restoreRecentSearches(entries);
+                  await recentSearches.restore(entries);
+                }),
+          );
+        },
+      );
 
-  Future<void> _removeRecentBrowsesWithUndo(List<int> entryIds) async {
-    final repository = ref.read(libraryRepositoryProvider);
-    final recentBrowses = ref.read(recentBrowsesProvider.notifier);
-    final entryIdSet = entryIds.toSet();
-    final entries =
-        ref
-            .read(recentBrowsesProvider)
-            .value!
-            .where((entry) => entryIdSet.contains(entry.id))
-            .toList();
-    await repository.removeRecentBrowses(entryIds);
-    await recentBrowses.remove(entryIds);
-    if (!mounted) {
-      return;
-    }
-    showUndoableNotification(
-      context: context,
-      i18n: context.smPlayerI18n,
-      message: context.smPlayerI18n.t('notification.operationDone'),
-      onUndo: () async {
-        await repository.restoreRecentBrowses(entryIds);
-        await recentBrowses.restore(entries);
-      },
-    );
-  }
+  Future<void> _removeRecentBrowsesWithUndo(List<int> entryIds) =>
+      runMusicShareAction(
+        context,
+        showLoading:
+            ref.read(selectedLibraryDataSourceProvider).source.deviceId !=
+            'local',
+        () async {
+          final repository = ref.read(libraryRepositoryProvider);
+          final recentBrowses = ref.read(recentBrowsesProvider.notifier);
+          final entryIdSet = entryIds.toSet();
+          final entries =
+              ref
+                  .read(recentBrowsesProvider)
+                  .value!
+                  .where((entry) => entryIdSet.contains(entry.id))
+                  .toList();
+          await repository.removeRecentBrowses(entryIds);
+          await recentBrowses.remove(entryIds);
+          if (!mounted) {
+            return;
+          }
+          showUndoableNotification(
+            context: context,
+            i18n: context.smPlayerI18n,
+            message: context.smPlayerI18n.t('notification.operationDone'),
+            onUndo:
+                () => runMusicShareAction(context, () async {
+                  await repository.restoreRecentBrowses(entryIds);
+                  await recentBrowses.restore(entries);
+                }),
+          );
+        },
+      );
 
-  Future<void> _removeRecentPlayedWithUndo(List<int> songIds) async {
-    final repository = ref.read(libraryRepositoryProvider);
-    final recentSongs = ref.read(recentSongsProvider.notifier);
-    final songIdSet = songIds.toSet();
-    final removedSongs =
-        ref
-            .read(recentSongsProvider)
-            .where((song) => songIdSet.contains(song.id))
-            .toList();
-    await repository.removeRecentPlayed(songIds);
-    recentSongs.remove(songIds);
-    if (!mounted) {
-      return;
-    }
-    showUndoableNotification(
-      context: context,
-      i18n: context.smPlayerI18n,
-      message: context.smPlayerI18n.t('notification.operationDone'),
-      onUndo: () async {
-        await repository.restoreRecentPlayed(songIds);
-        recentSongs.restore(removedSongs);
-      },
-    );
-  }
+  Future<void> _removeRecentPlayedWithUndo(List<int> songIds) =>
+      runMusicShareAction(
+        context,
+        showLoading:
+            ref.read(selectedLibraryDataSourceProvider).source.deviceId !=
+            'local',
+        () async {
+          final repository = ref.read(libraryRepositoryProvider);
+          final recentSongs = ref.read(recentSongsProvider.notifier);
+          final songIdSet = songIds.toSet();
+          final removedSongs =
+              ref
+                  .read(recentSongsProvider)
+                  .where((song) => songIdSet.contains(song.id))
+                  .toList();
+          await repository.removeRecentPlayed(songIds);
+          recentSongs.remove(songIds);
+          if (!mounted) {
+            return;
+          }
+          showUndoableNotification(
+            context: context,
+            i18n: context.smPlayerI18n,
+            message: context.smPlayerI18n.t('notification.operationDone'),
+            onUndo:
+                () => runMusicShareAction(context, () async {
+                  await repository.restoreRecentPlayed(songIds);
+                  recentSongs.restore(removedSongs);
+                }),
+          );
+        },
+      );
 }

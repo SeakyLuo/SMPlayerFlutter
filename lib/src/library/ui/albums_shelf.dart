@@ -155,6 +155,13 @@ class _AlbumsShelf extends StatelessWidget {
                           child: AlbumShelfCase(
                             album: GalleryAlbum(
                               key: album.selectionKey,
+                              selection:
+                                  multiSelect
+                                      ? (
+                                        checked: checked,
+                                        onToggle: () => onSelect(album),
+                                      )
+                                      : null,
                               artworkPath: cover.artworkPath,
                               title: album.name,
                               trackTitle: album.name,
@@ -177,12 +184,6 @@ class _AlbumsShelf extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (checked)
-                        const Positioned(
-                          top: 2,
-                          right: 6,
-                          child: Icon(FluentIcons.checkmark_circle_24_filled),
-                        ),
                     ],
                   ),
                 ),

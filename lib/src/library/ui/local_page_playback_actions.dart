@@ -1,11 +1,21 @@
 part of 'local_page.dart';
 
 extension _LocalPagePlaybackActions on _LocalPageState {
-  Future<void> _playShuffled(FolderNode folder) =>
-      runMusicShareAction(context, () async {
-        final ids = await _folderScopeIds(folder);
-        if (mounted) _playShuffledSongIds(ids);
+  Future<void> _playShuffled(FolderNode folder, {bool recursive = true}) async {
+    if (_shuffleRunning) return;
+    final revision = ++_directoryPlayRevision;
+    _updateLocalPageState(() => _shuffleRunning = true);
+    try {
+      await runMusicShareAction(context, () async {
+        final ids = await _folderScopeIds(folder, recursive: recursive);
+        if (mounted && revision == _directoryPlayRevision) {
+          _playShuffledSongIds(ids);
+        }
       });
+    } finally {
+      if (mounted) _updateLocalPageState(() => _shuffleRunning = false);
+    }
+  }
 
   void _playShuffledFromToolbar(
     BuildContext buttonContext,
@@ -35,10 +45,7 @@ extension _LocalPagePlaybackActions on _LocalPageState {
         key: 'toolbar-shuffle-current',
         text: i18n.t('local.scopeCurrent'),
         useShuffleIcon: true,
-        onPressed: () async {
-          final ids = await _folderScopeIds(currentNode, recursive: false);
-          if (mounted) _playShuffledSongIds(ids);
-        },
+        onPressed: () => _playShuffled(currentNode, recursive: false),
       ),
       MenuFlyoutItem(
         key: 'toolbar-shuffle-subtree',
@@ -80,6 +87,7 @@ extension _LocalPagePlaybackActions on _LocalPageState {
   }
 
   void _playSongImmediately(int songId) {
+    _directoryPlayRevision += 1;
     insertOrPlayNowPlayingSong(
       ref: ref,
       snapshot: ref.read(libraryContentDataProvider).value!,
@@ -90,22 +98,13 @@ extension _LocalPagePlaybackActions on _LocalPageState {
 
   void _playNext(int songId) {
     final snapshot = ref.read(libraryContentDataProvider).value!;
-    final previousSongIds = currentNowPlayingSongIds(ref, snapshot);
-    final queueSongIds = previousSongIds.toList();
-    final insertIndex = insertIndexAfterCurrentOccurrence(
-      ref.read(mediaControlControllerProvider).state,
-      queueSongIds,
-    );
-    queueSongIds.insert(insertIndex, songId);
-    setNowPlayingQueue(ref, queueSongIds);
-    final songsById = {for (final song in snapshot.songs) song.id: song};
-    showPlayNextUndoNotification(
+    playSongNextWithUndo(
       context: context,
+      ref: ref,
       i18n: context.smPlayerI18n,
-      songTitle: songsById[songId]!.title,
-      onUndo: () {
-        setNowPlayingQueue(ref, previousSongIds);
-      },
+      persistedSongIds: snapshot.nowPlaying.songIds,
+      songId: songId,
+      songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
     );
   }
 

@@ -42,6 +42,7 @@ extension _LocalPageFileActions on _LocalPageState {
     required List<int> songIds,
     required List<String> folderPaths,
     required String targetFolderPath,
+    VoidCallback? onMoved,
   }) async {
     late final LibraryStorageChange change;
     _updateLocalPageState(() {
@@ -79,6 +80,7 @@ extension _LocalPageFileActions on _LocalPageState {
       await change.commit();
       return;
     }
+    onMoved?.call();
     await _showStorageChangeUndo(
       change,
       context.smPlayerI18n.t('notification.movedLocalItems', {
@@ -128,6 +130,7 @@ extension _LocalPageFileActions on _LocalPageState {
     FolderNode folder,
     SmPlayerI18n i18n,
   ) async {
+    final source = _source;
     final storage = LibraryStorageActions(ref);
     late final LibraryStorageChange change;
     final confirmed = await showSmPlayerConfirmDialog(
@@ -144,6 +147,11 @@ extension _LocalPageFileActions on _LocalPageState {
       return;
     }
 
+    if (mounted &&
+        _source == source &&
+        widget.currentRelativePath == folder.relativePath) {
+      _openFolder(getParentPath(folder.relativePath));
+    }
     await _showStorageChangeUndo(
       change,
       i18n.t('notification.deletedLocalItems', {'count': 1}),
@@ -166,7 +174,11 @@ extension _LocalPageFileActions on _LocalPageState {
     );
     if (reason != AppNotificationClosedReason.action) {
       if (mounted) {
-        await runLibraryStorageAction(context, change.commit);
+        await runLibraryStorageAction(
+          context,
+          change.commit,
+          showLoading: false,
+        );
       } else {
         await change.commit();
       }

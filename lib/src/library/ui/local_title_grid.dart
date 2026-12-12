@@ -27,7 +27,6 @@ class LocalTitleGrid extends StatelessWidget {
     required this.i18n,
     required this.rootPath,
     required this.currentRelativePath,
-    required this.onHiddenFoldersListButtonClick,
     required this.onOpenFolder,
     this.compact = false,
     this.onCurrentFolderClick,
@@ -40,7 +39,6 @@ class LocalTitleGrid extends StatelessWidget {
   final SmPlayerI18n i18n;
   final String rootPath;
   final String currentRelativePath;
-  final VoidCallback? onHiddenFoldersListButtonClick;
   final ValueChanged<String> onOpenFolder;
   final bool compact;
   final VoidCallback? onCurrentFolderClick;
@@ -83,20 +81,6 @@ class LocalTitleGrid extends StatelessWidget {
               onAcceptDrop: onAcceptDrop,
             ),
           ),
-          if (!compact && onHiddenFoldersListButtonClick != null) ...[
-            const SizedBox(width: 12),
-            SizedBox.square(
-              key: const ValueKey('LocalTitleGrid.HiddenFoldersButton'),
-              dimension: 42,
-              child: IconButton(
-                tooltip: i18n.t('local.hiddenFolders'),
-                padding: EdgeInsets.zero,
-                icon: const Icon(FluentIcons.folder_prohibited_24_regular),
-                color: colors.textMuted,
-                onPressed: onHiddenFoldersListButtonClick,
-              ),
-            ),
-          ],
         ],
       ),
     );

@@ -2,6 +2,7 @@ part of 'library_repository.dart';
 
 mixin _LibraryRepositoryLocalOperations {
   Future<File> _resolveDatabaseFile();
+  File _resolveNowPlayingFile(File databaseFile);
   Future<File> _resolvePendingSongDeletesFile();
   TrashPath get _trashPath;
   LibraryLyricsSearchService get _lyricsSearchService;
@@ -61,16 +62,14 @@ mixin _LibraryRepositoryLocalOperations {
     LocalMoveConflictResolver? resolveConflict,
   }) async {
     final databaseFile = await _resolveDatabaseFile();
+    await _migrateQueuePaths(databaseFile);
     final result = await LibraryRepository._localMoveService.moveSongToFolder(
       databaseFile,
       songId,
       folderPath,
       resolveConflict: resolveConflict,
     );
-    await _lyricsSearchService.refreshSongIds(
-      databaseFile,
-      result.songs.map((song) => song.id).toList(),
-    );
+    _refreshAfterLocalMove(databaseFile, result);
     return result;
   }
 
@@ -81,6 +80,7 @@ mixin _LibraryRepositoryLocalOperations {
     LocalMoveConflictResolver? resolveConflict,
   }) async {
     final databaseFile = await _resolveDatabaseFile();
+    await _migrateQueuePaths(databaseFile);
     final result = await LibraryRepository._localMoveService
         .moveLocalItemsToFolder(
           databaseFile,
@@ -89,20 +89,28 @@ mixin _LibraryRepositoryLocalOperations {
           targetFolderPath,
           resolveConflict: resolveConflict,
         );
-    await _lyricsSearchService.refreshSongIds(
-      databaseFile,
-      result.songs.map((song) => song.id).toList(),
-    );
+    _refreshAfterLocalMove(databaseFile, result);
     return result;
   }
 
   Future<void> undoMoveLocalItems(LocalItemsMoveResult result) async {
     final databaseFile = await _resolveDatabaseFile();
+    await _migrateQueuePaths(databaseFile);
     await LibraryRepository._localMoveService.undoMoveLocalItems(
       databaseFile,
       result,
     );
-    await _lyricsSearchService.refreshSongIds(
+    _refreshAfterLocalMove(databaseFile, result);
+  }
+
+  Future<void> _migrateQueuePaths(File databaseFile) =>
+      LibraryRepository._playbackHistoryService.migrateNowPlayingPaths(
+        databaseFile,
+        _resolveNowPlayingFile(databaseFile),
+      );
+
+  void _refreshAfterLocalMove(File databaseFile, LocalItemsMoveResult result) {
+    _lyricsSearchService.refreshSongIdsInBackground(
       databaseFile,
       result.songs.map((song) => song.id).toList(),
     );
@@ -182,6 +190,7 @@ mixin _LibraryRepositoryLocalOperations {
 
   Future<void> renameFolder(String folderPath, String name) async {
     final databaseFile = await _resolveDatabaseFile();
+    await _migrateQueuePaths(databaseFile);
     await LibraryRepository._localRefreshService.renameFolder(
       databaseFile,
       folderPath,
@@ -212,6 +221,7 @@ mixin _LibraryRepositoryLocalOperations {
     LocalFolderScanCancellation? cancellation,
   }) async {
     final databaseFile = await _resolveDatabaseFile();
+    await _migrateQueuePaths(databaseFile);
     final taskCancellation = cancellation ?? LocalFolderScanCancellation();
     final task = libraryScanTaskCoordinator.begin(taskCancellation);
     try {
@@ -246,6 +256,7 @@ mixin _LibraryRepositoryLocalOperations {
     LocalFolderScanCancellation? cancellation,
   }) async {
     final databaseFile = await _resolveDatabaseFile();
+    await _migrateQueuePaths(databaseFile);
     final taskCancellation = cancellation ?? LocalFolderScanCancellation();
     final task = libraryScanTaskCoordinator.begin(taskCancellation);
     try {

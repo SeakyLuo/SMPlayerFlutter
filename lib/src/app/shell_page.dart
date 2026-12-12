@@ -2,13 +2,17 @@ import 'package:window_manager/window_manager.dart';
 import '../remote/music_share_background_platform.dart';
 import 'package:smplayer_flutter/src/playback/source_quick_play.dart';
 import '../remote/music_share_access.dart';
+import '../remote/music_share_controller.dart';
 import '../remote/music_share_models.dart';
+import '../remote/music_share_relay_clients.dart';
 import '../remote/music_source_providers.dart';
+import '../remote/music_source_selector.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'package:smplayer_flutter/src/platform/system_log.dart';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -146,6 +150,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   var _isNavigationSearchHistoryOpen = false;
   var _navigationSearchDismissEpoch = 0;
   var _isImmersiveModeOverlayVisible = false;
+  var _isNavigatingFromImmersiveMode = false;
   late var _isMiniMode = widget.initialDisplayMode == SmPlayerDisplayMode.mini;
   MiniModePanel? _miniModePanel;
   MiniModePanelLayout? _miniModePanelLayout;
@@ -178,6 +183,8 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   String? _loadedAudioPath;
   int? _finishingAudioTrackId;
   final _persistedAudioDurations = <int, int>{};
+  StreamSubscription<ConnectivityResult>? _playbackNetworkSubscription;
+  Future<void>? _playbackNetworkRecovery;
   Timer? _playbackStallTimer;
   Timer? _desktopLyricsRetryTimer;
   double _stalledProgressSeconds = 0;
@@ -212,6 +219,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   var _startupArtistSplitChecked = false;
   var _startupArtistSplitApplying = false;
   int? _lastNotifiedSongId;
+  final _pendingPlayerFavoriteSongIds = <int>{};
   String? _lastPersistedPage;
   Future<void>? _pendingQuit;
 
@@ -232,6 +240,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
     _playerDialogNotifier = ValueNotifier(null);
     _playerDialogRefreshNotifier = ValueNotifier(0);
     _audioPlayer = AudioPlayer();
+    _watchPlaybackNetwork();
     unawaited(
       ref.read(musicShareProvider).startup.catchError((
         Object error,
@@ -318,6 +327,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
     _settingsController.removeListener(_handleSettingsChanged);
     unawaited(aiAgentRemoteController.detach());
     _desktopLyricsRetryTimer?.cancel();
+    unawaited(_playbackNetworkSubscription?.cancel());
     for (final subscription in _audioSubscriptions) {
       unawaited(subscription.cancel());
     }
@@ -606,6 +616,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
             ),
             onNavigationMenuPressed: _toggleNavigationPane,
             suspended: _isImmersiveModeOverlayVisible,
+            prepareNavigation: _isNavigatingFromImmersiveMode,
             child: widget.child ?? const SizedBox.shrink(),
           ),
           ShellImmersiveModeSyncHost(
@@ -644,7 +655,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
               ensurePlayerArtworkResolved: _ensurePlayerArtworkResolved,
               syncDesktopFeatures: _syncDesktopFeatures,
               desktopLyricsForSong: _desktopLyricsForSong,
-              onTogglePlayPause: _togglePlayPauseFromCurrentQueue,
+              onTogglePlayPause: _togglePlayerTransport,
               onPrevious: _playPreviousFromCurrentQueue,
               onForcePrevious: () {
                 _playPreviousFromCurrentQueue(forcePrevious: true);

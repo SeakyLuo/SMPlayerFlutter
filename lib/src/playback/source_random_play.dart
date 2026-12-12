@@ -15,8 +15,9 @@ Future<List<MenuFlyoutItem>> loadSourceShuffleMenu(
   BuildContext context,
   SmPlayerI18n i18n,
   ValueChanged<List<int>> onPlaySongs,
-  int limit,
-) async {
+  int limit, {
+  bool notifyWhenEmpty = true,
+}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final source = container.read(selectedLibraryDataSourceProvider);
   final notificationContext =
@@ -50,12 +51,13 @@ Future<List<MenuFlyoutItem>> loadSourceShuffleMenu(
     LibrarySelectionKind.favorites: 'common.myFavorites',
     LibrarySelectionKind.playlist: 'common.playlist',
   };
-  if (modes.isEmpty && notificationContext.mounted) {
+  if (notifyWhenEmpty && modes.isEmpty && notificationContext.mounted) {
     showAppNotification(
       context: notificationContext,
       message: i18n.t('app.libraryEmpty'),
     );
   }
+  var selectionRevision = 0;
   return [
     for (final entry in labels.entries)
       if (modes.contains(entry.key))
@@ -72,15 +74,32 @@ Future<List<MenuFlyoutItem>> loadSourceShuffleMenu(
           },
           useAlbumIcon: entry.key == LibrarySelectionKind.album,
           usePlaylistIcon: entry.key == LibrarySelectionKind.playlist,
+          keepOpen: true,
+          pendingText: i18n.t('nowPlaying.loading'),
           onPressed: () async {
+            final revision = ++selectionRevision;
             try {
-              final songs = await source.selectSongIds(
+              final ids = await source.selectSongIds(
                 LibrarySelectionRequest(entry.key, limit: limit),
               );
-              final ids = songs;
-              if (ids.isNotEmpty) onPlaySongs(ids);
+              if (revision != selectionRevision ||
+                  !notificationContext.mounted ||
+                  container.read(selectedLibraryDataSourceProvider).source !=
+                      source.source) {
+                return;
+              }
+              if (ids.isEmpty) {
+                showAppNotification(
+                  context: notificationContext,
+                  message: i18n.t('random.noPlayableSongs'),
+                );
+                return;
+              }
+              closeOpenMenuFlyouts();
+              onPlaySongs(ids);
             } catch (error) {
-              if (notificationContext.mounted) {
+              if (revision == selectionRevision &&
+                  notificationContext.mounted) {
                 showAppNotification(
                   context: notificationContext,
                   message: i18n.t(

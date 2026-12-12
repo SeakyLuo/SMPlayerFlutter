@@ -189,14 +189,14 @@ extension _ArtistsPageActions on _ArtistsPageState {
     SmPlayerI18n i18n,
     _ArtistGroupMenuType type,
     String label,
-    String? preferenceLevel,
+    String device,
   ) {
     return _buildGroupPreferenceMenuItemForArtistsPage(
       this,
       i18n,
       type,
       label,
-      preferenceLevel,
+      device,
     );
   }
 
@@ -215,13 +215,9 @@ extension _ArtistsPageActions on _ArtistsPageState {
     );
   }
 
-  void _openMusicDialog(
-    LibrarySong song,
-    SongDialogMode mode,
-    List<int> queueSongIds,
-  ) {
+  void _openMusicDialog(LibrarySong song, SongDialogMode mode) {
     _updateArtistsPageState(() {
-      _musicDialog = (song: song, mode: mode, queueSongIds: queueSongIds);
+      _musicDialog = (song: song, mode: mode);
     });
   }
 

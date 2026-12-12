@@ -115,6 +115,7 @@ class _AlbumsToolbarState extends State<_AlbumsToolbar> {
             width: 360,
             height: 40,
             child: PageSearchField(
+              centerTextVertically: Platform.isIOS,
               value: widget.searchDraft,
               hintText: widget.i18n.t('albums.searchAlbumPlaceholder'),
               focused: widget.searchFocused,

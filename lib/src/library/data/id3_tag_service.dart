@@ -231,6 +231,7 @@ class Id3TagService {
       preservedFrames,
       textFrames,
       audioBytes,
+      replaceFile: Platform.isMacOS,
     );
   }
 
@@ -275,9 +276,10 @@ class Id3TagService {
     final body = _lyricsFramesBytes(tag);
     if (body.isEmpty) return Uint8List(0);
 
-    final header = Uint8List(10)
-      ..setRange(0, 3, ascii.encode('ID3'))
-      ..[3] = tag.version;
+    final header =
+        Uint8List(10)
+          ..setRange(0, 3, ascii.encode('ID3'))
+          ..[3] = tag.version;
     _writeSynchsafeSize(header, 6, body.length);
     return Uint8List.fromList([...header, ...body]);
   }
@@ -346,7 +348,8 @@ class Id3TagService {
     _createUnsynchronizedLyricsPayload(version, lyrics),
   );
 
-  bool _isLyricsFrame(_Id3Frame frame) => frame.id == 'USLT' || frame.id == 'SYLT';
+  bool _isLyricsFrame(_Id3Frame frame) =>
+      frame.id == 'USLT' || frame.id == 'SYLT';
 
   Future<void> writeEmbeddedLyrics(String songPath, String rawLyrics) {
     return Isolate.run(

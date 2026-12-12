@@ -271,6 +271,8 @@ class _MiniModeProgressSliderState extends State<_MiniModeProgressSlider> {
         child: SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: 2,
+            // Showing the thumb must not move the track endpoints.
+            trackShape: const MediaControlProgressTrackShape(),
             thumbShape: RoundSliderThumbShape(
               enabledThumbRadius: showThumb ? 5 : 0,
               disabledThumbRadius: 0,

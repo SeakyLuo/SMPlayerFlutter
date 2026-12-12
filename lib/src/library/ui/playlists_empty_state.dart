@@ -20,6 +20,7 @@ class _PlaylistsEmptyState extends StatelessWidget {
     return LayoutBuilder(
       builder:
           (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
               child: Padding(

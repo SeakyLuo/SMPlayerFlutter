@@ -101,6 +101,26 @@ class AccountServiceClient {
     ];
   }
 
+  Future<String> createRemoteInvite(
+    String accessToken,
+    String deviceId,
+  ) async =>
+      await _post('/service/smplayer/remote-host/invite', {
+            'deviceId': deviceId,
+          }, accessToken: accessToken)
+          as String;
+
+  Future<void> redeemRemoteInvite(
+    String accessToken,
+    String deviceId,
+    String code,
+  ) async {
+    await _post('/service/smplayer/remote-host/redeem', {
+      'deviceId': deviceId,
+      'code': code,
+    }, accessToken: accessToken);
+  }
+
   Future<void> setRemoteHost({
     required String accessToken,
     required String deviceId,

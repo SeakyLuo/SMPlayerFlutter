@@ -6,52 +6,8 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
     AlbumView album,
     List<MultiSelectCommandBarPlaylist> playlists,
   ) async {
-    album = await _loadAlbumSummary(album);
-    if (!mounted) return;
     final i18n = context.smPlayerI18n;
     final snapshot = ref.read(libraryContentDataProvider).value!;
-    final preferenceLevel =
-        album.unknownArtistGroup == null
-            ? await ref
-                .read(libraryRepositoryProvider)
-                .getPreferenceLevel('album', album.preferenceId)
-            : null;
-    if (!mounted) {
-      return;
-    }
-    final addToItem = buildAddToPlaylistMenuFlyoutItem(
-      i18n: i18n,
-      songIds: album.songIds,
-      playlists: playlists,
-      includeNowPlaying: shouldShowNowPlayingAddToTarget(
-        songIds: album.songIds,
-        nowPlayingSongIds: snapshot.nowPlaying.songIds,
-        isNowPlayingContext: false,
-      ),
-      includeFavorites: album.songIds.isNotEmpty,
-      onAddToNowPlaying: () {
-        _addSongsToNowPlayingWithUndo(album.songIds);
-      },
-      onToggleFavorite:
-          album.songIds.isNotEmpty
-              ? () {
-                _setSongsFavoriteWithUndo(album.songIds, true);
-              }
-              : null,
-      onCreatePlaylist: () async {
-        await createPlaylistWithSongs(
-          context: context,
-          ref: ref,
-          i18n: i18n,
-          playlists: snapshot.playlists,
-          defaultName: getNextPlaylistName(album.name, snapshot.playlists),
-          songIds: album.songIds,
-        );
-      },
-      onAddToPlaylist: (playlistId) async {
-        await _addSongsToPlaylistWithUndo(playlistId, album.songIds);
-      },
-    );
     await showMenuFlyout(
       context,
       position: position,
@@ -60,12 +16,13 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
           key: 'shuffle',
           text: i18n.t('nowPlaying.randomPlay'),
           useShuffleIcon: true,
-          onPressed: () async {
-            await recordRecentAlbumPlayback(ref, album.name);
-            await _playSongIds(album.songIds, shuffle: true);
-          },
+          onPressed: () => _playAlbumSummary(album, shuffle: true),
         ),
-        if (addToItem != null) addToItem,
+        if (album.songCount > 0)
+          buildDeferredAddToMenu(
+            i18n,
+            () => _loadAlbumAddToMenu(album, playlists, snapshot, i18n),
+          ),
         MenuFlyoutItem(
           key: 'select',
           text: i18n.t('context.select'),
@@ -78,20 +35,39 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
           },
         ),
         if (album.unknownArtistGroup == null)
-          _buildAlbumPreferenceMenuItem(i18n, album, preferenceLevel),
+          _buildAlbumPreferenceMenuItem(i18n, album),
         MenuFlyoutItem(
           key: 'see-album-art',
           text: i18n.t('context.seeAlbumArt'),
           icon: FluentIcons.image_20_regular,
           onPressed: () {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) {
-                return;
-              }
-              _updateState(() {
-                _albumArtPreview = album;
-              });
-            });
+            final source = ref.read(selectedLibraryDataSourceProvider);
+            return runMusicShareAction(
+              context,
+              showLoading: source.source.deviceId != 'local',
+              () async {
+                final page = await source.query(
+                  album.collectionQuery.withPage(limit: 1),
+                );
+                if (!mounted ||
+                    ref.read(selectedLibraryDataSourceProvider).source !=
+                        source.source)
+                  return;
+                if (page.songs.isEmpty) {
+                  showAppNotification(
+                    context: context,
+                    message: i18n.t('random.noPlayableSongs'),
+                  );
+                  return;
+                }
+                _updateState(() {
+                  _albumArtPreview = album.withSongs(
+                    page.songs,
+                    ids: album.songIds,
+                  );
+                });
+              },
+            );
           },
         ),
       ],
@@ -101,25 +77,34 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
   MenuFlyoutItem _buildAlbumPreferenceMenuItem(
     SmPlayerI18n i18n,
     AlbumView album,
-    String? preferenceLevel,
   ) {
+    final source = ref.read(selectedLibraryDataSourceProvider).source.deviceId;
     return buildPreferenceMenuFlyoutItem(
       i18n: i18n,
       key: 'preference',
-      preferenceLevel: preferenceLevel,
+      preferenceLevel: null,
+      loadPreferenceLevel:
+          () => ref
+              .read(libraryRepositoryProvider)
+              .getPreferenceLevel('album', album.preferenceId, source: source),
       onUndoPreference:
-          preferenceLevel == null
-              ? null
-              : () {
-                ref
-                    .read(libraryRepositoryProvider)
-                    .removePreferenceItem('album', album.preferenceId);
-              },
-      onSetPreference: (level) {
-        ref
-            .read(libraryRepositoryProvider)
-            .addPreferenceItem('album', album.preferenceId, album.name, level);
-      },
+          () => ref
+              .read(libraryRepositoryProvider)
+              .removePreferenceItem(
+                'album',
+                album.preferenceId,
+                source: source,
+              ),
+      onSetPreference:
+          (level) => ref
+              .read(libraryRepositoryProvider)
+              .addPreferenceItem(
+                'album',
+                album.preferenceId,
+                album.name,
+                level,
+                source: source,
+              ),
     );
   }
 
@@ -129,26 +114,50 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
     List<MultiSelectCommandBarPlaylist> playlists,
     LibraryContentData snapshot,
     SmPlayerI18n i18n,
+  ) => showMenuFlyout(
+    context,
+    position: position,
+    items: const [],
+    loadItems: () async {
+      final item = await _loadAlbumAddToMenu(album, playlists, snapshot, i18n);
+      return loadAddToMenuItems(context, item);
+    },
+  );
+
+  Future<MenuFlyoutItem?> _loadAlbumAddToMenu(
+    AlbumView album,
+    List<MultiSelectCommandBarPlaylist> playlists,
+    LibraryContentData snapshot,
+    SmPlayerI18n i18n,
   ) async {
-    album = await _loadAlbumSummary(album);
-    if (!mounted) return;
-    final addToItem = buildAddToPlaylistMenuFlyoutItem(
+    final songIds = await ref
+        .read(selectedLibraryDataSourceProvider)
+        .resolveSongIds(album.collectionQuery);
+    if (!mounted) return null;
+    if (songIds.isEmpty) {
+      showAppNotification(
+        context: context,
+        message: i18n.t('random.noPlayableSongs'),
+      );
+      return null;
+    }
+    return buildAddToPlaylistMenuFlyoutItem(
       i18n: i18n,
-      songIds: album.songIds,
+      songIds: songIds,
       playlists: playlists,
       includeNowPlaying: shouldShowNowPlayingAddToTarget(
-        songIds: album.songIds,
+        songIds: songIds,
         nowPlayingSongIds: snapshot.nowPlaying.songIds,
         isNowPlayingContext: false,
       ),
-      includeFavorites: album.songIds.isNotEmpty,
+      includeFavorites: songIds.isNotEmpty,
       onAddToNowPlaying: () {
-        _addSongsToNowPlayingWithUndo(album.songIds);
+        _addSongsToNowPlayingWithUndo(songIds);
       },
       onToggleFavorite:
-          album.songIds.isNotEmpty
+          songIds.isNotEmpty
               ? () {
-                _setSongsFavoriteWithUndo(album.songIds, true);
+                _setSongsFavoriteWithUndo(songIds, true);
               }
               : null,
       onCreatePlaylist: () {
@@ -158,17 +167,12 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
           i18n: i18n,
           playlists: snapshot.playlists,
           defaultName: getNextPlaylistName(album.name, snapshot.playlists),
-          songIds: album.songIds,
+          songIds: songIds,
         );
       },
       onAddToPlaylist: (playlistId) async {
-        await _addSongsToPlaylistWithUndo(playlistId, album.songIds);
+        await _addSongsToPlaylistWithUndo(playlistId, songIds);
       },
     );
-    if (addToItem == null) {
-      return;
-    }
-
-    await showMenuFlyout(context, position: position, items: addToItem.submenu);
   }
 }

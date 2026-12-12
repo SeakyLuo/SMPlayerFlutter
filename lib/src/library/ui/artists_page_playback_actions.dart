@@ -18,32 +18,42 @@ Future<void> _playTrackInQueueForArtistsPage(
   _ArtistsPageState state,
   int songId,
   List<int> queueSongIds,
-) async {
-  queueSongIds = await state.ref
-      .read(selectedLibraryDataSourceProvider)
-      .resolveSongIds(
-        LibraryDataQuery(
-          LibraryQueryKind.artist,
-          artists: [state._detailArtistSource!],
-        ),
+) {
+  final source = state.ref.read(selectedLibraryDataSourceProvider);
+  final artist = state._detailArtistSource!;
+  return runMusicShareAction(
+    state.context,
+    showLoading: source.source.deviceId != 'local',
+    () async {
+      queueSongIds = await source.resolveSongIds(
+        LibraryDataQuery(LibraryQueryKind.artist, artists: [artist]),
       );
-  if (!state.mounted) return;
-  final snapshot = state.ref.read(libraryContentDataProvider).value!;
-  final mediaState = state.ref.read(mediaControlControllerProvider).state;
-  final currentSongIds = currentNowPlayingSongIds(state.ref, snapshot);
-  final queueChanged =
-      !_sameSongIdsForArtistsPage(queueSongIds, currentSongIds);
-  final resolvedQueueSongIds =
-      queueChanged && mediaState.mode == PlaybackMode.shuffle
-          ? shufflePlaybackQueueForCurrentTrack(queueSongIds, songId)
-          : (queueChanged ? queueSongIds.toList() : currentSongIds.toList());
-  final queueIndex = resolvedQueueSongIds.indexOf(songId);
-  replaceNowPlayingQueueAndPlayIndex(
-    ref: state.ref,
-    snapshot: snapshot,
-    i18n: state.context.smPlayerI18n,
-    songIds: resolvedQueueSongIds,
-    queueIndex: queueIndex,
+      if (!state.mounted ||
+          state._detailArtistSource != artist ||
+          state.ref.read(selectedLibraryDataSourceProvider).source !=
+              source.source) {
+        return;
+      }
+      final snapshot = state.ref.read(libraryContentDataProvider).value!;
+      final mediaState = state.ref.read(mediaControlControllerProvider).state;
+      final currentSongIds = currentNowPlayingSongIds(state.ref, snapshot);
+      final queueChanged =
+          !_sameSongIdsForArtistsPage(queueSongIds, currentSongIds);
+      final resolvedQueueSongIds =
+          queueChanged && mediaState.mode == PlaybackMode.shuffle
+              ? shufflePlaybackQueueForCurrentTrack(queueSongIds, songId)
+              : (queueChanged
+                  ? queueSongIds.toList()
+                  : currentSongIds.toList());
+      final queueIndex = resolvedQueueSongIds.indexOf(songId);
+      replaceNowPlayingQueueAndPlayIndex(
+        ref: state.ref,
+        snapshot: snapshot,
+        i18n: state.context.smPlayerI18n,
+        songIds: resolvedQueueSongIds,
+        queueIndex: queueIndex,
+      );
+    },
   );
 }
 
@@ -61,21 +71,13 @@ bool _sameSongIdsForArtistsPage(List<int> left, List<int> right) {
 
 void _playNextForArtistsPage(_ArtistsPageState state, int songId) {
   final snapshot = state.ref.read(libraryContentDataProvider).value!;
-  final previousSongIds = currentNowPlayingSongIds(state.ref, snapshot);
-  final activeIndex = currentQueueIndexForPlaybackOccurrence(
-    state.ref.read(mediaControlControllerProvider).state,
-    previousSongIds,
-  );
-  final nextSongIds = previousSongIds.toList()..insert(activeIndex + 1, songId);
-  setNowPlayingQueue(state.ref, nextSongIds);
-  final songsById = {for (final song in snapshot.songs) song.id: song};
-  showPlayNextUndoNotification(
+  playSongNextWithUndo(
     context: state.context,
+    ref: state.ref,
     i18n: state.context.smPlayerI18n,
-    songTitle: songsById[songId]!.title,
-    onUndo: () {
-      setNowPlayingQueue(state.ref, previousSongIds);
-    },
+    persistedSongIds: snapshot.nowPlaying.songIds,
+    songId: songId,
+    songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
   );
 }
 
@@ -96,37 +98,50 @@ void _playShuffledSongIdsForArtistsPage(
   String? albumName,
 }) {
   if (artistName != null || albumName != null) {
+    final source = state.ref.read(selectedLibraryDataSourceProvider);
     unawaited(
-      runMusicShareAction(state.context, () async {
-        final i18n = state.context.smPlayerI18n;
-        final ids = await state.ref
-            .read(selectedLibraryDataSourceProvider)
-            .selectSongIds(
-              LibrarySelectionRequest(
-                artistName != null
-                    ? LibrarySelectionKind.currentArtist
-                    : LibrarySelectionKind.currentAlbum,
-                artists:
-                    artistName == null
-                        ? const []
-                        : [
-                          artistName == i18n.t('common.artistUnknown')
-                              ? ''
-                              : artistName,
-                        ],
-                album:
-                    albumName == i18n.t('common.albumUnknown')
-                        ? ''
-                        : albumName ?? '',
-              ),
+      runMusicShareAction(
+        state.context,
+        showLoading: source.source.deviceId != 'local',
+        () async {
+          final i18n = state.context.smPlayerI18n;
+          final ids = await source.selectSongIds(
+            LibrarySelectionRequest(
+              artistName != null
+                  ? LibrarySelectionKind.currentArtist
+                  : LibrarySelectionKind.currentAlbum,
+              artists:
+                  artistName == null
+                      ? const []
+                      : [
+                        artistName == i18n.t('common.artistUnknown')
+                            ? ''
+                            : artistName,
+                      ],
+              album:
+                  albumName == i18n.t('common.albumUnknown')
+                      ? ''
+                      : albumName ?? '',
+            ),
+          );
+          if (!state.mounted ||
+              state.ref.read(selectedLibraryDataSourceProvider).source !=
+                  source.source)
+            return;
+          if (ids.isEmpty) {
+            showAppNotification(
+              context: state.context,
+              message: i18n.t('random.noPlayableSongs'),
             );
-        if (!state.mounted) return;
-        if (artistName != null)
-          await recordRecentArtistPlayback(state.ref, artistName);
-        if (albumName != null)
-          await recordRecentAlbumPlayback(state.ref, albumName);
-        state._playSongIds(ids);
-      }),
+            return;
+          }
+          if (artistName != null)
+            await recordRecentArtistPlayback(state.ref, artistName);
+          if (albumName != null)
+            await recordRecentAlbumPlayback(state.ref, albumName);
+          if (state.mounted) state._playSongIds(ids);
+        },
+      ),
     );
     return;
   }

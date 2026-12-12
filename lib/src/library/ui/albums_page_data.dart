@@ -142,23 +142,26 @@ final _albumSearchSuggestionsProvider = Provider.autoDispose
     });
 
 extension _AlbumSummaryActions on _AlbumsPageState {
-  Future<AlbumView> _loadAlbumSummary(AlbumView album) async {
-    final query = album.collectionQuery;
+  Future<void> _playAlbumSummary(AlbumView album, {bool shuffle = false}) {
     final source = ref.read(selectedLibraryDataSourceProvider);
-    final results = await Future.wait([
-      source.query(query.withPage(limit: 1)),
-      source.resolveSongIds(query),
-    ]);
-    final page = results[0] as LibraryContentData;
-    return album.withSongs(page.songs, ids: results[1] as List<int>);
-  }
-
-  Future<void> _playAlbumSummary(AlbumView album) async {
-    final ids = await ref
-        .read(selectedLibraryDataSourceProvider)
-        .resolveSongIds(album.collectionQuery);
-    if (!mounted) return;
-    await recordRecentAlbumPlayback(ref, album.name);
-    await _playSongIds(ids);
+    return runMusicShareAction(
+      context,
+      showLoading: source.source.deviceId != 'local',
+      () async {
+        final ids = await source.resolveSongIds(album.collectionQuery);
+        if (!mounted ||
+            ref.read(selectedLibraryDataSourceProvider).source != source.source)
+          return;
+        if (ids.isEmpty) {
+          showAppNotification(
+            context: context,
+            message: context.smPlayerI18n.t('random.noPlayableSongs'),
+          );
+          return;
+        }
+        await recordRecentAlbumPlayback(ref, album.name);
+        if (mounted) await _playSongIds(ids, shuffle: shuffle);
+      },
+    );
   }
 }

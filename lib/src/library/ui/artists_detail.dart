@@ -222,18 +222,41 @@ class _ArtistsDetail extends ConsumerWidget {
                             isPlaying: isPlaying,
                             onPlaySongs: () {
                               if (album.unknownArtistGroup case final group?) {
+                                final source = ref.read(
+                                  selectedLibraryDataSourceProvider,
+                                );
                                 unawaited(
-                                  runMusicShareAction(context, () async {
-                                    final ids = await ref
-                                        .read(selectedLibraryDataSourceProvider)
-                                        .resolveSongIds(
-                                          LibraryDataQuery(
-                                            LibraryQueryKind.album,
-                                            unknownAlbumArtistGroups: [group],
+                                  runMusicShareAction(
+                                    context,
+                                    showLoading:
+                                        source.source.deviceId != 'local',
+                                    () async {
+                                      final ids = await source.resolveSongIds(
+                                        LibraryDataQuery(
+                                          LibraryQueryKind.album,
+                                          unknownAlbumArtistGroups: [group],
+                                        ),
+                                      );
+                                      if (!context.mounted ||
+                                          ref
+                                                  .read(
+                                                    selectedLibraryDataSourceProvider,
+                                                  )
+                                                  .source !=
+                                              source.source)
+                                        return;
+                                      if (ids.isEmpty) {
+                                        showAppNotification(
+                                          context: context,
+                                          message: i18n.t(
+                                            'random.noPlayableSongs',
                                           ),
                                         );
-                                    if (context.mounted) onPlaySongs(ids);
-                                  }),
+                                        return;
+                                      }
+                                      onPlaySongs(ids);
+                                    },
+                                  ),
                                 );
                                 return;
                               }

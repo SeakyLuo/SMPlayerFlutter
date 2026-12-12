@@ -845,7 +845,8 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
     await showMenuFlyout(
       buttonContext,
       avoidPlayerBar: false,
-      items: item.submenu,
+      items: const [],
+      loadItems: () => loadAddToMenuItems(buttonContext, item),
     );
   }
 
@@ -880,145 +881,124 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
               ),
             )
             .toList();
-    List<MenuFlyoutItem> buildItems(String? preferenceLevel) {
-      return buildMusicMenuFlyoutItems(
-        i18n: i18n,
-        songId: song.id,
-        songTitle: song.title,
-        isFavorite: song.favorite,
-        isCurrentTrack: song.id == currentTrackId,
-        isPlaying: isPlaying,
-        currentTrackId: currentTrackId,
-        nowPlayingSongIds: songIds,
-        currentPlaylistName: i18n.t('common.nowPlaying'),
-        excludePlaylistName: '',
-        defaultPlaylistName: song.title,
-        songPath: song.path,
-        playlists: playlists,
-        folders: menuFolders,
-        showRemove: true,
-        showSeeAlbum: false,
-        keepViewActionsOpen: false,
-        preferenceLevel: preferenceLevel,
-        onUndoPreference:
-            preferenceLevel == null
-                ? null
-                : () {
-                  onUndoPreference(song.id);
-                },
-        onPlay: () {
-          onPlayTrack(song, songIds, queueIndex);
-        },
-        onTogglePlayPause: onTogglePlayPause,
-        onPlayNext: null,
-        onAddToNowPlaying: () {
-          onAddToNowPlaying(song);
-        },
-        onCreatePlaylist: () {
-          onCreatePlaylist(_nextPlaylistName(song.title), [song.id]);
-        },
-        onCreatePlaylistWithName: (name) {
-          onCreatePlaylist(name, [song.id]);
-        },
-        onAddToPlaylist: (playlistId) {
-          onAddToPlaylist(playlistId, [song.id]);
-        },
-        onRemove: () {
-          onRemove(songIds, queueIndex);
-          showUndoableNotification(
-            context: context,
-            i18n: i18n,
-            message: i18n.t('notification.removedFrom', {
-              'title': song.title,
-              'target': i18n.t('common.nowPlaying'),
-            }),
-            onUndo:
-                () => onReplaceQueue(
-                  insertImmersiveModeQueueSongs(
-                    currentQueueSongIds(),
-                    queueIndex,
-                    [song.id],
-                  ),
+    final items = buildMusicMenuFlyoutItems(
+      i18n: i18n,
+      songId: song.id,
+      songTitle: song.title,
+      isFavorite: song.favorite,
+      isCurrentTrack: song.id == currentTrackId,
+      isPlaying: isPlaying,
+      currentTrackId: currentTrackId,
+      nowPlayingSongIds: songIds,
+      currentPlaylistName: i18n.t('common.nowPlaying'),
+      excludePlaylistName: '',
+      defaultPlaylistName: song.title,
+      songPath: song.path,
+      playlists: playlists,
+      folders: menuFolders,
+      showRemove: true,
+      showSeeAlbum: false,
+      keepViewActionsOpen: false,
+      loadPreferenceLevel: () => onGetPreferenceLevel(song.id),
+      onUndoPreference: () => onUndoPreference(song.id),
+      onPlay: () {
+        onPlayTrack(song, songIds, queueIndex);
+      },
+      onTogglePlayPause: onTogglePlayPause,
+      onPlayNext: null,
+      onAddToNowPlaying: () {
+        onAddToNowPlaying(song);
+      },
+      onCreatePlaylist: () {
+        onCreatePlaylist(_nextPlaylistName(song.title), [song.id]);
+      },
+      onCreatePlaylistWithName: (name) {
+        onCreatePlaylist(name, [song.id]);
+      },
+      onAddToPlaylist: (playlistId) {
+        onAddToPlaylist(playlistId, [song.id]);
+      },
+      onRemove: () {
+        onRemove(songIds, queueIndex);
+        showUndoableNotification(
+          context: context,
+          i18n: i18n,
+          message: i18n.t('notification.removedFrom', {
+            'title': song.title,
+            'target': i18n.t('common.nowPlaying'),
+          }),
+          onUndo:
+              () => onReplaceQueue(
+                insertImmersiveModeQueueSongs(
+                  currentQueueSongIds(),
+                  queueIndex,
+                  [song.id],
                 ),
-          );
-        },
-        onSelect: () {
-          selection.replaceSelection({queueIndex});
-          onSelectionChanged();
-        },
-        onToggleFavorite: () {
-          final nextFavorite = !song.favorite;
-          onToggleFavorite([song.id], nextFavorite);
-          showUndoableNotification(
-            context: context,
-            i18n: i18n,
-            message: i18n.t(
-              nextFavorite
-                  ? 'notification.songAddedTo'
-                  : 'notification.removedFrom',
-              {'title': song.title, 'target': i18n.t('common.myFavorites')},
-            ),
-            onUndo: () => onToggleFavorite([song.id], song.favorite),
-          );
-        },
-        onSetPreference: (level) {
-          onSetPreference(song.id, song.title, level);
-        },
-        onDelete: () {
-          onDeleteSongFromDisk(song);
-        },
-        onMoveToFolder: (folderPath) {
-          onMoveSongToFolder(song, folderPath);
-        },
-        onSeeArtist: () {
-          context.go(
-            '/artists?artist=${Uri.encodeComponent(_primaryArtist(song, i18n))}',
-          );
-          onClose();
-        },
-        onSeeAlbum: () {
-          context.go(
-            '/albums?album=${Uri.encodeComponent(_displayAlbum(song, i18n))}',
-          );
-          onClose();
-        },
-        onSeeMusicInfo: () {
-          onOpenSongDialog(SongDialogMode.properties);
-        },
-        onSeeLyrics: () {
-          onOpenSongDialog(SongDialogMode.lyrics);
-        },
-        onSeeAlbumArt: () {
-          onOpenSongDialog(SongDialogMode.albumArt);
-        },
-        onLocateLocal:
-            widget.onLocateSong == null
-                ? null
-                : () => widget.onLocateSong!(song.id),
-        onSeeLocal: () {
-          onRevealSong(song.path);
-        },
-      );
-    }
-
-    final itemsNotifier = ValueNotifier<List<MenuFlyoutItem>>(buildItems(null));
-    var menuClosed = false;
-    unawaited(
-      onGetPreferenceLevel(song.id).then((preferenceLevel) {
-        if (!menuClosed) {
-          itemsNotifier.value = buildItems(preferenceLevel);
-        }
-      }),
+              ),
+        );
+      },
+      onSelect: () {
+        selection.replaceSelection({queueIndex});
+        onSelectionChanged();
+      },
+      onToggleFavorite: () {
+        final nextFavorite = !song.favorite;
+        onToggleFavorite([song.id], nextFavorite);
+        showUndoableNotification(
+          context: context,
+          i18n: i18n,
+          message: i18n.t(
+            nextFavorite
+                ? 'notification.songAddedTo'
+                : 'notification.removedFrom',
+            {'title': song.title, 'target': i18n.t('common.myFavorites')},
+          ),
+          onUndo: () => onToggleFavorite([song.id], song.favorite),
+        );
+      },
+      onSetPreference: (level) => onSetPreference(song.id, song.title, level),
+      onDelete: () {
+        onDeleteSongFromDisk(song);
+      },
+      onMoveToFolder: (folderPath) {
+        onMoveSongToFolder(song, folderPath);
+      },
+      onSeeArtist: () {
+        context.go(
+          '/artists?artist=${Uri.encodeComponent(_primaryArtist(song, i18n))}',
+        );
+        onClose();
+      },
+      onSeeAlbum: () {
+        context.go(
+          '/albums?album=${Uri.encodeComponent(_displayAlbum(song, i18n))}',
+        );
+        onClose();
+      },
+      onSeeMusicInfo: () {
+        onOpenSongDialog(SongDialogMode.properties);
+      },
+      onSeeLyrics: () {
+        onOpenSongDialog(SongDialogMode.lyrics);
+      },
+      onSeeAlbumArt: () {
+        onOpenSongDialog(SongDialogMode.albumArt);
+      },
+      onLocateLocal:
+          widget.onLocateSong == null
+              ? null
+              : () => widget.onLocateSong!(song.id),
+      onSeeLocal: () {
+        onRevealSong(song.path);
+      },
     );
+
     await showMenuFlyout(
       context,
       position: position,
       avoidPlayerBar: false,
-      items: itemsNotifier.value,
-      itemsListenable: itemsNotifier,
+      items: items,
     );
-    menuClosed = true;
-    itemsNotifier.dispose();
   }
 }
 

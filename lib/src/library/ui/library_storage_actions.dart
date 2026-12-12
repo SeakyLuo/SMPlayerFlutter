@@ -52,11 +52,17 @@ class LibraryStorageActions {
         deletedIds.isEmpty && deletedPaths.isEmpty
             ? null
             : _loadedRecent(change.source);
-    final removedSongs = recent?.removeDeletedSongs(deletedIds, deletedPaths);
+    final removedSongs = recent?.removeDeletedSongs(
+      deletedIds,
+      deletedPaths,
+      played: container.read(recentSongsProvider),
+    );
     if (change.overwrittenSongPaths.isNotEmpty) {
-      _loadedRecent(
-        change.source,
-      )?.removeDeletedSongs(const {}, change.overwrittenSongPaths);
+      _loadedRecent(change.source)?.removeDeletedSongs(
+        const {},
+        change.overwrittenSongPaths,
+        played: container.read(recentSongsProvider),
+      );
     }
     invalidate(undo: false);
     return LibraryStorageChange(
@@ -70,6 +76,7 @@ class LibraryStorageActions {
             recentSongs: removedSongs.recentSongs,
             recentQueueSongs: removedSongs.recentQueueSongs,
             recentBrowseSongs: removedSongs.recentBrowseSongs,
+            played: container.read(recentSongsProvider),
           );
         }
         invalidate(undo: true);

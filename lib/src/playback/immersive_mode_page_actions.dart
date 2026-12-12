@@ -1,6 +1,45 @@
 part of 'immersive_mode_page.dart';
 
 extension _ImmersiveModePageActions on _ImmersiveModePageState {
+  VoidCallback? _songDetailAction(
+    LibrarySong? song,
+    SmPlayerShellActions? shellActions, {
+    required bool artist,
+  }) {
+    final exit = shellActions?.onExitImmersiveMode;
+    final navigate = shellActions?.onNavigate;
+    if (song == null || exit == null || navigate == null) return null;
+    return () => runMusicShareAction(context, () async {
+      if (_isExiting) return;
+      final i18n = context.smPlayerI18n;
+      final location =
+          artist
+              ? Uri(
+                path: '/artists',
+                queryParameters: {
+                  'artist': primaryImmersiveModeArtist(song, i18n),
+                },
+              ).toString()
+              : albumDetailLocation(
+                displayImmersiveModeAlbum(song, i18n),
+                unknownArtistGroup:
+                    song.album.trim().isEmpty
+                        ? _unknownAlbumArtistGroup(song)
+                        : null,
+              );
+      final share = ref.read(musicShareProvider);
+      final device = song.source.deviceId;
+      if (device != share.selectedSource) {
+        await withAppLoadingNotification(
+          i18n.t('nowPlaying.loading'),
+          () => share.selectSource(device),
+        );
+      }
+      if (!mounted || _isExiting) return;
+      _exitImmersiveMode(shellActions, onExitStarted: () => navigate(location));
+    });
+  }
+
   Future<void> _showMoreMenu(
     BuildContext buttonContext,
     LibrarySong? currentSong,
@@ -64,9 +103,7 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
               ? null
               : () => _getSongPreferenceLevel(currentSong.id),
       onAddToNowPlaying:
-          currentSong == null
-              ? null
-              : () => _addSongToNowPlaying(currentSong, queueSongIds),
+          currentSong == null ? null : () => _addSongToNowPlaying(currentSong),
       onCreatePlaylist:
           currentSong == null
               ? null
@@ -82,17 +119,12 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
       onUndoPreference:
           currentSong == null
               ? null
-              : () {
-                unawaited(_undoSongPreference(currentSong.id));
-              },
+              : () => _undoSongPreference(currentSong.id),
       onSetPreference:
           currentSong == null
               ? null
-              : (level) {
-                unawaited(
+              : (level) =>
                   _setSongPreference(currentSong.id, currentSong.title, level),
-                );
-              },
       onPlayArtist:
           currentSong == null
               ? null
@@ -101,36 +133,8 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
           currentSong == null
               ? null
               : () => _playAlbum(currentSong, snapshot.songs),
-      onSeeArtist:
-          currentSong == null ||
-                  shellActions?.onExitImmersiveMode == null ||
-                  shellActions?.onNavigate == null
-              ? null
-              : () {
-                final artist = primaryImmersiveModeArtist(
-                  currentSong,
-                  context.smPlayerI18n,
-                );
-                shellActions!.onExitImmersiveMode!();
-                shellActions.onNavigate!(
-                  '/artists?artist=${Uri.encodeQueryComponent(artist)}',
-                );
-              },
-      onSeeAlbum:
-          currentSong == null ||
-                  shellActions?.onExitImmersiveMode == null ||
-                  shellActions?.onNavigate == null
-              ? null
-              : () {
-                final album = displayImmersiveModeAlbum(
-                  currentSong,
-                  context.smPlayerI18n,
-                );
-                shellActions!.onExitImmersiveMode!();
-                shellActions.onNavigate!(
-                  '/albums?album=${Uri.encodeQueryComponent(album)}',
-                );
-              },
+      onSeeArtist: _songDetailAction(currentSong, shellActions, artist: true),
+      onSeeAlbum: _songDetailAction(currentSong, shellActions, artist: false),
       onSeeMusicInfo:
           currentSong == null
               ? null
@@ -187,14 +191,16 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
   void _playQueueTrack(
     LibrarySong song,
     List<int> queueSongIds,
-    int queueIndex,
-  ) {
+    int queueIndex, {
+    bool forward = true,
+  }) {
     replaceNowPlayingQueueAndPlayIndex(
       ref: ref,
       snapshot: ref.read(libraryContentDataProvider).value!,
       i18n: context.smPlayerI18n,
       songIds: queueSongIds,
       queueIndex: queueIndex,
+      forward: forward,
     );
   }
 
@@ -250,91 +256,125 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
     );
   }
 
-  bool _playNextFromQueue(List<LibrarySong> queueSongs) {
-    return _playQueueDirection(queueSongs, forward: true);
+  bool _playNextFromQueue(List<int> songIds) {
+    return _playQueueDirection(songIds, forward: true);
   }
 
-  bool _togglePlayPauseFromQueue(List<LibrarySong> queueSongs) {
+  bool _togglePlayPauseFromQueue(List<int> songIds) {
     final controller = ref.read(mediaControlControllerProvider);
     if (controller.state.track.id != null) {
       controller.onTogglePlayPause();
       return true;
     }
-    if (queueSongs.isEmpty) {
+    if (songIds.isEmpty) {
       return false;
     }
-    _playQueueTrack(
-      queueSongs.first,
-      queueSongs.map((song) => song.id).toList(),
-      0,
-    );
+    _playExistingQueueIndex(songIds, 0);
     return true;
   }
 
-  bool _playPreviousFromQueue(
-    List<LibrarySong> queueSongs, {
-    bool forcePrevious = false,
-  }) {
-    if (queueSongs.isEmpty) {
+  bool _playPreviousFromQueue(List<int> songIds, {bool forcePrevious = false}) {
+    if (songIds.isEmpty) {
       return false;
     }
     final controller = ref.read(mediaControlControllerProvider);
     if (!forcePrevious &&
         shouldRestartCurrentTrackForPrevious(
           progressSeconds: controller.state.progressSeconds,
-          queueLength: queueSongs.length,
+          queueLength: songIds.length,
           restartAfterThresholdEnabled:
               smPlayerGlobalSettingsSnapshot.previousButtonRestartsTrack,
         )) {
       controller.onSeek(0);
       return true;
     }
-    return _playQueueDirection(queueSongs, forward: false);
+    return _playQueueDirection(songIds, forward: false);
   }
 
-  bool _playQueueDirection(
-    List<LibrarySong> queueSongs, {
-    required bool forward,
-  }) {
-    if (queueSongs.isEmpty) {
-      return false;
-    }
-
-    final controller = ref.read(mediaControlControllerProvider);
-    final nextIndex = nextQueueIndexForPlayback(
-      queueLength: queueSongs.length,
-      currentIndex: _currentQueueIndex(queueSongs, controller.state),
-      mode: controller.state.mode,
-      forward: forward,
-      automatic: false,
-    );
+  bool _playQueueDirection(List<int> songIds, {required bool forward}) {
+    final nextIndex = _directionIndex(songIds, forward);
     if (nextIndex == null) {
       return false;
     }
 
-    _playQueueTrack(
-      queueSongs[nextIndex],
-      queueSongs.map((song) => song.id).toList(),
-      nextIndex,
-    );
+    _playExistingQueueIndex(songIds, nextIndex, forward: forward);
     return true;
   }
 
-  int _currentQueueIndex(
-    List<LibrarySong> queueSongs,
-    MediaControlState mediaControlState,
-  ) {
-    final selectedQueueIndex = mediaControlState.selectedQueueIndex;
-    if (selectedQueueIndex != null &&
-        selectedQueueIndex >= 0 &&
-        selectedQueueIndex < queueSongs.length) {
-      return selectedQueueIndex;
+  int? _directionIndex(List<int> songIds, bool forward) {
+    if (songIds.isEmpty) {
+      return null;
     }
 
-    final trackIndex = queueSongs.indexWhere(
-      (song) => song.id == mediaControlState.track.id,
+    final controller = ref.read(mediaControlControllerProvider);
+    final snapshot = ref.read(libraryContentDataProvider).requireValue;
+    return nextPlayableQueueIndex(
+      songIds: songIds,
+      songs: snapshot.songs,
+      currentIndex: currentPlaybackQueueIndex(
+        songIds,
+        controller.state.track.id,
+        controller.state.selectedQueueIndex ?? -1,
+      ),
+      mode: controller.state.mode,
+      forward: forward,
+      automatic: false,
     );
-    return trackIndex == -1 ? 0 : trackIndex;
+  }
+
+  ResolveVinylSwipe _prepareVinylSwipe(
+    List<int> ids,
+    List<LibrarySong> songs,
+    Map<int, LibrarySong> songsById,
+    MediaControlState state,
+  ) {
+    final key = (
+      ids,
+      songs,
+      state.track.id,
+      state.selectedQueueIndex,
+      state.mode,
+    );
+    if (_vinylQueueKey != key) {
+      final previous = _resolveVinylSwipe(ids, songsById, false);
+      final next = _resolveVinylSwipe(ids, songsById, true);
+      _preparedVinylSwipe = (forward) => forward ? next : previous;
+      _vinylQueueKey = key;
+    }
+    return _preparedVinylSwipe;
+  }
+
+  VinylSwipeTarget? _resolveVinylSwipe(
+    List<int> ids,
+    Map<int, LibrarySong> songs,
+    bool forward,
+  ) {
+    final index = _directionIndex(ids, forward);
+    if (index == null) return null;
+    final id = ids[index];
+    return (
+      songId: id,
+      artworkPath: songs[id]?.thumbnailPath ?? '',
+      play:
+          () async =>
+              await _playExistingQueueIndex(ids, index, forward: forward) ==
+              QueuePlayResult.played,
+    );
+  }
+
+  Future<QueuePlayResult> _playExistingQueueIndex(
+    List<int> songIds,
+    int queueIndex, {
+    bool forward = true,
+  }) {
+    return playQueueIndex(
+      ref: ref,
+      snapshot: ref.read(libraryContentDataProvider).requireValue,
+      i18n: context.smPlayerI18n,
+      songIds: songIds,
+      queueIndex: queueIndex,
+      forward: forward,
+    );
   }
 
   void _replaceQueue(List<int> songIds) {
@@ -487,24 +527,14 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
     await setSongsFavoriteFromControl(ref, songIds, favorite);
   }
 
-  void _addSongToNowPlaying(LibrarySong song, List<int> queueSongIds) {
-    final insertedIndex = queueSongIds.length;
-    _replaceQueue([...queueSongIds, song.id]);
-    _showUndo(
-      context.smPlayerI18n.t('notification.songAddedTo', {
-        'title': song.title,
-        'target': context.smPlayerI18n.t('common.nowPlaying'),
-      }),
-      () {
-        final current =
-            ref
-                .read(libraryContentDataProvider)
-                .valueOrNull
-                ?.nowPlaying
-                .songIds ??
-            queueSongIds;
-        _replaceQueue(removePlaybackQueueRange(current, insertedIndex, 1));
-      },
+  void _addSongToNowPlaying(LibrarySong song) {
+    unawaited(
+      addSongsToNowPlayingWithUndo(
+        context: context,
+        ref: ref,
+        i18n: context.smPlayerI18n,
+        songIds: [song.id],
+      ),
     );
   }
 
@@ -554,15 +584,6 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
       _isPlaylistOpen = false;
       _dialogMode = mode;
     });
-  }
-
-  void _showUndo(String message, FutureOr<void> Function() action) {
-    showUndoableNotification(
-      context: context,
-      i18n: context.smPlayerI18n,
-      message: message,
-      onUndo: action,
-    );
   }
 
   List<LibraryPlaylist> _effectivePlaylists(List<LibraryPlaylist> playlists) {
@@ -700,4 +721,13 @@ List<int> _movePlaybackQueueSong(
     current,
   );
   return nextSongIds;
+}
+
+String _unknownAlbumArtistGroup(LibrarySong song) {
+  // Match the album query's distinct, sorted MusicArtist names and legacy tag.
+  final artists =
+      song.artists.where((name) => name.isNotEmpty).toSet().toList()..sort();
+  return jsonEncode(
+    artists.isNotEmpty ? artists : [if (song.artist.isNotEmpty) song.artist],
+  );
 }

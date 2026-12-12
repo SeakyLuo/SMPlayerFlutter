@@ -81,15 +81,21 @@ extension _PlaylistsPageDragActions on _PlaylistsPageState {
   }
 
   Future<void> _persistPlaylistOrder(List<int> playlistIds) async {
-    await runMusicShareAction(context, () async {
-      try {
-        await ref.read(libraryRepositoryProvider).reorderPlaylists(playlistIds);
-        setLibraryPlaylistOrder(ref, playlistIds);
-      } catch (_) {
-        if (mounted) _updateState(() => _committedPlaylistIds = null);
-        rethrow;
-      }
-    });
+    await runMusicShareAction(
+      context,
+      showLoading: playlistIds.any((id) => id < 0),
+      () async {
+        try {
+          await ref
+              .read(libraryRepositoryProvider)
+              .reorderPlaylists(playlistIds);
+          setLibraryPlaylistOrder(ref, playlistIds);
+        } catch (_) {
+          if (mounted) _updateState(() => _committedPlaylistIds = null);
+          rethrow;
+        }
+      },
+    );
   }
 
   void _clearPlaylistDrag() {

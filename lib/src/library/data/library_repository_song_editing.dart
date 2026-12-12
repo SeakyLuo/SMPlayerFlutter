@@ -3,18 +3,39 @@ part of 'library_repository.dart';
 mixin _LibraryRepositorySongEditing on _LibraryDataSources {
   Future<List<LibrarySong>> getLibrarySongs({required List<int> songIds});
   void _invalidateLyricsCache(Iterable<int> songIds);
+  Future<SongFileRelocation> renameLocalSongFile(LibrarySong song, String name);
+  Future<void> undoSharedSongRelocation(SongFileRelocation result);
 
   Future<SongPropertiesSnapshot> getSongProperties(int songId) async {
     final song = (await getLibrarySongs(songIds: [songId])).single;
     return dataSource(song.source).getProperty(song);
   }
 
-  Future<void> updateSongProperties(
+  Future<SongFileRelocation?> updateSongProperties(
     int songId,
-    SongPropertiesUpdate update,
-  ) async {
+    SongPropertiesUpdate? update, {
+    String? fileName,
+  }) async {
     final song = (await getLibrarySongs(songIds: [songId])).single;
-    await dataSource(song.source).updateProperty(song, update);
+    final relocation =
+        fileName != null && p.basenameWithoutExtension(song.path) != fileName
+            ? await renameLocalSongFile(song, fileName)
+            : null;
+    try {
+      if (update != null) {
+        await dataSource(song.source).updateProperty(
+          relocation == null
+              ? song
+              : song.copyWith(path: relocation.paths.first.$2),
+          update,
+        );
+      }
+    } catch (_) {
+      if (relocation != null) await undoSharedSongRelocation(relocation);
+      rethrow;
+    }
+    if (relocation != null) activeMusicShareAccess?.localDataChanged('library');
+    return relocation;
   }
 
   Future<void> updateSongPlayCount(int songId, int playCount) async {

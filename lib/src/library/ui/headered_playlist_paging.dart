@@ -50,31 +50,36 @@ extension _HeaderedPlaylistPaging on _HeaderedPlaylistControlState {
     List<int> loadedIds, {
     required bool reverse,
   }) async {
-    await runMusicShareAction(context, () async {
-      final query = _effectiveQuery;
-      final source =
-          query?.kind == LibraryQueryKind.queue
-              ? 'local'
-              : ref.read(selectedLibraryDataSourceProvider).source.deviceId;
-      final ids = await _scopeIds(loadedIds);
-      if (!mounted ||
-          query != _effectiveQuery ||
-          source !=
-              (_effectiveQuery?.kind == LibraryQueryKind.queue
-                  ? 'local'
-                  : ref
-                      .read(selectedLibraryDataSourceProvider)
-                      .source
-                      .deviceId))
-        return;
-      _updateState(() {
-        if (reverse) {
-          _selection.reverseSelection(ids);
-        } else {
-          _selection.selectAll(ids);
-        }
-      });
-    });
+    final query = _effectiveQuery;
+    final source =
+        query?.kind == LibraryQueryKind.queue
+            ? 'local'
+            : ref.read(selectedLibraryDataSourceProvider).source.deviceId;
+    await runMusicShareAction(
+      context,
+      showLoading: query != null && source != 'local',
+      () async {
+        final ids = await _scopeIds(loadedIds);
+        if (!mounted ||
+            !_selection.multiSelect ||
+            query != _effectiveQuery ||
+            source !=
+                (_effectiveQuery?.kind == LibraryQueryKind.queue
+                    ? 'local'
+                    : ref
+                        .read(selectedLibraryDataSourceProvider)
+                        .source
+                        .deviceId))
+          return;
+        _updateState(() {
+          if (reverse) {
+            _selection.reverseSelection(ids);
+          } else {
+            _selection.selectAll(ids);
+          }
+        });
+      },
+    );
   }
 
   void _requestWindow(int index) {

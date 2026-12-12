@@ -10,12 +10,6 @@ extension _HeaderedPlaylistControlSongMenu on _HeaderedPlaylistControlState {
     List<int> queueSongIds,
   ) async {
     final snapshot = ref.read(libraryContentDataProvider).value!;
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('song', '${song.id}');
-    if (!context.mounted) {
-      return;
-    }
     final folders = _menuFolders(snapshot.folders);
     final playlists = _effectivePlaylists(
       ref.read(currentLibraryPlaylistsProvider),
@@ -117,15 +111,14 @@ extension _HeaderedPlaylistControlSongMenu on _HeaderedPlaylistControlState {
               .read(libraryRepositoryProvider)
               .addPreferenceItem('song', '${song.id}', song.title, level);
         },
-        preferenceLevel: preferenceLevel,
+        loadPreferenceLevel:
+            () => ref
+                .read(libraryRepositoryProvider)
+                .getPreferenceLevel('song', '${song.id}'),
         onUndoPreference:
-            preferenceLevel == null
-                ? null
-                : () async {
-                  await ref
-                      .read(libraryRepositoryProvider)
-                      .removePreferenceItem('song', '${song.id}');
-                },
+            () => ref
+                .read(libraryRepositoryProvider)
+                .removePreferenceItem('song', '${song.id}'),
         onDelete: () {
           unawaited(
             requestDeleteSongFromDisk(
@@ -156,13 +149,13 @@ extension _HeaderedPlaylistControlSongMenu on _HeaderedPlaylistControlState {
           widget.onAlbumClick?.call(song_display.displayAlbum(song, i18n));
         },
         onSeeMusicInfo: () {
-          _openMusicDialog(song, SongDialogMode.properties, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.properties);
         },
         onSeeLyrics: () {
-          _openMusicDialog(song, SongDialogMode.lyrics, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.lyrics);
         },
         onSeeAlbumArt: () {
-          _openMusicDialog(song, SongDialogMode.albumArt, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.albumArt);
         },
         onLocateLocal: () => locateSongInLocal(context, song.id),
         onSeeLocal: () {

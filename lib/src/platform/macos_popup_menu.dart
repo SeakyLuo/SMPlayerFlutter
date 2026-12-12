@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../app/undoable_notification.dart';
 import '../library/ui/menu_flyout.dart';
+import '../remote/music_source_selector.dart';
 
 const _popupMenuChannel = MethodChannel('smplayer_flutter/macos_popup_menu');
 
@@ -16,6 +18,9 @@ Future<double> attachMacosMiniToolbar({
     'right': right,
   }))!;
 }
+
+Future<void> setMacosMiniToolbarVisible(bool visible) =>
+    _popupMenuChannel.invokeMethod<void>('setMiniToolbarVisible', visible);
 
 Future<void> detachMacosMiniToolbar() =>
     _popupMenuChannel.invokeMethod<void>('detachMiniToolbar');
@@ -50,10 +55,23 @@ Future<void> showMacosPopupMenu(
   });
   if (selection == null || !context.mounted) return;
   final item = actions[selection];
-  final onPressedWithContext = item.onPressedWithContext;
-  if (onPressedWithContext != null) {
-    await onPressedWithContext(context);
-  } else {
-    await item.onPressed?.call();
+  final dismissLoading =
+      item.keepOpen && item.pendingText != null
+          ? showAppLoadingNotification(item.pendingText!)
+          : null;
+  try {
+    await runMusicShareAction(
+      context,
+      failureMessageKey: 'song.updateFailed',
+      () async {
+        if (item.onPressedWithContext case final onPressed?) {
+          await onPressed(context);
+        } else {
+          await item.onPressed?.call();
+        }
+      },
+    );
+  } finally {
+    dismissLoading?.call();
   }
 }

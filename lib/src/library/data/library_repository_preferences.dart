@@ -2,7 +2,6 @@ part of 'library_repository.dart';
 
 mixin _LibraryRepositoryPreferences on _LibraryDataSources {
   Future<File> _resolveDatabaseFile();
-  Future<List<LibrarySong>> getLibrarySongs({required List<int> songIds});
   static final _locations = <int, (RemoteLibrarySource, int)>{};
 
   void forgetRemotePreferences(String device) {
@@ -19,7 +18,12 @@ mixin _LibraryRepositoryPreferences on _LibraryDataSources {
     String? selection,
   ) async {
     if (type == 'song') {
-      final song = (await getLibrarySongs(songIds: [int.parse(itemId)])).single;
+      final databaseFile = await _resolveDatabaseFile();
+      final song =
+          (await const LibrarySnapshotService().readSongs(
+            databaseFile.path,
+            songIds: [int.parse(itemId)],
+          )).single;
       return (
         song.source,
         song.source is RemoteLibrarySource

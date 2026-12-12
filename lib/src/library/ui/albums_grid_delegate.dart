@@ -30,43 +30,45 @@ class _AlbumsLoadingGrid extends StatelessWidget {
       liveRegion: true,
       label: context.maybeSmPlayerI18n?.t('nowPlaying.loading'),
       child: IgnorePointer(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final rowHeight = _mobileAlbumRowHeight(
-              constraints.maxWidth,
-              columns,
-            );
-            return GridView.builder(
-              primary: false,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: _albumMobileGridPadding,
-              gridDelegate: _mobileAlbumGridDelegate(columns, rowHeight),
-              itemCount: (constraints.maxHeight / rowHeight).ceil() * columns,
-              itemBuilder:
-                  (_, _) => const Padding(
-                    padding: EdgeInsets.all(7),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AspectRatio(
-                          aspectRatio: 1,
-                          child: SmPlayerSkeletonBlock(height: 1, radius: 8),
-                        ),
-                        SizedBox(height: 16),
-                        FractionallySizedBox(
-                          widthFactor: 0.72,
-                          child: SmPlayerSkeletonBlock(height: 14),
-                        ),
-                        SizedBox(height: 9),
-                        FractionallySizedBox(
-                          widthFactor: 0.48,
-                          child: SmPlayerSkeletonBlock(height: 10),
-                        ),
-                      ],
+        child: SmPlayerSkeletonShimmer(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final rowHeight = _mobileAlbumRowHeight(
+                constraints.maxWidth,
+                columns,
+              );
+              return GridView.builder(
+                primary: false,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: _albumMobileGridPadding,
+                gridDelegate: _mobileAlbumGridDelegate(columns, rowHeight),
+                itemCount: (constraints.maxHeight / rowHeight).ceil() * columns,
+                itemBuilder:
+                    (_, _) => const Padding(
+                      padding: EdgeInsets.all(7),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AspectRatio(
+                            aspectRatio: 1,
+                            child: SmPlayerSkeletonBlock(height: 1, radius: 8),
+                          ),
+                          SizedBox(height: 16),
+                          FractionallySizedBox(
+                            widthFactor: 0.72,
+                            child: SmPlayerSkeletonBlock(height: 14),
+                          ),
+                          SizedBox(height: 9),
+                          FractionallySizedBox(
+                            widthFactor: 0.48,
+                            child: SmPlayerSkeletonBlock(height: 10),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

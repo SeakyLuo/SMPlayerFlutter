@@ -71,14 +71,16 @@ class _MusicLibraryLoadingState extends StatelessWidget {
                                       onResizeColumn: (_, _) {},
                                     ),
                                     Expanded(
-                                      child: ListView.builder(
-                                        physics:
-                                            const NeverScrollableScrollPhysics(),
-                                        itemExtent: _wideVirtualRowHeight,
-                                        itemBuilder:
-                                            (_, _) => _SongWindowPlaceholder(
-                                              columnWidths: columnWidths,
-                                            ),
+                                      child: SmPlayerSkeletonShimmer(
+                                        child: ListView.builder(
+                                          physics:
+                                              const NeverScrollableScrollPhysics(),
+                                          itemExtent: _wideVirtualRowHeight,
+                                          itemBuilder:
+                                              (_, _) => _SongWindowPlaceholder(
+                                                columnWidths: columnWidths,
+                                              ),
+                                        ),
                                       ),
                                     ),
                                   ],

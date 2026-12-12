@@ -116,12 +116,14 @@ class _SmPlayerWorkspaceState extends ConsumerState<SmPlayerWorkspace> {
       routeLocation: widget.currentLocation,
     );
     var pathSnapshot = share.selectedSource == 'local' ? snapshot : null;
+    var directoryFailed = false;
     if (currentRoutePath == '/local' &&
         share.selectedSource != 'local' &&
         TickerMode.valuesOf(context).enabled) {
       final directory = ref.watch(
         remoteDirectoryProvider(share.selectedSource),
       );
+      directoryFailed = directory.hasError && !directory.hasValue;
       pathSnapshot =
           directory.hasValue && browsingSnapshot != null
               ? remoteDirectorySnapshot(
@@ -140,9 +142,6 @@ class _SmPlayerWorkspaceState extends ConsumerState<SmPlayerWorkspace> {
                   rootPath: pathSnapshot.rootPath,
                   currentRelativePath: currentUri.queryParameters['path'] ?? '',
                   compact: widget.showNavigationAppBar,
-                  onHiddenFoldersListButtonClick: () {
-                    context.push<void>('/hidden-folders');
-                  },
                   onOpenFolder: (targetRelativePath) {
                     final query = <String, String>{};
                     if (targetRelativePath.isNotEmpty) {
@@ -157,7 +156,8 @@ class _SmPlayerWorkspaceState extends ConsumerState<SmPlayerWorkspace> {
                     );
                   },
                 )
-                : share.selectedSource == 'local' && pathSnapshot != null
+                : directoryFailed ||
+                    (share.selectedSource == 'local' && pathSnapshot != null)
                 ? Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -791,7 +791,11 @@ class _LocalBreadcrumbPlaceholder extends StatelessWidget {
           ),
           const SizedBox(width: 12),
         ],
-        const Expanded(child: SmPlayerSkeletonBlock(height: 36, radius: 8)),
+        const Expanded(
+          child: SmPlayerSkeletonShimmer(
+            child: SmPlayerSkeletonBlock(height: 36, radius: 8),
+          ),
+        ),
         if (!compact) const SizedBox(width: 54),
       ],
     ),

@@ -27,7 +27,13 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
         final snapshot = ref.watch(libraryContentDataProvider).valueOrNull;
         final recentSongs = ref.watch(recentSongsProvider);
         _scheduleRestorePlaybackTrack(snapshot);
-        final currentSong = _resolvePlayerSong(mediaControlState, snapshot);
+        final currentSong =
+            ref.watch(
+              librarySongOverridesProvider.select(
+                (songs) => songs[mediaControlState.track.id],
+              ),
+            ) ??
+            _resolvePlayerSong(mediaControlState, snapshot);
         _ensurePlayerArtworkResolved(currentSong, ref);
         final settings = _settingsController.snapshot;
         final playbackSongIds =
@@ -69,7 +75,7 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
                       ref,
                       i18n,
                       button.localToGlobal(
-                        button.size.bottomRight(const Offset(0, 4)),
+                        button.size.topRight(const Offset(0, -4)),
                       ),
                       useNativeMenu: true,
                     );
@@ -92,9 +98,7 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
                         : () {
                           _togglePlayerFavorite(ref, currentSong);
                         },
-                onQuickPlay: () {
-                  _quickPlayLibrary(ref);
-                },
+                onPlayWithoutTrack: _playWithoutTrack,
                 onCyclePlaybackMode: _mediaControlController.cyclePlaybackMode,
                 onToggleShuffle: _toggleShufflePlayback,
                 onToggleRepeat: _mediaControlController.onToggleRepeat,
@@ -140,7 +144,40 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
     unawaited(_quickPlayLibraryAsync(ref));
   }
 
-  Future<void> _quickPlayLibraryAsync(WidgetRef ref) async {
+  bool _togglePlayerTransport() {
+    if (_mediaControlController.state.track.id != null) {
+      return _togglePlayPauseFromCurrentQueue();
+    }
+    _playWithoutTrack();
+    return true;
+  }
+
+  void _playWithoutTrack() {
+    unawaited(
+      runMusicShareAction(context, () async {
+        final LibraryContentData snapshot = await ref.read(
+          libraryContentDataProvider.future,
+        );
+        if (!mounted) return;
+        final state = _mediaControlController.state;
+        if (state.track.id != null) {
+          if (!state.isPlaying) _mediaControlController.onTogglePlayPause();
+          return;
+        }
+        final songIds = _playbackSongIds(snapshot);
+        if (songIds.isNotEmpty) {
+          _playQueueIndex(snapshot, songIds, 0);
+          return;
+        }
+        await _quickPlayLibraryAsync(ref, onlyIfQueueEmpty: true);
+      }, failureMessageKey: 'song.updateFailed'),
+    );
+  }
+
+  Future<void> _quickPlayLibraryAsync(
+    WidgetRef ref, {
+    bool onlyIfQueueEmpty = false,
+  }) async {
     final i18n = context.smPlayerI18n;
     final songIds = await sourceQuickPlaySongIds(
       ref: ref,
@@ -150,17 +187,25 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
     if (songIds.isEmpty) {
       return;
     }
+    final snapshot = ref.read(libraryContentDataProvider).requireValue;
+    if (onlyIfQueueEmpty &&
+        (_mediaControlController.state.track.id != null ||
+            _playbackSongIds(snapshot).isNotEmpty)) {
+      return;
+    }
     replaceNowPlayingQueueAndPlayIndex(
       ref: ref,
-      snapshot: ref.read(libraryContentDataProvider).requireValue,
+      snapshot: snapshot,
       i18n: i18n,
       songIds: songIds,
       queueIndex: 0,
       mediaController: _mediaControlController,
+      showQueueUpdatedNotification: !onlyIfQueueEmpty,
     );
   }
 
   void _togglePlayerFavorite(WidgetRef ref, LibrarySong song) {
+    if (!_pendingPlayerFavoriteSongIds.add(song.id)) return;
     final nextFavorite = !_mediaControlController.state.track.favorite;
     unawaited(() async {
       try {
@@ -175,34 +220,20 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
                   : 'song.updateFailed',
             ),
           );
+      } finally {
+        _pendingPlayerFavoriteSongIds.remove(song.id);
       }
     }());
   }
 
   void _addPlayerSongToNowPlaying(WidgetRef ref, LibrarySong song) {
-    final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
-    final before =
-        ref.read(nowPlayingQueueOverrideProvider) ??
-        snapshot?.nowPlaying.songIds ??
-        const <int>[];
-    final insertedIndex = before.length;
-    final nextSongIds = [...before, song.id];
-    setNowPlayingQueue(ref, nextSongIds);
-    _showUndo(
-      context.smPlayerI18n.t('notification.songAddedTo', {
-        'title': song.title,
-        'target': context.smPlayerI18n.t('common.nowPlaying'),
-      }),
-      () {
-        final current =
-            ref.read(nowPlayingQueueOverrideProvider) ?? nextSongIds;
-        final restoredSongIds = removePlaybackQueueRange(
-          current,
-          insertedIndex,
-          1,
-        );
-        setNowPlayingQueue(ref, restoredSongIds);
-      },
+    unawaited(
+      addSongsToNowPlayingWithUndo(
+        context: context,
+        ref: ref,
+        i18n: context.smPlayerI18n,
+        songIds: [song.id],
+      ),
     );
   }
 
@@ -288,21 +319,13 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
         return;
       }
 
-      final playlist = await ref
-          .read(libraryRepositoryProvider)
-          .createPlaylist(
-            name,
-            const [],
-            LibrarySource.fromDevice(activeMusicShareAccess!.selectedSource),
-          );
-      patchLibraryPlaylistOverride(ref, playlist);
-      if (!context.mounted) {
-        return;
-      }
-      showPlaylistCreatedNotification(
+      if (!context.mounted) return;
+      await createPlaylistAndSync(
         context: context,
+        ref: ref,
         i18n: i18n,
-        playlist: playlist,
+        name: name,
+        songIds: const [],
       );
     } catch (error) {
       if (context.mounted)
@@ -328,13 +351,17 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
       if (currentSnapshot == null) {
         return;
       }
-      final duplicate = await ref
-          .read(libraryRepositoryProvider)
-          .createPlaylist(
-            getNextPlaylistName(playlist.name, currentSnapshot.playlists),
-            playlist.songIds,
-            playlist.source,
-          );
+      if (!mounted) return;
+      final duplicate = await withAppLoadingNotification(
+        context.smPlayerI18n.t('nowPlaying.loading'),
+        () => ref
+            .read(libraryRepositoryProvider)
+            .createPlaylist(
+              getNextPlaylistName(playlist.name, currentSnapshot.playlists),
+              playlist.songIds,
+              playlist.source,
+            ),
+      );
       patchLibraryPlaylistOverride(ref, duplicate);
       if (mounted) {
         showPlaylistCreatedNotification(
@@ -397,9 +424,13 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
         return;
       }
 
-      await ref
-          .read(libraryRepositoryProvider)
-          .renamePlaylist(playlist.id, name);
+      if (!context.mounted) return;
+      await withAppLoadingNotification(
+        i18n.t('nowPlaying.loading'),
+        () => ref
+            .read(libraryRepositoryProvider)
+            .renamePlaylist(playlist.id, name),
+      );
       patchLibraryPlaylistOverride(ref, playlist.copyWith(name: name));
     } catch (error) {
       if (context.mounted)
@@ -426,7 +457,11 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
       if (currentSnapshot == null) {
         return;
       }
-      await ref.read(libraryRepositoryProvider).deletePlaylist(playlist.id);
+      if (!mounted) return;
+      await withAppLoadingNotification(
+        i18n.t('nowPlaying.loading'),
+        () => ref.read(libraryRepositoryProvider).deletePlaylist(playlist.id),
+      );
       removeLibraryPlaylistOverride(ref, playlist.id);
       _showUndo(
         i18n.t('notification.playlistRemoved', {'name': playlist.name}),
@@ -453,7 +488,10 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
     required List<int> playlistIds,
   }) async {
     try {
-      await ref.read(libraryRepositoryProvider).reorderPlaylists(playlistIds);
+      await withAppLoadingNotification(
+        context.smPlayerI18n.t('nowPlaying.loading'),
+        () => ref.read(libraryRepositoryProvider).reorderPlaylists(playlistIds),
+      );
       setLibraryPlaylistOrder(ref, playlistIds);
     } catch (error) {
       if (context.mounted)

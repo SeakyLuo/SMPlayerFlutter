@@ -11,6 +11,8 @@ class MusicInfoControl extends StatelessWidget {
     required this.properties,
     required this.artistControllers,
     required this.titleController,
+    required this.renameFileWithTitle,
+    required this.onRenameFileWithTitleChanged,
     required this.subtitleController,
     required this.albumController,
     required this.albumArtistController,
@@ -45,6 +47,8 @@ class MusicInfoControl extends StatelessWidget {
   final SongPropertiesSnapshot? properties;
   final List<TextEditingController> artistControllers;
   final TextEditingController titleController;
+  final bool renameFileWithTitle;
+  final ValueChanged<bool> onRenameFileWithTitleChanged;
   final TextEditingController subtitleController;
   final TextEditingController albumController;
   final TextEditingController albumArtistController;
@@ -147,45 +151,63 @@ class MusicInfoControl extends StatelessWidget {
                       children: [
                         _PropertyRow(
                           label: i18n.t('table.title'),
-                          child: ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: titleController,
-                            builder: (context, value, child) {
-                              final showUseFilenameButton =
-                                  currentProperties != null &&
-                                  value.text != titleFilename;
-                              return Row(
-                                children: [
-                                  Expanded(
-                                    child: _DialogField(
-                                      controller: titleController,
-                                      readOnly: saving || readOnly,
-                                    ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _DialogField(
+                                controller: titleController,
+                                readOnly: saving || readOnly,
+                              ),
+                              if (!readOnly && !hidePath) ...[
+                                const SizedBox(height: 8),
+                                ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: titleController,
+                                  builder: (context, value, child) {
+                                    return Wrap(
+                                      spacing: 12,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Tooltip(
+                                          message: i18n.t(
+                                            'song.syncTitleToFilename',
+                                            {'filename': titleFilename},
+                                          ),
+                                          child: _MusicDialogCommandButton(
+                                            key: const ValueKey(
+                                              'MusicDialog.UseFileNameButton',
+                                            ),
+                                            label: i18n.t(
+                                              'song.resetTitleToFilename',
+                                            ),
+                                            iconWidget: const _ElectronIcon(
+                                              _ElectronIconName.refresh,
+                                              size: 18,
+                                            ),
+                                            disabled:
+                                                saving ||
+                                                value.text == titleFilename,
+                                            onPressed:
+                                                () =>
+                                                    titleController.text =
+                                                        titleFilename,
+                                          ),
+                                        ),
+                                        child!,
+                                      ],
+                                    );
+                                  },
+                                  child: _RenameFileWithTitleCheckbox(
+                                    value: renameFileWithTitle,
+                                    onChanged:
+                                        saving
+                                            ? null
+                                            : onRenameFileWithTitleChanged,
                                   ),
-                                  if (!readOnly &&
-                                      !hidePath &&
-                                      showUseFilenameButton) ...[
-                                    const SizedBox(width: 8),
-                                    _MusicDialogIconButton(
-                                      key: const ValueKey(
-                                        'MusicDialog.UseFileNameButton',
-                                      ),
-                                      iconWidget: const _ElectronIcon(
-                                        _ElectronIconName.refresh,
-                                        size: 18,
-                                      ),
-                                      tooltip: i18n.t(
-                                        'song.syncTitleToFilename',
-                                        {'filename': titleFilename},
-                                      ),
-                                      disabled: saving,
-                                      onPressed: () {
-                                        titleController.text = titleFilename;
-                                      },
-                                    ),
-                                  ],
-                                ],
-                              );
-                            },
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                         _PropertyRow(
@@ -370,7 +392,9 @@ class MusicInfoControl extends StatelessWidget {
                                       _ElectronIconName.folder,
                                       size: 18,
                                     ),
-                                    tooltip: i18n.t('song.showInExplorer'),
+                                    tooltip: i18n.revealInFileManagerLabel(
+                                      'song.showInExplorer',
+                                    ),
                                     onPressed: () {
                                       onReveal!(pathController.text);
                                     },
@@ -384,6 +408,48 @@ class MusicInfoControl extends StatelessWidget {
                   ),
         ),
       ],
+    );
+  }
+}
+
+class _RenameFileWithTitleCheckbox extends StatelessWidget {
+  const _RenameFileWithTitleCheckbox({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = PopupDialogColors.resolve(context);
+    return MergeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Checkbox(
+            key: const ValueKey('MusicDialog.RenameFileWithTitle'),
+            value: value,
+            activeColor: colors.accent,
+            checkColor: Colors.white,
+            onChanged:
+                onChanged == null ? null : (checked) => onChanged!(checked!),
+          ),
+          Flexible(
+            child: GestureDetector(
+              onTap: onChanged == null ? null : () => onChanged!(!value),
+              child: Text(
+                context.smPlayerI18n.t('song.renameFileWithTitle'),
+                style: TextStyle(
+                  color:
+                      onChanged == null ? colors.textMuted : colors.textStrong,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

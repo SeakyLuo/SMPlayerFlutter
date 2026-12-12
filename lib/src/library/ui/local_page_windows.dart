@@ -34,7 +34,7 @@ extension _LocalPageWindows on _LocalPageState {
     List<String> folders,
     Map<String, FolderNode> nodes, {
     required bool reverse,
-  }) => runMusicShareAction(context, () async {
+  }) => runMusicShareAction(context, showLoading: _remote, () async {
     final source = ref.read(selectedLibraryDataSourceProvider);
     final search = widget.searchQuery;
     final direct = [
@@ -49,6 +49,7 @@ extension _LocalPageWindows on _LocalPageState {
       ),
     );
     if (!mounted ||
+        !_multiSelect ||
         source.source.deviceId != _source ||
         current.relativePath != widget.currentRelativePath ||
         search != widget.searchQuery)
@@ -76,24 +77,38 @@ extension _LocalPageWindows on _LocalPageState {
   Future<void> _playDirectorySong(
     LibrarySong song,
     LibraryContentData snapshot,
-  ) => runMusicShareAction(context, () async {
-    final folder =
-        _remote ? snapshot.songFolderPaths[song.id]! : p.dirname(song.path);
-    final ids = await ref
-        .read(selectedLibraryDataSourceProvider)
-        .resolveSongIds(
-          LibraryDataQuery(
-            LibraryQueryKind.songs,
-            directFolders: [folder],
-            text: widget.searchQuery,
-            substringSearch: true,
-            order: _directoryOrder,
-            libraryIndex: _windowQuery!.libraryIndex,
-            descending: _sortMode == LocalSortMode.reverse,
-          ),
-        );
-    if (mounted) _playTrack(song.id, ids);
-  });
+  ) {
+    final revision = ++_directoryPlayRevision;
+    final query = _windowQuery!;
+    final source = ref.read(selectedLibraryDataSourceProvider);
+    final remote = _remote;
+    return runMusicShareAction(context, showLoading: remote, () async {
+      final folder =
+          remote ? snapshot.songFolderPaths[song.id]! : p.dirname(song.path);
+      final ids = await source.resolveSongIds(
+        LibraryDataQuery(
+          LibraryQueryKind.songs,
+          directFolders: [folder],
+          text: widget.searchQuery,
+          substringSearch: true,
+          order: _directoryOrder,
+          libraryIndex: query.libraryIndex,
+          descending: _sortMode == LocalSortMode.reverse,
+        ),
+      );
+      if (!mounted ||
+          revision != _directoryPlayRevision ||
+          query != _windowQuery) {
+        return;
+      }
+      final index = ids.indexOf(song.id);
+      if (index == -1) {
+        _showMessage(context.smPlayerI18n.t('local.cannotLocateSong'));
+        return;
+      }
+      _playTrack(song.id, ids, queueIndex: index);
+    });
+  }
 
   Future<List<int>> _folderScopeIds(FolderNode node, {bool recursive = true}) =>
       ref

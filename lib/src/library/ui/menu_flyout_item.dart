@@ -157,32 +157,18 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                     return;
                   }
                   if (!item.keepOpen) {
+                    final anchor = widget.anchorContext;
                     _closeOpenMenuFlyouts();
-                    final result =
-                        item.onPressedWithContext?.call(widget.anchorContext) ??
-                        item.onPressed?.call();
-                    if (result is Future<void>) {
-                      unawaited(result);
-                    }
+                    await _invoke(item, anchor);
                     return;
                   }
-                  final result =
-                      item.onPressedWithContext?.call(widget.anchorContext) ??
-                      item.onPressed?.call();
-                  if (result is Future<void>) {
-                    setState(() {
-                      _busy = true;
-                    });
-                    try {
-                      await result;
-                    } finally {
-                      if (mounted) {
-                        setState(() {
-                          _busy = false;
-                        });
-                      }
+                  setState(() => _busy = true);
+                  try {
+                    await _invoke(item, widget.anchorContext);
+                  } finally {
+                    if (mounted) {
+                      setState(() => _busy = false);
                     }
-                    return;
                   }
                 },
         child: Semantics(
@@ -228,11 +214,17 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                   ),
                 ] else if (hasSubmenu) ...[
                   SizedBox(width: widget.metrics.contentGap),
-                  Icon(
-                    FluentIcons.chevron_right_20_regular,
-                    size: widget.metrics.trailingIconSize,
-                    color: foreground,
-                  ),
+                  if (_loadingSubmenu)
+                    SizedBox.square(
+                      dimension: widget.metrics.trailingIconSize,
+                      child: const CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Icon(
+                      FluentIcons.chevron_right_20_regular,
+                      size: widget.metrics.trailingIconSize,
+                      color: foreground,
+                    ),
                 ],
               ],
             ),
@@ -357,6 +349,19 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
   bool _loadingSubmenu = false;
   List<MenuFlyoutItem>? _loadedSubmenu;
 
+  Future<void> _invoke(MenuFlyoutItem item, BuildContext anchor) =>
+      runMusicShareAction(
+        anchor,
+        failureMessageKey: 'song.updateFailed',
+        () async {
+          if (item.onPressedWithContext case final onPressed?) {
+            await onPressed(anchor);
+          } else {
+            await item.onPressed?.call();
+          }
+        },
+      );
+
   void _openSubmenu(MenuFlyoutItem item) {
     if (item.loadSubmenu != null && _loadedSubmenu == null) {
       if (!_loadingSubmenu) unawaited(_loadSubmenu(item));
@@ -366,7 +371,7 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
   }
 
   Future<void> _loadSubmenu(MenuFlyoutItem item) async {
-    _loadingSubmenu = true;
+    setState(() => _loadingSubmenu = true);
     widget.onItemEntered(widget.itemIndex);
     try {
       final items = await item.loadSubmenu!(context);
@@ -388,7 +393,7 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
         );
       }
     } finally {
-      _loadingSubmenu = false;
+      if (mounted) setState(() => _loadingSubmenu = false);
     }
   }
 
@@ -445,7 +450,8 @@ double _menuFlyoutPanelWidth(
       textScaler: textScaler,
     )..layout();
     final hasTrailingIcon =
-        (item.submenu.isNotEmpty && !item.disabled) ||
+        ((item.submenu.isNotEmpty || item.loadSubmenu != null) &&
+            !item.disabled) ||
         (item.checked && _menuFlyoutItemHasOwnLeadingIcon(item));
     final leadingWidth =
         hasLeadingIconSpace ? metrics.leadingWidth + metrics.contentGap : 0.0;

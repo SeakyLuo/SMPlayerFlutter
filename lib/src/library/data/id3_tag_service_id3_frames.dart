@@ -6,8 +6,9 @@ extension _Id3TagServiceId3Frames on Id3TagService {
     int tagVersion,
     List<Uint8List> preservedFrames,
     List<Uint8List> newFrames,
-    Uint8List audioBytes,
-  ) async {
+    Uint8List audioBytes, {
+    bool replaceFile = false,
+  }) async {
     final tagBody = Uint8List.fromList([
       for (final frame in preservedFrames) ...frame,
       for (final frame in newFrames) ...frame,
@@ -18,9 +19,26 @@ extension _Id3TagServiceId3Frames on Id3TagService {
     header[3] = tagVersion;
     _writeSynchsafeSize(header, 6, tagBody.length + padding.length);
 
-    await File(
-      songPath,
-    ).writeAsBytes([...header, ...tagBody, ...padding, ...audioBytes]);
+    final bytes = [...header, ...tagBody, ...padding, ...audioBytes];
+    if (!replaceFile) {
+      await File(songPath).writeAsBytes(bytes);
+      return;
+    }
+
+    // Leave the original contents available to readers holding the file open.
+    final target = await File(songPath).resolveSymbolicLinks();
+    final staging = await Directory(
+      p.dirname(target),
+    ).createTemp('.smplayer-tags-');
+    try {
+      final draft = await File(
+        target,
+      ).copy(p.join(staging.path, p.basename(target)));
+      await draft.writeAsBytes(bytes, flush: true);
+      await draft.rename(target);
+    } finally {
+      await staging.delete(recursive: true);
+    }
   }
 
   _Id3Tag _readId3Tag(Uint8List fileBytes) {

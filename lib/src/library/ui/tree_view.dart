@@ -82,82 +82,75 @@ class LocalTreeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LocalCompactListPanel(
-      child: Column(
-        children: [
-          for (var index = 0; index < rows.length; index += 1)
-            LocalCompactPanelRow(
-              key: ValueKey(rows[index].key),
-              last: index == rows.length - 1,
-              padding: EdgeInsets.only(left: rows[index].depth * 22.0),
-              reserveSeparatorSpace:
-                  rows[index].type == LocalCompactTreeRowType.song,
-              child:
-                  rows[index].type == LocalCompactTreeRowType.folder
-                      ? DraggableLocalFolderCard(
-                        folder: rows[index].folder!,
-                        selected: selectedFolderPaths.contains(
-                          rows[index].folder!.relativePath,
-                        ),
-                        multiSelect: multiSelect,
-                        nodes: nodes,
-                        songsById: songsById,
-                        i18n: i18n,
-                        variant: LocalFolderCardVariant.list,
-                        treeExpanded: rows[index].expanded,
-                        treeExpandable: rows[index].expandable,
-                        onToggleTreeExpanded:
-                            () => onToggleTreeFolderExpanded(
-                              rows[index].folder!.relativePath,
-                            ),
-                        onPlayFolder: onPlayFolder,
-                        onAddFolder: onAddFolder,
-                        onRefreshFolder: onRefreshFolder,
-                        onSearchFolder: onSearchFolder,
-                        onRevealFolder: onRevealFolder,
-                        onOpenFolder: onOpenFolder,
-                        onOpenFolderMenu: onOpenFolderMenu,
-                        onToggleSelection: onToggleFolderSelection,
-                        dragPayload: _folderDragPayload(rows[index].folder!),
-                        onWillAcceptDrop: _isMoveTargetFolder,
-                        onAcceptDrop: _moveDraggedItems,
-                      )
-                      : CompactLocalSongRow(
-                        song: rows[index].song!,
-                        selected: selectedSongIds.contains(
-                          rows[index].song!.id,
-                        ),
-                        current: rows[index].song!.id == selectedTrackId,
-                        playing:
-                            rows[index].song!.id == selectedTrackId &&
-                            isPlaying,
-                        selectionMode: multiSelect,
-                        i18n: i18n,
-                        onPlay:
-                            () =>
-                                onPlayTrack(rows[index].song!.id, queueSongIds),
-                        onPlayButton: () => onPlaySong(rows[index].song!.id),
-                        onTogglePlayPause: onTogglePlayPause,
-                        onToggleSelection:
-                            () => onToggleSongSelection(rows[index].song!.id),
-                        onPlayNext: () => onPlayNext(rows[index].song!.id),
-                        onToggleFavorite:
-                            () => onToggleFavorite(
-                              rows[index].song!.id,
-                              !rows[index].song!.favorite,
-                            ),
-                        onAddSong:
-                            (position) =>
-                                onAddSong(rows[index].song!, position),
-                        onOpenMenu:
-                            (position) =>
-                                onOpenSongMenu(rows[index].song!, position),
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final row in rows)
+          if (row.type == LocalCompactTreeRowType.folder)
+            LocalCompactListPanel(
+              key: ValueKey(row.key),
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(start: row.depth * 22.0),
+                child: _buildFolder(row),
+              ),
+            )
+          else
+            Padding(
+              key: ValueKey(row.key),
+              padding: EdgeInsetsDirectional.only(
+                start: row.depth * 22.0,
+                bottom: 1,
+              ),
+              child: _buildSong(row.song!),
             ),
-        ],
-      ),
+      ],
     );
   }
+
+  Widget _buildFolder(LocalCompactTreeRow row) {
+    final folder = row.folder!;
+    return DraggableLocalFolderCard(
+      folder: folder,
+      selected: selectedFolderPaths.contains(folder.relativePath),
+      multiSelect: multiSelect,
+      nodes: nodes,
+      songsById: songsById,
+      i18n: i18n,
+      variant: LocalFolderCardVariant.list,
+      treeExpanded: row.expanded,
+      treeExpandable: row.expandable,
+      onToggleTreeExpanded:
+          () => onToggleTreeFolderExpanded(folder.relativePath),
+      onPlayFolder: onPlayFolder,
+      onAddFolder: onAddFolder,
+      onRefreshFolder: onRefreshFolder,
+      onSearchFolder: onSearchFolder,
+      onRevealFolder: onRevealFolder,
+      onOpenFolder: onOpenFolder,
+      onOpenFolderMenu: onOpenFolderMenu,
+      onToggleSelection: onToggleFolderSelection,
+      dragPayload: _folderDragPayload(folder),
+      onWillAcceptDrop: _isMoveTargetFolder,
+      onAcceptDrop: _moveDraggedItems,
+    );
+  }
+
+  Widget _buildSong(LibrarySong song) => CompactLocalSongRow(
+    song: song,
+    selected: selectedSongIds.contains(song.id),
+    current: song.id == selectedTrackId,
+    playing: song.id == selectedTrackId && isPlaying,
+    selectionMode: multiSelect,
+    i18n: i18n,
+    onPlay: () => onPlayTrack(song.id, queueSongIds),
+    onPlayButton: () => onPlaySong(song.id),
+    onTogglePlayPause: onTogglePlayPause,
+    onToggleSelection: () => onToggleSongSelection(song.id),
+    onPlayNext: () => onPlayNext(song.id),
+    onToggleFavorite: () => onToggleFavorite(song.id, !song.favorite),
+    onAddSong: (position) => onAddSong(song, position),
+    onOpenMenu: (position) => onOpenSongMenu(song, position),
+  );
 
   LocalItemsDragPayload _folderDragPayload(FolderNode folder) {
     final folderPaths =

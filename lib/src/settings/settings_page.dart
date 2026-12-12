@@ -336,36 +336,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   if (widget.error != null)
                     _ErrorBanner(message: widget.error!),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final narrow = constraints.maxWidth < 720;
-                      final columns = <Widget>[
-                        _SettingsColumn(
-                          children: _buildLeftColumn(context, i18n),
-                        ),
-                        _SettingsColumn(
-                          children: _buildRightColumn(context, i18n),
-                        ),
-                      ];
-
-                      if (narrow) {
-                        return Column(
-                          spacing: 16,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: columns,
-                        );
-                      }
-
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 10, child: columns[0]),
-                          const SizedBox(width: 22),
-                          Expanded(flex: 11, child: columns[1]),
-                        ],
-                      );
-                    },
-                  ),
+                  _buildSettingsColumns(i18n),
                   const SizedBox(height: 18),
                   if (_appVersion case final appVersion?)
                     Align(

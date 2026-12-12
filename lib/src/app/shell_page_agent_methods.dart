@@ -1,7 +1,13 @@
 part of 'shell_page.dart';
 
 extension _SmPlayerShellAgentMethods on _SmPlayerShellPageState {
-  Future<void> _initializeAiAgentRemote() async {
+  Future<void> _initializeAiAgentRemote() => aiAgentRemoteController
+      .initialize(_attachAiAgentRemote)
+      .catchError((Object error, StackTrace stack) {
+        SystemLog.error('AI control initialization failed', error, stack);
+      });
+
+  Future<void> _attachAiAgentRemote() async {
     final LibraryRepository repository =
         _settingsController.repository ?? ref.read(libraryRepositoryProvider);
     final databasePath = await repository.getDatabasePath();
@@ -87,7 +93,8 @@ extension _SmPlayerShellAgentMethods on _SmPlayerShellPageState {
     );
     await ref.read(musicShareProvider).startup;
     if (!mounted) return;
-    if (!_settingsController.snapshot.aiAgentEnabled) {
+    if (!_settingsController.snapshot.aiAgentEnabled ||
+        aiAgentRemoteController.pendingEnabled != null) {
       return;
     }
     try {

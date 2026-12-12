@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/undoable_notification.dart';
 import '../../i18n/app_i18n.dart';
 import '../data/library_providers.dart';
+import '../data/library_repository.dart';
 import '../../remote/music_source_providers.dart';
 import '../../remote/music_share_models.dart';
 import 'local_folder_model.dart';
@@ -27,49 +28,52 @@ Future<bool> locateSongInLocal(
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final snapshot = container.read(libraryContentDataProvider).valueOrNull;
-  final storedSong =
-      snapshot?.songs.where((song) => song.id == songId).firstOrNull ??
-      (await container
-          .read(libraryRepositoryProvider)
-          .getLibrarySongs(songIds: [songId])).firstOrNull;
-  if (storedSong == null) {
-    showAppNotification(
-      context: context,
-      message: context.smPlayerI18n.t('local.cannotLocateSong'),
-    );
-    return false;
-  }
-  final song =
-      container.read(librarySongOverridesProvider)[songId] ?? storedSong;
+  final repository = container.read(libraryRepositoryProvider);
+  final i18n = context.smPlayerI18n;
   final share = container.read(musicShareProvider);
+  final dismissLoading = showAppLoadingNotification(
+    i18n.t('context.openingLocal'),
+    delay: const Duration(milliseconds: 150),
+  );
   late final String folderPath;
   try {
-    if (isRemoteMusicPath(song.path)) {
-      final uri = Uri.parse(song.path);
-      final source = container
-          .read(libraryRepositoryProvider)
-          .dataSource(song.source);
-      final data = await source.query(
-        LibraryDataQuery(LibraryQueryKind.songs, songIds: [song.id]),
-      );
-      final folder = data.songFolderPaths[song.id]!;
-      folderPath =
-          folder == 'smplayer-music://${uri.host}'
-              ? ''
-              : folder.substring('smplayer-music://${uri.host}/'.length);
-      if (share.selectedSource != uri.host) await share.selectSource(uri.host);
-    } else {
-      if (!isLocalPathUnderRoot(song.path, snapshot!.rootPath)) {
+    final cachedSong =
+        container.read(librarySongOverridesProvider)[songId] ??
+        snapshot?.songs.where((song) => song.id == songId).firstOrNull;
+    final songPath =
+        cachedSong?.path ?? (await repository.songReferences([songId]))[songId];
+    if (!context.mounted) return false;
+    if (songPath == null) {
+      throw const MusicShareException('local.cannotLocateSong');
+    }
+    final source = LibrarySource.fromPath(songPath);
+    if (source is RemoteLibrarySource) {
+      final data = await repository
+          .dataSource(source)
+          .query(LibraryDataQuery(LibraryQueryKind.songs, songIds: [songId]));
+      if (!context.mounted) return false;
+      final folder = data.songFolderPaths[songId];
+      if (folder == null) {
         throw const MusicShareException('local.cannotLocateSong');
       }
-      folderPath = getSongFolderRelativePath(song.path, snapshot.rootPath);
-      if (share.selectedSource != 'local') await share.selectSource('local');
+      final remoteRoot = '$remoteMusicScheme://${source.deviceId}';
+      folderPath =
+          folder == remoteRoot ? '' : folder.substring(remoteRoot.length + 1);
+    } else {
+      if (snapshot == null ||
+          !isLocalPathUnderRoot(songPath, snapshot.rootPath)) {
+        throw const MusicShareException('local.cannotLocateSong');
+      }
+      folderPath = getSongFolderRelativePath(songPath, snapshot.rootPath);
+    }
+    if (share.selectedSource != source.deviceId) {
+      await share.selectSource(source.deviceId);
     }
   } catch (error) {
     if (context.mounted) {
       showAppNotification(
         context: context,
-        message: context.smPlayerI18n.t(
+        message: i18n.t(
           error is MusicShareException
               ? error.messageKey
               : 'share.connectionFailed',
@@ -77,6 +81,8 @@ Future<bool> locateSongInLocal(
       );
     }
     return false;
+  } finally {
+    dismissLoading();
   }
   if (!context.mounted) return false;
   container.read(localSongLocationProvider.notifier).state = LocalSongLocation(

@@ -603,10 +603,18 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
   void _updateDesktopLyricsOffset(LibrarySong song, int offsetMs) {
     unawaited(() async {
       try {
-        await ref
-            .read(libraryRepositoryProvider)
-            .updateLyricsOffset(song.id, clampedDesktopLyricsOffset(offsetMs));
-        await reloadRequestedLibrarySongs(ref, [song.id]);
+        await withAppLoadingNotification(
+          context.smPlayerI18n.t('nowPlaying.loading'),
+          () async {
+            await ref
+                .read(libraryRepositoryProvider)
+                .updateLyricsOffset(
+                  song.id,
+                  clampedDesktopLyricsOffset(offsetMs),
+                );
+            if (mounted) await reloadRequestedLibrarySongs(ref, [song.id]);
+          },
+        );
         _lastDesktopLyricsSignature = null;
         if (mounted) setState(() {});
       } catch (error) {

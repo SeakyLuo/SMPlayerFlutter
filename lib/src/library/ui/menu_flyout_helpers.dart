@@ -15,6 +15,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:smplayer_flutter/src/app/input_dialog.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
+import 'package:smplayer_flutter/src/app/undoable_notification.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/ui/menu_flyout.dart';
@@ -31,6 +32,11 @@ class MultiSelectCommandBarPlaylist {
   final int id;
   final String name;
   final List<int> songIds;
+
+  bool hasMissingSongs(List<int> selectedSongIds) {
+    final existingSongIds = songIds.toSet();
+    return selectedSongIds.any((id) => !existingSongIds.contains(id));
+  }
 }
 
 class MenuFlyoutFolder {
@@ -51,40 +57,80 @@ MenuFlyoutItem buildPreferenceMenuFlyoutItem({
   required SmPlayerI18n i18n,
   required String key,
   required String? preferenceLevel,
+  FutureOr<String?> Function()? loadPreferenceLevel,
   FutureOr<void> Function()? onUndoPreference,
   required FutureOr<void> Function(String level) onSetPreference,
 }) {
+  List<MenuFlyoutItem> items(String? preferenceLevel) => [
+    if (preferenceLevel != null && onUndoPreference != null) ...[
+      MenuFlyoutItem(
+        key: '$key-undo',
+        text: i18n.t('preferences.undoPrefer'),
+        onPressedWithContext:
+            (context) =>
+                runMusicShareAction(context, showLoading: true, () async {
+                  await onUndoPreference();
+                  if (context.mounted) {
+                    showAppNotification(
+                      context: context,
+                      message: i18n.t('notification.operationDone'),
+                    );
+                  }
+                }),
+      ),
+      MenuFlyoutItem.separator(key: '$key-undo-separator'),
+    ],
+    for (final level in _preferenceLevels)
+      MenuFlyoutItem(
+        key: '$key-$level',
+        text: i18n.t('preferences.level.$level'),
+        icon:
+            preferenceLevel == level ? FluentIcons.checkmark_20_regular : null,
+        onPressedWithContext:
+            (context) =>
+                runMusicShareAction(context, showLoading: true, () async {
+                  await onSetPreference(level);
+                  if (context.mounted) {
+                    showAppNotification(
+                      context: context,
+                      message: i18n.t('notification.operationDone'),
+                    );
+                  }
+                }),
+      ),
+  ];
   return MenuFlyoutItem(
     key: key,
     text: i18n.t('settings.preferenceSettings'),
     icon: FluentIcons.star_20_regular,
-    submenu: [
-      if (preferenceLevel != null && onUndoPreference != null) ...[
-        MenuFlyoutItem(
-          key: '$key-undo',
-          text: i18n.t('preferences.undoPrefer'),
-          onPressedWithContext:
-              (context) => runMusicShareAction(context, () async {
-                await onUndoPreference();
-              }),
-        ),
-        MenuFlyoutItem.separator(key: '$key-undo-separator'),
-      ],
-      for (final level in _preferenceLevels)
-        MenuFlyoutItem(
-          key: '$key-$level',
-          text: i18n.t('preferences.level.$level'),
-          icon:
-              preferenceLevel == level
-                  ? FluentIcons.checkmark_20_regular
-                  : null,
-          onPressedWithContext:
-              (context) => runMusicShareAction(context, () async {
-                await onSetPreference(level);
-              }),
-        ),
-    ],
+    submenu: loadPreferenceLevel == null ? items(preferenceLevel) : const [],
+    loadSubmenu:
+        loadPreferenceLevel == null
+            ? null
+            : (_) async => items(await loadPreferenceLevel()),
   );
+}
+
+MenuFlyoutItem buildDeferredAddToMenu(
+  SmPlayerI18n i18n,
+  Future<MenuFlyoutItem?> Function() loadMenu,
+) => MenuFlyoutItem(
+  key: 'add-to',
+  text: i18n.t('context.addToPlaylist'),
+  icon: FluentIcons.add_20_regular,
+  loadSubmenu: (context) async {
+    final item = await loadMenu();
+    if (!context.mounted) return const [];
+    return loadAddToMenuItems(context, item);
+  },
+);
+
+Future<List<MenuFlyoutItem>> loadAddToMenuItems(
+  BuildContext context,
+  MenuFlyoutItem? item,
+) async {
+  if (!context.mounted || item == null) return const [];
+  return item.loadSubmenu!(context);
 }
 
 MenuFlyoutItem? buildAddToPlaylistMenuFlyoutItem({
@@ -114,10 +160,7 @@ MenuFlyoutItem? buildAddToPlaylistMenuFlyoutItem({
         if (playlist.name == (excludePlaylistName ?? currentPlaylistName)) {
           return false;
         }
-        if (songIds.length != 1) {
-          return true;
-        }
-        return !playlist.songIds.contains(songIds.first);
+        return playlist.hasMissingSongs(songIds);
       }).toList();
   final addablePlaylists = addableTargets(playlists);
   final submenu = <MenuFlyoutItem>[];
@@ -305,7 +348,7 @@ List<MenuFlyoutItem> buildMusicMenuFlyoutItems({
   required VoidCallback onPlay,
   required VoidCallback onTogglePlayPause,
   VoidCallback? onPlayNext,
-  required VoidCallback onAddToNowPlaying,
+  required VoidCallback? onAddToNowPlaying,
   required VoidCallback onCreatePlaylist,
   FutureOr<void> Function()? onRequestCreatePlaylist,
   FutureOr<void> Function(String)? onCreatePlaylistWithName,
@@ -313,7 +356,7 @@ List<MenuFlyoutItem> buildMusicMenuFlyoutItems({
   required VoidCallback onRemove,
   required VoidCallback onSelect,
   required VoidCallback onToggleFavorite,
-  required ValueChanged<String> onSetPreference,
+  required FutureOr<void> Function(String level) onSetPreference,
   required VoidCallback onSeeArtist,
   required VoidCallback onSeeAlbum,
   required VoidCallback onSeeMusicInfo,
@@ -327,7 +370,8 @@ List<MenuFlyoutItem> buildMusicMenuFlyoutItems({
   int? currentTrackId,
   String songPath = '',
   String? preferenceLevel,
-  VoidCallback? onUndoPreference,
+  FutureOr<String?> Function()? loadPreferenceLevel,
+  FutureOr<void> Function()? onUndoPreference,
   List<MenuFlyoutFolder> folders = const [],
   ValueChanged<String>? onMoveToFolder,
   VoidCallback? onDelete,
@@ -439,6 +483,7 @@ List<MenuFlyoutItem> buildMusicMenuFlyoutItems({
         i18n: i18n,
         key: 'preference',
         preferenceLevel: preferenceLevel,
+        loadPreferenceLevel: loadPreferenceLevel,
         onUndoPreference: onUndoPreference,
         onSetPreference: onSetPreference,
       ),
@@ -569,7 +614,7 @@ List<MenuFlyoutItem> buildMusicMenuFlyoutItems({
       if (!isRemoteMusicPath(songPath))
         MenuFlyoutItem(
           key: 'see-local',
-          text: i18n.t('context.seeLocalFile'),
+          text: i18n.revealInFileManagerLabel('context.seeLocalFile'),
           icon: FluentIcons.folder_search_20_regular,
           pendingText: i18n.t('context.openingLocal'),
           onPressed: onSeeLocal,

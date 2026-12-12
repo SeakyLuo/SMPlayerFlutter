@@ -12,6 +12,7 @@ import '../library/data/library_queries.dart';
 import '../library/data/library_repository.dart';
 import '../library/data/library_snapshot_service.dart';
 import '../platform/system_log.dart';
+import '../platform/device_display_name.dart';
 import 'music_share_access.dart';
 import 'ai_agent_remote_controller.dart';
 import 'music_share_artwork_cache.dart';
@@ -114,7 +115,7 @@ class MusicShareController extends ChangeNotifier
   Future<void> _savePending = Future.value();
   Future<void> _hostMutations = Future.value();
   Timer? _connectionTimer;
-  var _checking = false;
+  Future<void>? _connectionCheck;
   final _events = <String, _MusicShareEventConnection>{};
   final _editingRequests = <(String, String, String)>{};
   final _peerTransports = <MusicShareTransport, MusicPeer>{};

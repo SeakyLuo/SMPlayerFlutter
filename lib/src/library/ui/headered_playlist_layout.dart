@@ -104,6 +104,10 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
             ).copyWith(scrollbars: false),
             child: CustomScrollView(
               key: const ValueKey('HeaderedPlaylist.ScrollView'),
+              physics:
+                  widget.allowPullToRefresh
+                      ? const AlwaysScrollableScrollPhysics()
+                      : null,
               controller: _scrollController,
               slivers: [
                 if (compact)
@@ -324,13 +328,12 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
           ),
           if (_musicDialog case final dialog?)
             MusicDialog(
+              onPlaySong: (songId) => playMusicDialogSong(ref, songId),
               song: dialog.song,
               initialMode: dialog.mode,
               currentTrackId: widget.selectedTrackId,
               isPlaying: widget.isPlaying,
-              queueSongIds: dialog.queueSongIds,
               onPlay: widget.onTogglePlayPause,
-              onPlayTrack: widget.onPlayTrack,
               onReveal: _revealPath,
               onSaved: () {
                 notifyLyricsSaved(ref, dialog.song.id);
@@ -451,7 +454,11 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
           },
         );
         if (item != null) {
-          return showMenuFlyout(buttonContext, items: item.submenu);
+          return showMenuFlyout(
+            buttonContext,
+            items: const [],
+            loadItems: () => loadAddToMenuItems(buttonContext, item),
+          );
         }
       },
       onRemoveFromListClick:

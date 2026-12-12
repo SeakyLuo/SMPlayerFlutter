@@ -7,7 +7,6 @@ import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/playback/media_control.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
-import 'package:smplayer_flutter/src/playback/immersive_mode_constants.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_theme.dart';
 
 import '../app/smplayer_glass.dart';
@@ -23,6 +22,7 @@ class ImmersiveModeControlPanel extends ConsumerWidget {
     required this.onNext,
     required this.onTogglePlayPause,
     required this.onQuickPlay,
+    required this.hasQueue,
     required this.onToggleShuffle,
     required this.onToggleFavorite,
     required this.desktopLyricsEnabled,
@@ -43,6 +43,7 @@ class ImmersiveModeControlPanel extends ConsumerWidget {
   final VoidCallback onNext;
   final VoidCallback onTogglePlayPause;
   final VoidCallback onQuickPlay;
+  final bool hasQueue;
   final VoidCallback onToggleShuffle;
   final VoidCallback? onToggleFavorite;
   final bool desktopLyricsEnabled;
@@ -107,6 +108,7 @@ class ImmersiveModeControlPanel extends ConsumerWidget {
           return _NormalMediaControlTheme(
             night: night,
             child: MediaControl(
+              showBackground: false,
               track: state.track,
               currentSong: song,
               disabled: transportDisabled,
@@ -134,6 +136,7 @@ class ImmersiveModeControlPanel extends ConsumerWidget {
               desktopLyricsEnabled: desktopLyricsEnabled,
               onToggleDesktopLyrics: onToggleDesktopLyrics,
               onQuickPlay: onQuickPlay,
+              onPlayWithoutTrack: hasQueue ? onTogglePlayPause : null,
               onOpenNowPlaying: onClose,
               onToggleWindowFullScreen: onToggleWindowFullScreen,
               isWindowFullScreen: isWindowFullScreen,
@@ -148,9 +151,6 @@ class ImmersiveModeControlPanel extends ConsumerWidget {
           night: night,
           child: MediaControlSurfaceBar(
             artworkPath: artworkPath,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(immersiveModePlayerTopRadius),
-            ),
             padding: playerPadding,
             columnGap: immersiveModePlayerColumnGap(constraints.maxWidth),
             leadingWidth: sideWidth,
@@ -174,8 +174,9 @@ class ImmersiveModeControlPanel extends ConsumerWidget {
             onTogglePlayPause: onTogglePlayPause,
             playButtonDisabled: emptySong ? false : null,
             playButtonTooltip:
-                emptySong ? i18n.t('nowPlaying.quickPlay') : null,
-            onPlayButtonPressed: emptySong ? onQuickPlay : null,
+                emptySong && !hasQueue ? i18n.t('nowPlaying.quickPlay') : null,
+            onPlayButtonPressed:
+                emptySong ? (hasQueue ? onTogglePlayPause : onQuickPlay) : null,
             onPrevious: onPrevious,
             onNext: onNext,
             onSeek: controller.onSeek,
@@ -204,7 +205,7 @@ class ImmersiveModeControlPanel extends ConsumerWidget {
             volumeSliderThumbColor: sliderColors.volumeThumb,
             volumeSliderThumbShadow: MediaControlSliderColors.volumeThumbShadow,
             volumeSliderOverlayColor: Colors.transparent,
-            preserveWideBackground: true,
+            showBackground: false,
             onMoreClick: onMoreClick,
           ),
         );

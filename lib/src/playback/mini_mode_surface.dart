@@ -13,6 +13,7 @@ import 'package:smplayer_flutter/src/library/data/library_repository.dart';
 import 'package:smplayer_flutter/src/library/ui/menu_flyout.dart';
 import 'package:smplayer_flutter/src/library/ui/default_album_artwork.dart';
 import 'package:smplayer_flutter/src/library/ui/song_artwork.dart';
+import 'package:smplayer_flutter/src/library/ui/song_display_helpers.dart';
 import 'package:smplayer_flutter/src/lyrics/lyric_text_resolver.dart';
 import 'package:smplayer_flutter/src/playback/media_control.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_constants.dart';
@@ -53,7 +54,7 @@ class MiniModeSurface extends ConsumerStatefulWidget {
     required this.onBeginSeek,
     required this.onEndSeek,
     required this.onToggleFavorite,
-    required this.onQuickPlay,
+    required this.onPlayWithoutTrack,
     required this.onCyclePlaybackMode,
     required this.onToggleShuffle,
     required this.onToggleRepeat,
@@ -85,7 +86,7 @@ class MiniModeSurface extends ConsumerStatefulWidget {
   final VoidCallback onBeginSeek;
   final VoidCallback onEndSeek;
   final VoidCallback onToggleFavorite;
-  final VoidCallback onQuickPlay;
+  final VoidCallback onPlayWithoutTrack;
   final VoidCallback onCyclePlaybackMode;
   final VoidCallback onToggleShuffle;
   final VoidCallback onToggleRepeat;
@@ -101,7 +102,7 @@ class MiniModeSurface extends ConsumerStatefulWidget {
 }
 
 class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
-  static const _macToolbarWidth = 134.0;
+  static const _macToolbarWidth = 102.0;
   static const _macToolbarHeight = 32.0;
   static const _toolbarRight = 8.0;
   static const _animationDuration = Duration(milliseconds: 180);
@@ -133,6 +134,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
     );
     if (!mounted) return;
     setState(() => _macToolbarTop = max(0.0, center - _macToolbarHeight / 2));
+    await setMacosMiniToolbarVisible(_controlsVisible);
   }
 
   @override
@@ -159,6 +161,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
       setState(() {
         _controlsVisible = true;
       });
+      if (_isMacOS) unawaited(setMacosMiniToolbarVisible(true));
     }
   }
 
@@ -173,6 +176,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
         _controlsVisible = false;
         _volumeOpen = false;
       });
+      if (_isMacOS) unawaited(setMacosMiniToolbarVisible(false));
     });
   }
 
@@ -198,9 +202,6 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
       }
     }
   }
-
-  Widget _buildToolbar(Widget toolbar) =>
-      _isMacOS ? toolbar : _visibleControls(toolbar);
 
   Widget _visibleControls(Widget child, {Key? key}) {
     return IgnorePointer(
@@ -229,12 +230,13 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
     final i18n = widget.i18n;
     final currentSong = widget.currentSong;
     final artworkPath = currentSong?.thumbnailPath ?? state.track.artworkUrl;
+    final songTitle = currentSong?.title ?? state.track.title;
     final title =
-        state.track.title.isEmpty
-            ? i18n.t('nowPlaying.noActiveTrack')
-            : state.track.title;
+        songTitle.isEmpty ? i18n.t('nowPlaying.noActiveTrack') : songTitle;
     final artist =
-        state.track.artist.isEmpty
+        currentSong != null
+            ? displayArtists(currentSong, i18n)
+            : state.track.artist.isEmpty
             ? i18n.t('common.artistUnknown')
             : state.track.artist;
     final effectiveDuration =
@@ -257,11 +259,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
     final transportDisabled = state.disabled || emptyTrack;
     final playButtonDisabled = emptyTrack ? false : state.disabled;
     final playButtonTooltip =
-        emptyTrack
-            ? i18n.t('nowPlaying.quickPlay')
-            : state.isPlaying
-            ? i18n.t('player.pause')
-            : i18n.t('player.play');
+        state.isPlaying ? i18n.t('player.pause') : i18n.t('player.play');
     final playbackModeTooltip =
         '${i18n.t('player.playbackMode')}: ${_miniModePlaybackModeName(i18n, state.mode)}';
 
@@ -290,7 +288,10 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
               ),
               Positioned(
                 top: 0,
-                right: _isMacOS ? _toolbarRight + _macToolbarWidth : 0,
+                right:
+                    _isMacOS && _controlsVisible
+                        ? _toolbarRight + _macToolbarWidth
+                        : 0,
                 left: 0,
                 height: 32,
                 child: ShellWindowDragRegion(
@@ -302,15 +303,13 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
               Positioned(
                 top: _isMacOS ? _macToolbarTop : 7,
                 right: _toolbarRight,
-                child: _buildToolbar(
+                child: _visibleControls(
                   _MiniModeToolbar(
                     i18n: i18n,
                     activePanel: widget.activePanel,
                     onLyrics: () => _openTopAction(widget.onOpenLyrics),
                     onQueue: () => _openTopAction(widget.onOpenQueue),
-                    moreOpen: _moreOpen,
                     buttonHeight: _isMacOS ? _macToolbarHeight - 6 : 32,
-                    onMore: _openMore,
                     onExit: widget.onExit,
                   ),
                 ),
@@ -347,7 +346,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
                         disabled: playButtonDisabled,
                         onPressed: () {
                           if (emptyTrack) {
-                            widget.onQuickPlay();
+                            widget.onPlayWithoutTrack();
                             return;
                           }
                           widget.onTogglePlayPause();
@@ -456,12 +455,33 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
                           children: [
                             if (_volumeOpen)
                               Positioned(
-                                right: -4,
+                                left: 0,
+                                right: 0,
                                 bottom: 50,
-                                child: _MiniModeVolumePopover(
-                                  value: clampVolumeValue(state.volume),
-                                  disabled: state.disabled,
-                                  onChange: widget.onVolumeChange,
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final gaps =
+                                        2 +
+                                        (currentSong != null ? 1 : 0) +
+                                        (widget.onOpenVoiceAssistant != null
+                                            ? 1
+                                            : 0);
+                                    final buttonSpacing =
+                                        (constraints.maxWidth - 34) / gaps;
+                                    return Padding(
+                                      padding: EdgeInsets.only(
+                                        right: buttonSpacing - 4,
+                                      ),
+                                      child: Align(
+                                        alignment: Alignment.centerRight,
+                                        child: _MiniModeVolumePopover(
+                                          value: clampVolumeValue(state.volume),
+                                          disabled: state.disabled,
+                                          onChange: widget.onVolumeChange,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                             Positioned(
@@ -473,22 +493,6 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  _MiniModeButton(
-                                    key: const ValueKey(
-                                      'MiniMode.QuickPlayButton',
-                                    ),
-                                    tooltip: i18n.t('nowPlaying.quickPlay'),
-                                    icon: _MiniModeIconName.dice,
-                                    disabled: false,
-                                    onPressed: () {
-                                      setState(() {
-                                        _volumeOpen = false;
-                                      });
-                                      widget.onQuickPlay();
-                                    },
-                                    size: 34,
-                                    padding: 8,
-                                  ),
                                   Builder(
                                     builder: (modeButtonContext) {
                                       return _MiniModeButton(
@@ -580,10 +584,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
                                     key: const ValueKey(
                                       'MiniMode.VolumeButton',
                                     ),
-                                    tooltip:
-                                        state.isMuted
-                                            ? i18n.t('player.unmute')
-                                            : i18n.t('player.mute'),
+                                    tooltip: i18n.t('player.volume'),
                                     icon: _miniModeVolumeIcon(
                                       state.volume,
                                       state.isMuted,
@@ -598,6 +599,21 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
                                     },
                                     size: 34,
                                     padding: 8,
+                                  ),
+                                  Builder(
+                                    builder:
+                                        (anchor) => _MiniModeButton(
+                                          key: const ValueKey(
+                                            'MiniMode.MoreButton',
+                                          ),
+                                          tooltip: i18n.t('player.more'),
+                                          icon: _MiniModeIconName.more,
+                                          disabled: false,
+                                          active: _moreOpen,
+                                          onPressed: () => _openMore(anchor),
+                                          size: 34,
+                                          padding: 8,
+                                        ),
                                   ),
                                 ],
                               ),

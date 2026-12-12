@@ -305,14 +305,21 @@ void updateLibraryAfterLocalMove(
     if (recent != null) {
       container
           .read(recentPageDataProvider.notifier)
-          .updateSongDetails(updated.values.toList());
+          .updateSongDetails(
+            updated.values.toList(),
+            played: container.read(recentSongsProvider),
+          );
     }
   }
   if (!undo && move.overwrittenSongIds.isNotEmpty) {
     if (recent != null) {
       container
           .read(recentPageDataProvider.notifier)
-          .removeDeletedSongs(move.overwrittenSongIds, const {});
+          .removeDeletedSongs(
+            move.overwrittenSongIds,
+            const {},
+            played: container.read(recentSongsProvider),
+          );
     }
     container.invalidate(librarySongCountProvider);
   }
@@ -397,6 +404,9 @@ Future<void> updateLibraryAfterFolderScan(
 }
 
 void invalidateSongMetadataQueries(ProviderContainer container, String source) {
+  container.invalidate(
+    libraryQueryInvalidationProvider((LibraryQueryKind.queue, 'local')),
+  );
   invalidateLibraryQueries(
     container.invalidate,
     source: source,
@@ -463,7 +473,9 @@ Future<List<LibrarySong>> refreshCachedSongDetails(
     for (final song in songs) song.id: song,
   };
   if (recent != null && container.exists(recentPageDataProvider)) {
-    container.read(recentPageDataProvider.notifier).updateSongDetails(songs);
+    container
+        .read(recentPageDataProvider.notifier)
+        .updateSongDetails(songs, played: container.read(recentSongsProvider));
   }
   return songs;
 }

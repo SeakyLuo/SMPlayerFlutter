@@ -85,6 +85,7 @@ Future<void> replaceNowPlayingQueueAndPlayIndex({
   required LibraryContentData snapshot,
   required SmPlayerI18n i18n,
   required List<int> songIds,
+  bool forward = true,
   required int queueIndex,
   MediaControlController? mediaController,
   double progressSeconds = 0,
@@ -97,6 +98,7 @@ Future<void> replaceNowPlayingQueueAndPlayIndex({
     persistedSongIds: snapshot.nowPlaying.songIds,
     i18n: i18n,
     songIds: songIds,
+    forward: forward,
     queueIndex: queueIndex,
     mediaController: mediaController,
     progressSeconds: progressSeconds,
@@ -111,12 +113,20 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
   required List<int> persistedSongIds,
   required SmPlayerI18n i18n,
   required List<int> songIds,
+  bool forward = true,
   required int queueIndex,
   MediaControlController? mediaController,
   double progressSeconds = 0,
   bool autoplay = true,
   bool showQueueUpdatedNotification = true,
 }) async {
+  if (queueIndex < 0 || queueIndex >= songIds.length) {
+    showAppNotification(
+      context: ref.context,
+      message: i18n.t('random.noPlayableSongs'),
+    );
+    return;
+  }
   final previousSongIds = effectiveNowPlayingSongIds(ref, persistedSongIds);
   final context = ref.context;
   final container = ProviderScope.containerOf(context, listen: false);
@@ -138,11 +148,12 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
     nextSongIds,
     recordHistory: queueChanged,
   );
-  playQueueIndexFromSongs(
+  final playback = playQueueIndexFromSongs(
     ref: ref,
     songs: songs,
     i18n: i18n,
     songIds: nextSongIds,
+    forward: forward,
     queueIndex: queueIndex,
     mediaController: controller,
     progressSeconds: progressSeconds,
@@ -154,7 +165,10 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
     i18n,
     persistQueue,
   );
+  final result = await playback;
   if (!saved ||
+      !context.mounted ||
+      result != QueuePlayResult.played ||
       !showQueueUpdatedNotification ||
       !queueChanged ||
       previousSongIds.isEmpty ||
@@ -226,6 +240,7 @@ Future<QueuePlayResult> playQueueIndex({
   required LibraryContentData snapshot,
   required SmPlayerI18n i18n,
   required List<int> songIds,
+  bool forward = true,
   required int queueIndex,
   MediaControlController? mediaController,
   double progressSeconds = 0,
@@ -237,6 +252,7 @@ Future<QueuePlayResult> playQueueIndex({
     songs: snapshot.songs,
     i18n: i18n,
     songIds: songIds,
+    forward: forward,
     queueIndex: queueIndex,
     mediaController: mediaController,
     progressSeconds: progressSeconds,
@@ -250,6 +266,7 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
   required List<LibrarySong> songs,
   required SmPlayerI18n i18n,
   required List<int> songIds,
+  bool forward = true,
   required int queueIndex,
   MediaControlController? mediaController,
   double progressSeconds = 0,
@@ -261,6 +278,7 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
   final container = ProviderScope.containerOf(context, listen: false);
   final MediaControlController controller =
       mediaController ?? container.read(mediaControlControllerProvider);
+  VoidCallback? dismissLoading;
   try {
     final ids = [
       songIds[queueIndex],
@@ -271,10 +289,14 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
       ids,
       includeInactive: true,
     );
-    if (references.entries.any(
-      (entry) =>
-          entry.key == songIds[queueIndex] && isRemoteMusicPath(entry.value),
-    )) {
+    if (revision != _playMetadataRevision || !context.mounted) {
+      return QueuePlayResult.superseded;
+    }
+    if (!restoringSession && references.values.any(isRemoteMusicPath)) {
+      dismissLoading = showAppLoadingNotification(i18n.t('nowPlaying.loading'));
+    }
+    final currentPath = references[songIds[queueIndex]];
+    if (currentPath != null && isRemoteMusicPath(currentPath)) {
       await container.read(musicShareProvider).initialConnection;
     }
     if (revision != _playMetadataRevision || !context.mounted) {
@@ -312,6 +334,8 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
       }
       return QueuePlayResult.unavailable;
     }
+    container.read(previousQueueTargetProvider.notifier).state =
+        forward ? null : song.id;
     controller.playTrack(
       mediaControlTrackForSong(song, i18n),
       durationSeconds: song.duration.toDouble(),
@@ -336,6 +360,8 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
       showAppNotification(context: context, message: i18n.t(messageKey));
     }
     return QueuePlayResult.failed;
+  } finally {
+    dismissLoading?.call();
   }
 }
 

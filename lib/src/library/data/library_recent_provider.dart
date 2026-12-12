@@ -85,12 +85,15 @@ class RecentPageNotifier extends AutoDisposeAsyncNotifier<RecentPageData> {
     List<LibrarySong> recentQueueSongs,
     List<LibrarySong> recentBrowseSongs,
   })?
-  removeDeletedSongs(Set<int> ids, Set<String> paths) {
+  removeDeletedSongs(
+    Set<int> ids,
+    Set<String> paths, {
+    required List<RecentLibrarySong> played,
+  }) {
     final current = state.valueOrNull;
     if (current == null) return null;
     bool deleted(LibrarySong song) =>
         ids.contains(song.id) || paths.contains(song.path);
-    final played = ref.read(recentSongsProvider);
     final removed = (
       songs: current.songs.where(deleted).toList(),
       recentSongs: played.where(deleted).toList(),
@@ -121,8 +124,8 @@ class RecentPageNotifier extends AutoDisposeAsyncNotifier<RecentPageData> {
     required List<RecentLibrarySong> recentSongs,
     required List<LibrarySong> recentQueueSongs,
     required List<LibrarySong> recentBrowseSongs,
+    required List<RecentLibrarySong> played,
   }) {
-    final played = ref.read(recentSongsProvider);
     state = state.whenData(
       (data) => data.copyWith(
         songs:
@@ -207,9 +210,11 @@ class RecentPageNotifier extends AutoDisposeAsyncNotifier<RecentPageData> {
     );
   }
 
-  void updateSongDetails(List<LibrarySong> songs) {
+  void updateSongDetails(
+    List<LibrarySong> songs, {
+    required List<RecentLibrarySong> played,
+  }) {
     final byId = {for (final song in songs) song.id: song};
-    final played = ref.read(recentSongsProvider);
     state = state.whenData(
       (data) => data.copyWith(
         songs: [for (final song in data.songs) byId[song.id] ?? song],

@@ -151,10 +151,17 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
     );
     if (_scopeRead != null && _scopeReadQuery == query) return _scopeRead!;
     final source = ref.read(selectedLibraryDataSourceProvider);
+    final dismissLoading =
+        source.source.deviceId != 'local'
+            ? showAppLoadingNotification(
+              context.smPlayerI18n.t('nowPlaying.loading'),
+            )
+            : null;
     _scopeReadQuery = query;
     late Future<List<int>> request;
     request = source.resolveSongIds(query).whenComplete(() {
       if (identical(_scopeRead, request)) _scopeRead = null;
+      dismissLoading?.call();
     });
     _scopeRead = request;
     return request;
@@ -167,6 +174,7 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
     try {
       final ids = await _resolveScopeSongIds();
       if (!mounted ||
+          !_selection.multiSelect ||
           query !=
               _pageQuery.withPage(
                 source: ref.read(musicShareProvider).selectedSource,
@@ -227,12 +235,6 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
     final libraryPlaylists = _effectiveLibraryPlaylists(snapshot.playlists);
     final mediaState = ref.read(mediaControlControllerProvider).state;
     final currentTrackId = mediaState.track.id;
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('song', '${song.id}');
-    if (!mounted) {
-      return;
-    }
     await showMenuFlyout(
       context,
       position: position,
@@ -308,16 +310,15 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
               .read(libraryRepositoryProvider)
               .addPreferenceItem('song', '${song.id}', song.title, level);
         },
-        preferenceLevel: preferenceLevel,
+        loadPreferenceLevel:
+            () => ref
+                .read(libraryRepositoryProvider)
+                .getPreferenceLevel('song', '${song.id}'),
         showSelect: true,
         onUndoPreference:
-            preferenceLevel == null
-                ? null
-                : () async {
-                  await ref
-                      .read(libraryRepositoryProvider)
-                      .removePreferenceItem('song', '${song.id}');
-                },
+            () => ref
+                .read(libraryRepositoryProvider)
+                .removePreferenceItem('song', '${song.id}'),
         onMoveToFolder: (folderPath) {
           moveSongToFolderWithUndo(
             context: context,
@@ -347,13 +348,13 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
           );
         },
         onSeeMusicInfo: () {
-          _openMusicDialog(song, SongDialogMode.properties, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.properties);
         },
         onSeeLyrics: () {
-          _openMusicDialog(song, SongDialogMode.lyrics, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.lyrics);
         },
         onSeeAlbumArt: () {
-          _openMusicDialog(song, SongDialogMode.albumArt, queueSongIds);
+          _openMusicDialog(song, SongDialogMode.albumArt);
         },
         onLocateLocal: () => locateSongInLocal(context, song.id),
         onSeeLocal: () {
@@ -363,13 +364,9 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
     );
   }
 
-  void _openMusicDialog(
-    LibrarySong song,
-    SongDialogMode mode,
-    List<int> queueSongIds,
-  ) {
+  void _openMusicDialog(LibrarySong song, SongDialogMode mode) {
     _updateLibraryState(() {
-      _musicDialog = (song: song, mode: mode, queueSongIds: queueSongIds);
+      _musicDialog = (song: song, mode: mode);
     });
   }
 
@@ -411,7 +408,7 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
         );
       },
       onAddToPlaylist: (playlistId) {
-        addSongsToPlaylist(ref, playlistId, selectedSongIds);
+        addSongsToPlaylistFromControl(ref, playlistId, selectedSongIds);
       },
     );
     showMenuFlyout(
@@ -499,7 +496,8 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
     await showMenuFlyout(
       buttonContext,
       avoidPlayerBar: false,
-      items: item.submenu,
+      items: const [],
+      loadItems: () => loadAddToMenuItems(buttonContext, item),
     );
   }
 
@@ -526,35 +524,15 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
     );
   }
 
-  void _playTrackInQueue(int trackId, List<int> queueSongIds) {
-    final snapshot = ref.read(libraryContentDataProvider).value!;
-    replaceNowPlayingQueueAndPlayIndex(
-      ref: ref,
-      snapshot: snapshot,
-      i18n: context.smPlayerI18n,
-      songIds: queueSongIds,
-      queueIndex: queueSongIds.indexOf(trackId),
-    );
-  }
-
   void _playNext(int songId) {
     final snapshot = ref.read(libraryContentDataProvider).value!;
-    final previousSongIds = currentNowPlayingSongIds(ref, snapshot);
-    final queueSongIds = previousSongIds.toList();
-    final insertIndex = insertIndexAfterCurrentOccurrence(
-      ref.read(mediaControlControllerProvider).state,
-      queueSongIds,
-    );
-    queueSongIds.insert(insertIndex, songId);
-    setNowPlayingQueue(ref, queueSongIds);
-    final songsById = {for (final song in snapshot.songs) song.id: song};
-    showPlayNextUndoNotification(
+    playSongNextWithUndo(
       context: context,
+      ref: ref,
       i18n: context.smPlayerI18n,
-      songTitle: songsById[songId]!.title,
-      onUndo: () {
-        setNowPlayingQueue(ref, previousSongIds);
-      },
+      persistedSongIds: snapshot.nowPlaying.songIds,
+      songId: songId,
+      songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
     );
   }
 

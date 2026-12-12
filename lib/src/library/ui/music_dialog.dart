@@ -1,6 +1,8 @@
 import '../../app/loading_state.dart';
 import '../../remote/music_source_providers.dart';
 import '../../remote/music_share_models.dart';
+import '../../platform/system_log.dart';
+import '../data/library_file_relocation_service.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -33,6 +35,7 @@ import 'package:smplayer_flutter/src/library/ui/song_display_helpers.dart'
 import 'package:smplayer_flutter/src/playback/media_control_model.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
 import 'package:smplayer_flutter/src/playback/media_control_track_factory.dart';
+import 'package:smplayer_flutter/src/playback/playback_queue_actions.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart'
     show LyricsRequestMode;
 import 'package:smplayer_flutter/src/settings/settings_controller.dart';
@@ -65,10 +68,16 @@ part 'music_dialog_state_artwork_actions.dart';
 part 'music_dialog_state_reset_actions.dart';
 part 'music_dialog_tab_builders.dart';
 
-typedef MusicDialogPlayTrackCallback =
-    void Function(int trackId, List<int> queueSongIds);
-typedef MusicDialogEntry =
-    ({LibrarySong song, SongDialogMode mode, List<int> queueSongIds});
+typedef MusicDialogEntry = ({LibrarySong song, SongDialogMode mode});
+
+void playMusicDialogSong(WidgetRef ref, int songId) {
+  insertOrPlayNowPlayingSong(
+    ref: ref,
+    snapshot: ref.read(libraryContentDataProvider).requireValue,
+    i18n: ref.context.smPlayerI18n,
+    songId: songId,
+  );
+}
 
 enum SongDialogMode { properties, lyrics, albumArt }
 
@@ -108,12 +117,11 @@ class MusicDialog extends ConsumerStatefulWidget {
     required this.song,
     required this.initialMode,
     required this.onClose,
+    required this.onPlaySong,
     this.canPause = false,
     this.onPlay,
     this.currentTrackId,
     this.isPlaying = false,
-    this.queueSongIds = const <int>[],
-    this.onPlayTrack,
     this.onReveal,
     this.onSaved,
     this.initialLyricsMatch,
@@ -124,10 +132,9 @@ class MusicDialog extends ConsumerStatefulWidget {
   final VoidCallback onClose;
   final bool canPause;
   final VoidCallback? onPlay;
+  final ValueChanged<int> onPlaySong;
   final int? currentTrackId;
   final bool isPlaying;
-  final List<int> queueSongIds;
-  final MusicDialogPlayTrackCallback? onPlayTrack;
   final ValueChanged<String>? onReveal;
   final VoidCallback? onSaved;
   final String? initialLyricsMatch;
@@ -174,6 +181,7 @@ class _MusicDialogState extends ConsumerState<MusicDialog> {
   final _shortcutFocusNode = FocusNode(debugLabel: 'MusicDialogShortcuts');
 
   final _titleController = TextEditingController();
+  var _renameFileWithTitle = true;
   final _subtitleController = TextEditingController();
   final _albumController = TextEditingController();
   final _albumArtistController = TextEditingController();
@@ -238,6 +246,7 @@ class _MusicDialogState extends ConsumerState<MusicDialog> {
     }
     if (oldWidget.song.id != widget.song.id) {
       _mode = widget.initialMode;
+      _renameFileWithTitle = true;
       _dialogSession = Object();
       _dialogSessionKey = (session: _dialogSession, songId: widget.song.id);
       _recordBrowseAfterFrame(widget.song.id);
@@ -387,7 +396,10 @@ class _MusicDialogState extends ConsumerState<MusicDialog> {
         currentTrackId == null
             ? widget.canPause
             : isCurrentSong && widget.isPlaying;
-    final canPlay = widget.onPlay != null || widget.onPlayTrack != null;
+    final queueAvailable = ref.watch(
+      libraryContentDataProvider.select((data) => data.hasValue),
+    );
+    final canPlay = isCurrentSong ? widget.onPlay != null : queueAvailable;
     return Focus(
       autofocus: true,
       focusNode: _shortcutFocusNode,

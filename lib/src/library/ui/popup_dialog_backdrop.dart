@@ -8,14 +8,19 @@ class _PopupDialogBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final backdrop = ColoredBox(color: colors.overlay, child: child);
     return SizedBox.expand(
       key: const ValueKey('popup-dialog-overlay'),
       child: ClipRect(
-        child: BackdropFilter(
-          key: const ValueKey('popup-dialog-overlay-blur'),
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: ColoredBox(color: colors.overlay, child: child),
-        ),
+        // AppKit views split the Flutter scene into separate backdrop layers.
+        child:
+            Platform.isMacOS && NativeGlassSurface.isSupported
+                ? NativeGlassSurface(borderRadius: 0, child: backdrop)
+                : BackdropFilter(
+                  key: const ValueKey('popup-dialog-overlay-blur'),
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: backdrop,
+                ),
       ),
     );
   }

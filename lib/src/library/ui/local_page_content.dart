@@ -147,7 +147,6 @@ extension _LocalPageContent on _LocalPageState {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final colors = LocalPageColors.of(context);
         final isCompactLayout = constraints.maxWidth < localCompactBreakpoint;
         final selectableFolderPaths =
             isCompactLayout
@@ -220,8 +219,6 @@ extension _LocalPageContent on _LocalPageState {
                         i18n: i18n,
                         rootPath: snapshot.rootPath,
                         currentRelativePath: widget.currentRelativePath,
-                        onHiddenFoldersListButtonClick:
-                            () => context.push<void>('/hidden-folders'),
                         onCurrentFolderClick:
                             contentUnavailable
                                 ? () {
@@ -284,9 +281,11 @@ extension _LocalPageContent on _LocalPageState {
                       currentNode,
                       snapshot,
                       nodes,
-                      colors,
+                      songsById,
+                      customPlaylists,
                       isCompactLayout,
                       contentUnavailable,
+                      contentLoading,
                       childFolders.length,
                       currentNode.directCount,
                       visibleSongIds,
@@ -377,21 +376,24 @@ extension _LocalPageContent on _LocalPageState {
                                     }),
                                 onPlayFolder: (folder) => _playShuffled(folder),
                                 onAddFolder:
-                                    (folder, position) =>
-                                        runMusicShareAction(context, () async {
-                                          final ids = await _folderScopeIds(
-                                            folder,
-                                          );
-                                          if (!mounted) return;
-                                          await _showAddToMenu(
-                                            position: position,
-                                            songIds: ids,
-                                            defaultPlaylistName: folder.name,
-                                            playlists: customPlaylists,
-                                            snapshot: snapshot,
-                                            i18n: i18n,
-                                          );
-                                        }),
+                                    (folder, position) => showMenuFlyout(
+                                      context,
+                                      position: position,
+                                      items: const [],
+                                      loadItems: () async {
+                                        final item = await _loadFolderAddToMenu(
+                                          folder,
+                                          songsById,
+                                          customPlaylists,
+                                          snapshot,
+                                          i18n,
+                                        );
+                                        return loadAddToMenuItems(
+                                          context,
+                                          item,
+                                        );
+                                      },
+                                    ),
                                 onRefreshFolder:
                                     (folder) => _refreshFolder(folder, i18n),
                                 onSearchFolder:
@@ -662,16 +664,15 @@ extension _LocalPageContent on _LocalPageState {
                 ),
               if (_musicDialog case final dialog?)
                 MusicDialog(
+                  onPlaySong: _playSongImmediately,
                   song: dialog.song,
                   initialMode: dialog.mode,
                   currentTrackId: mediaState.trackId,
                   isPlaying: mediaState.isPlaying,
-                  queueSongIds: dialog.queueSongIds,
                   onPlay:
                       ref
                           .read(mediaControlControllerProvider)
                           .onTogglePlayPause,
-                  onPlayTrack: _playTrack,
                   onReveal: (path) {
                     unawaited(revealItemInFolder(path));
                   },

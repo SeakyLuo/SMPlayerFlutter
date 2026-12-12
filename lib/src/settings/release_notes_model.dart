@@ -29,7 +29,12 @@ List<ReleaseNoteEntry> getReleaseNotes(SmPlayerI18n i18n) {
 }
 
 const _releaseNoteDefinitions = [
-  _ReleaseNoteDefinition('4.3.0', ['limitedTimeRemotePlayback']),
+  _ReleaseNoteDefinition('4.3.0', [
+    'limitedTimeRemotePlayback',
+    'refinedAppearance',
+    'improvedMiniMode',
+    'nowPlayingAvoidsDuplicateAdds',
+  ]),
   _ReleaseNoteDefinition('4.2.0', ['improvedMultilingualSupport']),
   _ReleaseNoteDefinition('4.1.0', ['remotePlaybackSupport']),
   _ReleaseNoteDefinition('4.0.0', [

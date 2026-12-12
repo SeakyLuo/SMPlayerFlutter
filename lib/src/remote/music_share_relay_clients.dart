@@ -44,14 +44,20 @@ class MusicShareRelayClients {
   final RelayAccessToken _accessToken;
   final _clients = <String, (MusicShareRelayTransport, Future<Uri>)>{};
   String? _email;
+  bool get signedIn => _email != null;
 
   void setAccount(String? email) {
     if (email == _email) return;
     _email = email;
-    for (final (transport, _) in _clients.values) {
+    resetConnections();
+  }
+
+  void resetConnections() {
+    final connections = _clients.values.toList();
+    _clients.clear();
+    for (final (transport, _) in connections) {
       unawaited(transport.close());
     }
-    _clients.clear();
   }
 
   Future<Uri> resolve(String deviceId) async {

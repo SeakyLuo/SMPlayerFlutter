@@ -15,6 +15,23 @@ List<int>? _queueReadPositions(List<int> liveIds, List<int> readIds) {
 }
 
 extension _NowPlayingQueuePaging on _NowPlayingPageState {
+  LibraryContentData _applyQueueSongOverrides(LibraryContentData snapshot) {
+    final songOverrides = ref.watch(librarySongOverridesProvider);
+    final favorites = ref.watch(libraryFavoriteOverridesProvider);
+    if (songOverrides.isEmpty && favorites.isEmpty) return snapshot;
+    final rows = snapshot.songRows.entries.toList();
+    final songs = applyFavoriteOverridesToSongs(
+      [for (final row in rows) row.value],
+      favorites,
+      songOverrides,
+    );
+    return snapshot.withPage(
+      songRows: {
+        for (final (index, row) in rows.indexed) row.key: songs[index],
+      },
+    );
+  }
+
   void _prefetchQueueRow(
     int index,
     LibraryDataQuery query,
@@ -48,6 +65,12 @@ extension _NowPlayingQueuePaging on _NowPlayingPageState {
 
 final _queueSearchIdsProvider = FutureProvider.autoDispose
     .family<List<int>, LibraryDataQuery>((ref, query) async {
+      ref.watch(
+        libraryQueryInvalidationProvider((
+          LibraryQueryKind.queue,
+          query.source,
+        )),
+      );
       final repository = ref.read(libraryRepositoryProvider);
       final paths = await repository.songReferences(query.songIds);
       final groups = <LibrarySource, List<int>>{};

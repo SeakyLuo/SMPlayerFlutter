@@ -601,8 +601,10 @@ class _SmPlayerRouteShell extends ConsumerWidget {
       initialExternalFilePaths: initialExternalFilePaths,
       initialExternalCommands: initialExternalCommands,
       initialDisplayMode:
-          settingsController?.snapshot.lastDisplayMode ??
-          smPlayerGlobalSettingsSnapshot.lastDisplayMode,
+          supportsDesktopWindowModes
+              ? settingsController?.snapshot.lastDisplayMode ??
+                  smPlayerGlobalSettingsSnapshot.lastDisplayMode
+              : SmPlayerDisplayMode.normal,
       child: navigationShell,
     );
   }

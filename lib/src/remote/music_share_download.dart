@@ -24,16 +24,20 @@ Future<void> downloadRemoteMusic(
       .read(musicShareProvider)
       .peerFor(remoteMusicPath(device, 0));
   final library = container.read(libraryContentDataProvider).requireValue;
-  final destination = await container
-      .read(musicShareDownloadSettingsProvider)
-      .resolveDirectory(libraryRoot: library.rootPath);
   final transport = MusicShareTransport(
     peer.address,
     fingerprint: peer.fingerprint,
     token: peer.token,
   );
   var count = 0;
+  final i18n = context.smPlayerI18n;
+  final dismissLoading = showAppLoadingNotification(
+    i18n.t('share.downloading'),
+  );
   try {
+    final destination = await container
+        .read(musicShareDownloadSettingsProvider)
+        .resolveDirectory(libraryRoot: library.rootPath);
     final manifest = await transport.json(
       Uri(
         path: '/downloads',
@@ -86,7 +90,7 @@ Future<void> downloadRemoteMusic(
         if (!context.mounted) return;
         final choice = await requestLocalMoveConflictResolution(
           context: context,
-          i18n: context.smPlayerI18n,
+          i18n: i18n,
           sourcePath: entry['path'] as String,
           targetPath: target,
         );
@@ -138,9 +142,7 @@ Future<void> downloadRemoteMusic(
     if (context.mounted) {
       showAppNotification(
         context: context,
-        message: context.smPlayerI18n.t('share.downloadComplete', {
-          'count': count,
-        }),
+        message: i18n.t('share.downloadComplete', {'count': count}),
       );
     }
   } on TimeoutException {
@@ -153,6 +155,7 @@ Future<void> downloadRemoteMusic(
     }
     rethrow;
   } finally {
+    dismissLoading();
     transport.close();
   }
 }

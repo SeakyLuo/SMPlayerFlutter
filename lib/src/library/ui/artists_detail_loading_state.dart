@@ -39,13 +39,15 @@ class _ArtistsDetailLoadingState extends StatelessWidget {
                     ),
                     child: const Padding(
                       padding: EdgeInsets.fromLTRB(28, 22, 28, 18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SmPlayerSkeletonBlock(width: 156, height: 28),
-                          SizedBox(height: 10),
-                          SmPlayerSkeletonBlock(width: 104, height: 14),
-                        ],
+                      child: SmPlayerSkeletonShimmer(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SmPlayerSkeletonBlock(width: 156, height: 28),
+                            SizedBox(height: 10),
+                            SmPlayerSkeletonBlock(width: 104, height: 14),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -113,31 +115,33 @@ class _ArtistAlbumLoadingCard extends StatelessWidget {
             Container(
               height: compact ? 88 : 112,
               padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 18),
-              child: LayoutBuilder(
-                builder:
-                    (context, constraints) => Row(
-                      children: [
-                        if (constraints.maxWidth >= (compact ? 88 : 94)) ...[
-                          SmPlayerSkeletonBlock(
-                            width: artworkSize,
-                            height: artworkSize,
-                            radius: 8,
+              child: SmPlayerSkeletonShimmer(
+                child: LayoutBuilder(
+                  builder:
+                      (context, constraints) => Row(
+                        children: [
+                          if (constraints.maxWidth >= (compact ? 88 : 94)) ...[
+                            SmPlayerSkeletonBlock(
+                              width: artworkSize,
+                              height: artworkSize,
+                              radius: 8,
+                            ),
+                            SizedBox(width: compact ? 14 : 16),
+                          ],
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SmPlayerSkeletonBlock(width: 150, height: 20),
+                                SizedBox(height: 8),
+                                SmPlayerSkeletonBlock(width: 92, height: 14),
+                              ],
+                            ),
                           ),
-                          SizedBox(width: compact ? 14 : 16),
                         ],
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SmPlayerSkeletonBlock(width: 150, height: 20),
-                              SizedBox(height: 8),
-                              SmPlayerSkeletonBlock(width: 92, height: 14),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                ),
               ),
             ),
             Divider(

@@ -59,7 +59,7 @@ class _MediaProgressSlider extends StatelessWidget {
     final slider = SliderTheme(
       data: SliderTheme.of(context).copyWith(
         trackHeight: _mediaSliderTrackHeight,
-        trackShape: const _MediaProgressTrackShape(),
+        trackShape: const MediaControlProgressTrackShape(),
         thumbShape: _mediaSliderThumbShape(
           radius: thumbRadius,
           shadow: thumbShadow,
@@ -98,8 +98,9 @@ class _MediaProgressSlider extends StatelessWidget {
   }
 }
 
-class _MediaProgressTrackShape extends RoundedRectSliderTrackShape {
-  const _MediaProgressTrackShape();
+/// Keeps the track and seek range independent of thumb and overlay size.
+class MediaControlProgressTrackShape extends RoundedRectSliderTrackShape {
+  const MediaControlProgressTrackShape();
 
   @override
   Rect getPreferredRect({

@@ -42,7 +42,10 @@ extension _LocalPageFolderActions on _LocalPageState {
     final relativePath =
         parent.relativePath.isEmpty ? name : '${parent.relativePath}/$name';
     try {
-      await storage.createFolder(rootPath, parent.relativePath, name);
+      await withAppLoadingNotification(
+        i18n.t('nowPlaying.loading'),
+        () => storage.createFolder(rootPath, parent.relativePath, name),
+      );
     } catch (error) {
       if (mounted) {
         _showMessage(
@@ -124,6 +127,7 @@ extension _LocalPageFolderActions on _LocalPageState {
   }
 
   Future<void> _hideFolder(FolderNode folder) async {
+    final source = _source;
     await runLibraryStorageAction(context, () async {
       final change = await LibraryStorageActions(ref).hideFolder(folder.path);
       if (!mounted) {
@@ -131,6 +135,10 @@ extension _LocalPageFolderActions on _LocalPageState {
         return;
       }
       _updateLocalPageState(_clearMultiSelectStatus);
+      if (_source == source &&
+          widget.currentRelativePath == folder.relativePath) {
+        _openFolder(getParentPath(folder.relativePath));
+      }
       await _showStorageChangeUndo(
         change,
         context.smPlayerI18n.t('notification.hiddenStorageItem', {

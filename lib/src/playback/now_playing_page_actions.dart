@@ -161,7 +161,6 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
 
   void _toggleMultiSelect() {
     _updateNowPlayingPageState(() {
-      _showGallery = false;
       _selection.toggleMultiSelect();
     });
   }
@@ -170,7 +169,6 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     _updateNowPlayingPageState(() {
       _showGallery = !_showGallery;
       if (_showGallery) {
-        _selection.cancel();
         _songDialog = null;
       }
     });
@@ -179,6 +177,18 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
   void _toggleQueueSelection(int queueIndex) {
     _updateNowPlayingPageState(() {
       _selection.toggle(queueIndex);
+    });
+  }
+
+  void _toggleGallerySelection(List<int> queueIndexes) {
+    _updateNowPlayingPageState(() {
+      final selected = {..._selection.selectedItems};
+      if (queueIndexes.every(selected.contains)) {
+        selected.removeAll(queueIndexes);
+      } else {
+        selected.addAll(queueIndexes);
+      }
+      _selection.replaceSelection(selected, selectionAnchor: queueIndexes.last);
     });
   }
 
@@ -232,12 +242,6 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     final i18n = context.smPlayerI18n;
     final mediaState = ref.read(mediaControlControllerProvider).state;
     final currentTrackId = mediaState.track.id;
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('song', '${song.id}');
-    if (!mounted) {
-      return;
-    }
     await showMenuFlyout(
       context,
       position: position,
@@ -256,34 +260,21 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
         folders: folders,
         showRemove: true,
         showDelete: true,
-        preferenceLevel: preferenceLevel,
+        loadPreferenceLevel:
+            () => ref
+                .read(libraryRepositoryProvider)
+                .getPreferenceLevel('song', '${song.id}'),
         onUndoPreference:
-            preferenceLevel == null
-                ? null
-                : () {
-                  unawaited(
-                    ref
-                        .read(libraryRepositoryProvider)
-                        .removePreferenceItem('song', '${song.id}'),
-                  );
-                },
+            () => ref
+                .read(libraryRepositoryProvider)
+                .removePreferenceItem('song', '${song.id}'),
         onPlay: () {
           _playQueueTrack(song, queueSongIds, queueIndex);
         },
         onTogglePlayPause:
             ref.read(mediaControlControllerProvider).onTogglePlayPause,
         onPlayNext: null,
-        onAddToNowPlaying: () {
-          final before = queueSongIds.toList();
-          _replaceQueue([...queueSongIds, song.id]);
-          _showUndo(
-            i18n.t('notification.songAddedTo', {
-              'title': song.title,
-              'target': i18n.t('common.nowPlaying'),
-            }),
-            () => _replaceQueue(before),
-          );
-        },
+        onAddToNowPlaying: null,
         onCreatePlaylist: () {
           unawaited(
             createPlaylistWithSongs(
@@ -353,29 +344,17 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
         },
         onSeeMusicInfo: () {
           _updateNowPlayingPageState(() {
-            _songDialog = (
-              song: song,
-              mode: SongDialogMode.properties,
-              queueSongIds: queueSongIds,
-            );
+            _songDialog = (song: song, mode: SongDialogMode.properties);
           });
         },
         onSeeLyrics: () {
           _updateNowPlayingPageState(() {
-            _songDialog = (
-              song: song,
-              mode: SongDialogMode.lyrics,
-              queueSongIds: queueSongIds,
-            );
+            _songDialog = (song: song, mode: SongDialogMode.lyrics);
           });
         },
         onSeeAlbumArt: () {
           _updateNowPlayingPageState(() {
-            _songDialog = (
-              song: song,
-              mode: SongDialogMode.albumArt,
-              queueSongIds: queueSongIds,
-            );
+            _songDialog = (song: song, mode: SongDialogMode.albumArt);
           });
         },
         onLocateLocal: () => locateSongInLocal(context, song.id),
@@ -386,54 +365,28 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     );
   }
 
-  LibrarySong? _resolveCurrentSong(
-    int? trackId,
-    int? selectedQueueIndex,
-    List<LibrarySong> queueSongs,
-  ) {
-    if (trackId == null) {
-      return null;
-    }
-    return queueSongs.where((song) => song.id == trackId).firstOrNull;
-  }
-
   Future<void> _showShuffleMenu({
     required BuildContext buttonContext,
-    required LibraryContentData snapshot,
     required List<LibrarySong> queueSongs,
-    required List<LibrarySong> recentSongs,
-  }) async {
-    try {
-      final items = await loadSourceShuffleMenu(
-        buttonContext,
-        context.smPlayerI18n,
-        _playSongIds,
-        _NowPlayingPageState.quickPlayLimit,
-      );
-      if (!mounted || !buttonContext.mounted) return;
-      await showMenuFlyout(
-        buttonContext,
-        items: [
-          ...items,
-          ...buildQueueShuffleMenuFlyoutItems(
-            i18n: context.smPlayerI18n,
-            songs: queueSongs,
-            onPlaySongs: _playSongIds,
+  }) {
+    final i18n = context.smPlayerI18n;
+    final queueItems = buildQueueShuffleMenuFlyoutItems(
+      i18n: i18n,
+      songs: queueSongs,
+      onPlaySongs: _playSongIds,
+    );
+    return showMenuFlyout(
+      buttonContext,
+      items: queueItems,
+      loadItems:
+          () => loadSourceShuffleMenu(
+            buttonContext,
+            i18n,
+            _playSongIds,
+            _NowPlayingPageState.quickPlayLimit,
+            notifyWhenEmpty: queueItems.isEmpty,
           ),
-        ],
-      );
-    } catch (error) {
-      if (mounted) {
-        showAppNotification(
-          context: context,
-          message: context.smPlayerI18n.t(
-            error is MusicShareException
-                ? error.messageKey
-                : 'song.updateFailed',
-          ),
-        );
-      }
-    }
+    );
   }
 
   void _addSongsToFavorites(
@@ -521,7 +474,8 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     await showMenuFlyout(
       context,
       position: position,
-      items: addToItem!.submenu,
+      items: const [],
+      loadItems: () => loadAddToMenuItems(context, addToItem),
     );
   }
 
@@ -552,25 +506,34 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     );
   }
 
-  void _locateCurrent(
-    List<LibrarySong> queueSongs,
+  int _visibleCurrentQueueIndex(
+    List<int> visibleSongIds,
+    List<int> queueIndexes,
     int? trackId,
     int? selectedQueueIndex,
   ) {
+    if (trackId == null) return -1;
+    final selected = queueIndexes.indexOf(selectedQueueIndex ?? -1);
+    if (selected >= 0 && visibleSongIds[selected] == trackId) return selected;
+    return visibleSongIds.indexOf(trackId);
+  }
+
+  void _locateCurrent(int visibleIndex) {
+    if (visibleIndex < 0) return;
     if (_showGallery) {
       _updateNowPlayingPageState(() => _galleryLocateRevision++);
       return;
     }
-    final index =
-        selectedQueueIndex ??
-        queueSongs.indexWhere((song) => song.id == trackId);
-    if (index < 0) {
-      return;
-    }
 
     if (!_listController.hasClients) return;
+    final rowHeight = PlaylistControlItemMetrics.rowHeight(
+      MediaQuery.sizeOf(context).width,
+    );
     _listController.animateTo(
-      (index * 82.0).clamp(0, _listController.position.maxScrollExtent),
+      (visibleIndex * rowHeight).clamp(
+        0,
+        _listController.position.maxScrollExtent,
+      ),
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
     );

@@ -72,7 +72,12 @@ extension _LocalPageAddToActions on _LocalPageState {
       return;
     }
 
-    await showMenuFlyout(context, position: position, items: addToItem.submenu);
+    await showMenuFlyout(
+      context,
+      position: position,
+      items: const [],
+      loadItems: () => loadAddToMenuItems(context, addToItem),
+    );
   }
 
   Future<void> _createPlaylist(

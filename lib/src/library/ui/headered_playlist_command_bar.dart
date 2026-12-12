@@ -32,7 +32,8 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
             iconWidget: const ShuffleIcon(),
             useShuffleIcon: true,
             label: captionForHeaderedPlaylist(i18n, 'shuffle'),
-            disabled: !hasSongs,
+            loading: _shuffleRunning,
+            disabled: !hasSongs || _shuffleRunning,
             onPressed: () {
               _shuffle(queueSongIds);
             },
@@ -194,7 +195,8 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
           iconWidget: const ShuffleIcon(),
           useShuffleIcon: true,
           label: captionForHeaderedPlaylist(i18n, 'shuffle'),
-          disabled: !hasSongs,
+          loading: _shuffleRunning,
+          disabled: !hasSongs || _shuffleRunning,
           onPressed: () {
             _shuffle(queueSongIds);
           },
@@ -232,37 +234,39 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
   Future<void> _showHeaderPreferenceMenu(
     BuildContext context,
     SmPlayerI18n i18n,
-  ) async {
-    final preferenceType = widget.preferenceType;
-    final preferenceItemId = widget.preferenceItemId;
-    final preferenceLevel =
-        preferenceType == null || preferenceItemId == null
-            ? null
-            : await ref
-                .read(libraryRepositoryProvider)
-                .getPreferenceLevel(preferenceType, preferenceItemId);
-    if (!context.mounted) {
-      return;
-    }
-
-    final preferenceItem = buildPreferenceMenuFlyoutItem(
-      i18n: i18n,
-      key: 'preference',
-      preferenceLevel: preferenceLevel,
-      onUndoPreference:
-          preferenceType == null ||
-                  preferenceItemId == null ||
-                  preferenceLevel == null
+  ) => showMenuFlyout(
+    context,
+    items: const [],
+    loadItems: () async {
+      final preferenceType = widget.preferenceType;
+      final preferenceItemId = widget.preferenceItemId;
+      final preferenceLevel =
+          preferenceType == null || preferenceItemId == null
               ? null
-              : () async {
-                await ref
-                    .read(libraryRepositoryProvider)
-                    .removePreferenceItem(preferenceType, preferenceItemId);
-              },
-      onSetPreference: (level) async {
-        await widget.onSetPreferred!(level);
-      },
-    );
-    showMenuFlyout(context, items: preferenceItem.submenu);
-  }
+              : await ref
+                  .read(libraryRepositoryProvider)
+                  .getPreferenceLevel(preferenceType, preferenceItemId);
+      if (!context.mounted) return const [];
+
+      final preferenceItem = buildPreferenceMenuFlyoutItem(
+        i18n: i18n,
+        key: 'preference',
+        preferenceLevel: preferenceLevel,
+        onUndoPreference:
+            preferenceType == null ||
+                    preferenceItemId == null ||
+                    preferenceLevel == null
+                ? null
+                : () async {
+                  await ref
+                      .read(libraryRepositoryProvider)
+                      .removePreferenceItem(preferenceType, preferenceItemId);
+                },
+        onSetPreference: (level) async {
+          await widget.onSetPreferred!(level);
+        },
+      );
+      return preferenceItem.submenu;
+    },
+  );
 }

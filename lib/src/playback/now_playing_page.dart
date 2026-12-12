@@ -1,6 +1,5 @@
 import '../library/data/library_repository.dart';
 import 'package:smplayer_flutter/src/remote/music_source_selector.dart';
-import 'package:smplayer_flutter/src/remote/music_share_models.dart';
 import 'source_random_play.dart';
 import 'package:smplayer_flutter/src/playback/source_quick_play.dart';
 import 'package:smplayer_flutter/src/library/ui/library_load_failure.dart';
@@ -33,6 +32,7 @@ import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
 import 'package:smplayer_flutter/src/playback/now_playing_gallery.dart';
 import 'package:smplayer_flutter/src/playback/now_playing_queue_view.dart';
 import 'package:smplayer_flutter/src/playback/playback_queue_actions.dart';
+import 'playlist_control_item.dart';
 
 part 'now_playing_page_actions.dart';
 part 'now_playing_page_query.dart';
@@ -89,16 +89,12 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
 
   @override
   void dispose() {
-    _clearAppBarPortalOwner();
-    _listController.dispose();
-    super.dispose();
-  }
-
-  void _clearAppBarPortalOwner() {
     clearWorkspaceAppBarPortalOwnerAfterDispose(
       _appBarPortalNotifier,
       _appBarPortalOwner,
     );
+    _listController.dispose();
+    super.dispose();
   }
 
   void _syncAppBarPortal({
@@ -107,12 +103,12 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
     required String title,
     required Widget content,
     required int queueLength,
-    required int? currentSongId,
+    required int currentVisibleIndex,
     required bool libraryCommandsEnabled,
     required bool compact,
   }) {
     final signature =
-        '$showPortal:$routePath:$title:$queueLength:$currentSongId:$libraryCommandsEnabled:$compact:$_showGallery:${_selection.multiSelect}';
+        '$showPortal:$routePath:$title:$queueLength:$currentVisibleIndex:$libraryCommandsEnabled:$compact:$_showGallery:${_selection.multiSelect}';
     if (_appBarPortalSignature == signature) {
       return;
     }
@@ -142,6 +138,10 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loadingContent =
+        _showGallery
+            ? const Center(child: CircularProgressIndicator())
+            : const SmPlayerLoadingState();
     final queueOverride = ref.watch(nowPlayingQueueOverrideProvider);
     final contextValue = ref.watch(libraryContentDataProvider);
     if (!contextValue.hasValue) {
@@ -149,7 +149,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
           ? LibraryLoadFailure(
             onRetry: () => ref.invalidate(libraryLoadedDataProvider),
           )
-          : const SmPlayerLoadingState();
+          : loadingContent;
     }
     final queueSongIds =
         queueOverride ?? contextValue.requireValue.nowPlaying.songIds;
@@ -170,7 +170,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
           ? LibraryLoadFailure(
             onRetry: () => ref.invalidate(_queueSearchIdsProvider(searchQuery)),
           )
-          : const SmPlayerLoadingState();
+          : loadingContent;
     }
     final matchingIds = searchValue.requireValue.toSet();
     final matchingIndexes = [
@@ -194,7 +194,6 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
     }
     final snapshotValue = ref.watch(libraryPagedQueryProvider(query));
     listenLibraryPageFailure(ref, query);
-    final recentSongs = ref.watch(recentSongsProvider);
     ref.watch(libraryPlaylistOverridesProvider);
     ref.watch(libraryDeletedPlaylistIdsProvider);
     ref.watch(libraryPlaylistOrderProvider);
@@ -213,12 +212,13 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
     return snapshotValue.when(
       skipLoadingOnReload: true,
       skipError: true,
-      loading: () => const _NowPlayingPagePanel(child: SmPlayerLoadingState()),
+      loading: () => _NowPlayingPagePanel(child: loadingContent),
       error:
           (_, _) => _NowPlayingPagePanel(
             child: LibraryLoadFailure.forQuery(ref, query),
           ),
-      data: (snapshot) {
+      data: (data) {
+        final snapshot = _applyQueueSongOverrides(data);
         final visibleEntries = [
           for (final (index, readIndex) in readPositions.indexed)
             if (snapshot.songRows[readIndex] case final song?)
@@ -233,14 +233,13 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
             selectedVisibleQueueIndexes
                 .map((index) => queueSongIds[index])
                 .toList();
-        final currentSong = _resolveCurrentSong(
+        final currentVisibleIndex = _visibleCurrentQueueIndex(
+          visibleSongIds,
+          matchingIndexes,
           mediaState.trackId,
           mediaState.selectedQueueIndex,
-          contextValue.requireValue.songs,
         );
-        final canLocateCurrent =
-            currentSong != null &&
-            (!_showGallery || visibleSongIds.contains(mediaState.trackId));
+        final canLocateCurrent = currentVisibleIndex >= 0;
         final folders =
             snapshot.folders
                 .map(
@@ -339,26 +338,19 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
             queueSongs.isEmpty
                 ? const <MenuFlyoutItem>[]
                 : [
-                  MenuFlyoutItem(
-                    key: 'now-playing-appbar-locate-current',
-                    text: i18n.t('nowPlaying.locateCurrent'),
-                    icon: FluentIcons.headphones_20_regular,
-                    disabled: !canLocateCurrent,
-                    onPressed: () {
-                      _locateCurrent(
-                        queueSongs,
-                        mediaState.trackId,
-                        mediaState.selectedQueueIndex,
-                      );
-                    },
-                  ),
                   if (addQueueToItem != null)
                     MenuFlyoutItem(
                       key: 'now-playing-appbar-add-to-playlist',
                       text: i18n.t('context.addToPlaylist'),
                       icon: FluentIcons.add_20_regular,
-                      submenu: addQueueToItem.submenu,
+                      loadSubmenu: addQueueToItem.loadSubmenu,
                     ),
+                  MenuFlyoutItem(
+                    key: 'now-playing-appbar-multi-select',
+                    text: i18n.t('common.multiSelect'),
+                    icon: FluentIcons.multiselect_ltr_20_regular,
+                    onPressed: _toggleMultiSelect,
+                  ),
                   MenuFlyoutItem(
                     key: 'now-playing-appbar-clear-queue',
                     text: i18n.t('nowPlaying.clearQueue'),
@@ -368,17 +360,20 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                     },
                   ),
                   MenuFlyoutItem(
+                    key: 'now-playing-appbar-locate-current',
+                    text: i18n.t('nowPlaying.locateCurrent'),
+                    icon: FluentIcons.headphones_20_regular,
+                    disabled: !canLocateCurrent,
+                    onPressed: () {
+                      _locateCurrent(currentVisibleIndex);
+                    },
+                  ),
+                  MenuFlyoutItem(
                     key: 'now-playing-appbar-gallery',
                     text: galleryButton.label,
                     iconWidget: galleryButton.iconWidget,
                     checked: _showGallery,
                     onPressed: galleryButton.onPressed,
-                  ),
-                  MenuFlyoutItem(
-                    key: 'now-playing-appbar-multi-select',
-                    text: i18n.t('common.multiSelect'),
-                    icon: FluentIcons.multiselect_ltr_20_regular,
-                    onPressed: _toggleMultiSelect,
                   ),
                 ];
         final hasQueueCommands = queueSongs.isNotEmpty;
@@ -410,9 +405,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                         onPressedWithContext: (buttonContext) {
                           _showShuffleMenu(
                             buttonContext: buttonContext,
-                            snapshot: snapshot,
                             queueSongs: queueSongs,
-                            recentSongs: recentSongs,
                           );
                         },
                       ),
@@ -431,7 +424,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                   : i18n.t('common.nowPlaying'),
           content: appBarCommandBar,
           queueLength: queueSongIds.length,
-          currentSongId: canLocateCurrent ? currentSong.id : null,
+          currentVisibleIndex: currentVisibleIndex,
           libraryCommandsEnabled: hasQueueCommands,
           compact: compact,
         );
@@ -532,36 +525,20 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                               onPressedWithContext: (buttonContext) {
                                 _showShuffleMenu(
                                   buttonContext: buttonContext,
-                                  snapshot: snapshot,
                                   queueSongs: queueSongs,
-                                  recentSongs: recentSongs,
                                 );
                               },
                               onOverflowPressedWithContext: (buttonContext) {
                                 unawaited(
                                   _showShuffleMenu(
                                     buttonContext: buttonContext,
-                                    snapshot: snapshot,
                                     queueSongs: queueSongs,
-                                    recentSongs: recentSongs,
                                   ),
                                 );
                               },
                             ),
                           ],
                           if (queueSongs.isNotEmpty) ...[
-                            CommandBarButton(
-                              icon: FluentIcons.headphones_20_regular,
-                              label: i18n.t('nowPlaying.locateCurrent'),
-                              disabled: !canLocateCurrent,
-                              onPressed: () {
-                                _locateCurrent(
-                                  queueSongs,
-                                  mediaState.trackId,
-                                  mediaState.selectedQueueIndex,
-                                );
-                              },
-                            ),
                             CommandBarButton(
                               icon: FluentIcons.add_20_regular,
                               label: i18n.t('context.addToPlaylist'),
@@ -572,7 +549,12 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                                 }
                                 showMenuFlyout(
                                   buttonContext,
-                                  items: addQueueToItem.submenu,
+                                  items: const [],
+                                  loadItems:
+                                      () => loadAddToMenuItems(
+                                        buttonContext,
+                                        addQueueToItem,
+                                      ),
                                 );
                               },
                               onOverflowPressedWithContext: (buttonContext) {
@@ -582,19 +564,16 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                                 unawaited(
                                   showMenuFlyout(
                                     buttonContext,
-                                    items: addQueueToItem.submenu,
+                                    items: const [],
+                                    loadItems:
+                                        () => loadAddToMenuItems(
+                                          buttonContext,
+                                          addQueueToItem,
+                                        ),
                                   ),
                                 );
                               },
                             ),
-                            CommandBarButton(
-                              icon: FluentIcons.broom_20_regular,
-                              label: i18n.t('nowPlaying.clearQueue'),
-                              onPressed: () {
-                                _clearQueue(queueSongIds);
-                              },
-                            ),
-                            galleryButton,
                             CommandBarButton(
                               icon: FluentIcons.multiselect_ltr_20_regular,
                               label: i18n.t('common.multiSelect'),
@@ -606,6 +585,22 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                                       : null,
                               onPressed: _toggleMultiSelect,
                             ),
+                            CommandBarButton(
+                              icon: FluentIcons.broom_20_regular,
+                              label: i18n.t('nowPlaying.clearQueue'),
+                              onPressed: () {
+                                _clearQueue(queueSongIds);
+                              },
+                            ),
+                            CommandBarButton(
+                              icon: FluentIcons.headphones_20_regular,
+                              label: i18n.t('nowPlaying.locateCurrent'),
+                              disabled: !canLocateCurrent,
+                              onPressed: () {
+                                _locateCurrent(currentVisibleIndex);
+                              },
+                            ),
+                            galleryButton,
                           ],
                           if (queueSongs.isEmpty) galleryButton,
                         ],
@@ -680,8 +675,16 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                           NowPlayingGallery(
                             queueIds: visibleSongIds,
                             readQueueIds: readSongIds,
+                            queuePageSongs: snapshot.songs,
+                            queuePageComplete:
+                                readSongIds.length <= query.limit!,
                             locateRevision: _galleryLocateRevision,
                             queueIndexes: matchingIndexes,
+                            selectedIndexes:
+                                _selection.multiSelect
+                                    ? _selection.selectedItems
+                                    : null,
+                            onToggleSelection: _toggleGallerySelection,
                             onRemoveQueueIndex: removeQueueTrack,
                             onPlayQueueTrack: playQueueTrack,
                             onOpenAddToPlaylist: openAddToPlaylist,
@@ -696,24 +699,15 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                 Padding(
                   padding: _queueScrollbarGutter,
                   child: MusicDialog(
+                    onPlaySong: (songId) => playMusicDialogSong(ref, songId),
                     song: dialog.song,
                     initialMode: dialog.mode,
                     currentTrackId: mediaState.trackId,
                     isPlaying: mediaState.isPlaying,
-                    queueSongIds: dialog.queueSongIds,
                     onPlay:
                         ref
                             .read(mediaControlControllerProvider)
                             .onTogglePlayPause,
-                    onPlayTrack: (trackId, nextQueueSongIds) {
-                      replaceNowPlayingQueueAndPlayIndex(
-                        ref: ref,
-                        snapshot: snapshot,
-                        i18n: i18n,
-                        songIds: nextQueueSongIds,
-                        queueIndex: nextQueueSongIds.indexOf(trackId),
-                      );
-                    },
                     onReveal: _revealPath,
                     onSaved: () {
                       notifyLyricsSaved(ref, dialog.song.id);

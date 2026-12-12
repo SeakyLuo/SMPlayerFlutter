@@ -200,12 +200,7 @@ class MusicShareFiles {
           late final String target;
           if (operation == 'rename') {
             final name = values['name'] as String;
-            if (name.isEmpty ||
-                name == '.' ||
-                name == '..' ||
-                name.endsWith('.') ||
-                name.endsWith(' ') ||
-                RegExp(r'[<>:"/\\|?*\x00-\x1f]').hasMatch(name)) {
+            if (!isValidSongFileBaseName(name)) {
               throw const MusicShareException('share.invalidFileName');
             }
             target = p.join(

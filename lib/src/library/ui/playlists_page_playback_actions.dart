@@ -3,10 +3,6 @@ part of 'playlists_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _PlaylistsPagePlaybackActions on _PlaylistsPageState {
-  void _patchNowPlaying(List<int> songIds) {
-    setNowPlayingQueue(ref, songIds);
-  }
-
   void _playTrack(
     LibraryContentData snapshot,
     SmPlayerI18n i18n,
@@ -23,22 +19,13 @@ extension _PlaylistsPagePlaybackActions on _PlaylistsPageState {
   }
 
   void _playNext(LibraryContentData snapshot, int songId) {
-    final previousSongIds = currentNowPlayingSongIds(ref, snapshot);
-    final queueSongIds = previousSongIds.toList();
-    final currentIndex = currentQueueIndexForPlaybackOccurrence(
-      ref.read(mediaControlControllerProvider).state,
-      queueSongIds,
-    );
-    queueSongIds.insert(currentIndex < 0 ? 0 : currentIndex + 1, songId);
-    _patchNowPlaying(queueSongIds);
-    final songsById = {for (final song in snapshot.songs) song.id: song};
-    showPlayNextUndoNotification(
+    playSongNextWithUndo(
       context: context,
+      ref: ref,
       i18n: context.smPlayerI18n,
-      songTitle: songsById[songId]!.title,
-      onUndo: () {
-        _patchNowPlaying(previousSongIds);
-      },
+      persistedSongIds: snapshot.nowPlaying.songIds,
+      songId: songId,
+      songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
     );
   }
 }

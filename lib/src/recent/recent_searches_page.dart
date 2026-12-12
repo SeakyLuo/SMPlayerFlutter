@@ -83,11 +83,11 @@ class _RecentSearchesPage extends ConsumerWidget {
       message: i18n.t('recent.clearSearchesMessage'),
       confirmLabel: i18n.t('common.clear'),
       destructive: false,
+      onConfirm: repository.clearRecentSearches,
     );
-    if (!confirmed) {
+    if (!confirmed || !context.mounted) {
       return;
     }
-    await repository.clearRecentSearches();
     await recentSearches.clear();
     if (context.mounted) {
       onClearSelection();

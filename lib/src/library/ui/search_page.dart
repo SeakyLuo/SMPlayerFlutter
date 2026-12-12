@@ -555,14 +555,36 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     }
   }
 
-  Future<void> _playCard(SearchResultType type, SearchResult card) =>
-      runMusicShareAction(context, () async {
+  Future<void> _playCard(SearchResultType type, SearchResult card) {
+    final source = ref.read(selectedLibraryDataSourceProvider).source;
+    return runMusicShareAction(
+      context,
+      showLoading: source.deviceId != 'local',
+      () async {
         final ids = await _cardIds(card);
-        if (!mounted) return;
-        if (type == SearchResultType.artists)
+        if (!mounted ||
+            ref.read(selectedLibraryDataSourceProvider).source != source) {
+          return;
+        }
+        if (ids.isEmpty) {
+          showAppNotification(
+            context: context,
+            message: context.smPlayerI18n.t('random.noPlayableSongs'),
+          );
+          return;
+        }
+        if (type == SearchResultType.artists) {
           await recordRecentArtistPlayback(ref, card.title);
-        _playSongIds(await sourceShuffleSongIds(ref, ids));
-      });
+        }
+        if (!mounted) return;
+        final shuffled = await sourceShuffleSongIds(ref, ids);
+        if (mounted &&
+            ref.read(selectedLibraryDataSourceProvider).source == source) {
+          _playSongIds(shuffled);
+        }
+      },
+    );
+  }
 
   void _playTrack(LibrarySong song, int index, List<int> songIds) {
     replaceNowPlayingQueueAndPlayIndex(
@@ -590,22 +612,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   void _playNext(LibrarySong song) {
     final snapshot = ref.read(libraryContentDataProvider).value!;
-    final previousSongIds = currentNowPlayingSongIds(ref, snapshot);
-    final queueSongIds = previousSongIds.toList();
-    queueSongIds.remove(song.id);
-    final insertIndex = insertIndexAfterCurrentOccurrence(
-      ref.read(mediaControlControllerProvider).state,
-      queueSongIds,
-    );
-    queueSongIds.insert(insertIndex, song.id);
-    setNowPlayingQueue(ref, queueSongIds);
-    showPlayNextUndoNotification(
+    playSongNextWithUndo(
       context: context,
+      ref: ref,
       i18n: context.smPlayerI18n,
+      persistedSongIds: snapshot.nowPlaying.songIds,
+      songId: song.id,
       songTitle: song.title,
-      onUndo: () {
-        setNowPlayingQueue(ref, previousSongIds);
-      },
     );
   }
 
@@ -619,39 +632,47 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  void _openMusicDialog(
-    LibrarySong song,
-    SongDialogMode mode,
-    List<int> queueSongIds,
-  ) {
+  void _openMusicDialog(LibrarySong song, SongDialogMode mode) {
     setState(() {
-      _musicDialog = (song: song, mode: mode, queueSongIds: queueSongIds);
+      _musicDialog = (song: song, mode: mode);
       _musicDialogLyricsMatch = null;
       _albumArtPreview = null;
     });
   }
 
-  void _openLyricsMatch(SearchLyricsResult result, List<int> queueSongIds) {
+  void _openLyricsMatch(SearchLyricsResult result) {
     setState(() {
-      _musicDialog = (
-        song: result.song,
-        mode: SongDialogMode.lyrics,
-        queueSongIds: queueSongIds,
-      );
+      _musicDialog = (song: result.song, mode: SongDialogMode.lyrics);
       _musicDialogLyricsMatch = result.match.snippet;
       _albumArtPreview = null;
     });
   }
 
-  Future<void> _showAlbumArtPreview(SearchResult card) async {
-    final ids = await _cardIds(card);
-    if (!mounted) return;
-    card = card.withIds(ids);
-    setState(() {
-      _albumArtPreview = card;
-      _musicDialog = null;
-      _musicDialogLyricsMatch = null;
-    });
+  Future<void> _showAlbumArtPreview(SearchResult card) {
+    final source = ref.read(selectedLibraryDataSourceProvider).source;
+    return runMusicShareAction(
+      context,
+      showLoading: card.scope != null && source.deviceId != 'local',
+      () async {
+        final ids = await _cardIds(card);
+        if (!mounted ||
+            ref.read(selectedLibraryDataSourceProvider).source != source) {
+          return;
+        }
+        if (ids.isEmpty) {
+          showAppNotification(
+            context: context,
+            message: context.smPlayerI18n.t('random.noPlayableSongs'),
+          );
+          return;
+        }
+        setState(() {
+          _albumArtPreview = card.withIds(ids);
+          _musicDialog = null;
+          _musicDialogLyricsMatch = null;
+        });
+      },
+    );
   }
 
   Future<void> _searchDirectory(SearchResult card) async {

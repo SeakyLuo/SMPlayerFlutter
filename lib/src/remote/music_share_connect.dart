@@ -269,7 +269,59 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       ),
     );
     if (!mounted || code == null) return;
-    await _connect(code.address, fingerprint: code.fingerprint, fromScan: true);
+    final invite = code.invite;
+    if (invite == null) {
+      await _connect(
+        code.address,
+        fingerprint: code.fingerprint,
+        fromScan: true,
+      );
+      return;
+    }
+    if (code.localAddress case final local?) {
+      final probe = MusicShareTransport(local, fingerprint: code.fingerprint);
+      var reachable = false;
+      try {
+        await withAppLoadingNotification(
+          context.smPlayerI18n.t('share.connecting'),
+          () => probe.json('/hello').timeout(const Duration(seconds: 2)),
+        );
+        reachable = true;
+      } catch (_) {
+        // One QR also carries an invitation when the LAN is unreachable.
+      } finally {
+        probe.close();
+      }
+      if (!mounted) return;
+      if (reachable) {
+        await _connect(local, fingerprint: code.fingerprint, fromScan: true);
+        return;
+      }
+    }
+    final account = ref.read(accountSessionProvider);
+    if (account.valueOrNull == null) {
+      showAppNotification(
+        context: context,
+        message: context.smPlayerI18n.t('share.remoteInviteSignIn'),
+      );
+      return;
+    }
+    final deviceId = Uri.parse(code.address).host;
+    await runMusicShareAction(context, () async {
+      await withAppLoadingNotification(
+        context.smPlayerI18n.t('share.connecting'),
+        () => ref
+            .read(accountSessionProvider.notifier)
+            .redeemRemoteInvite(deviceId, invite),
+      );
+      if (!mounted) return;
+      await _connect(
+        code.address,
+        fingerprint: code.fingerprint,
+        peerId: deviceId,
+        fromScan: true,
+      );
+    });
   }
 
   @override
@@ -466,25 +518,8 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
           style: TextStyle(color: colors.textMuted, fontSize: 14),
         ),
         const SizedBox(height: 20),
-        if (Platform.isAndroid || Platform.isIOS) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: MusicShareConnectButton(
-              label: i18n.t(
-                _connectingFromScan
-                    ? 'share.connecting'
-                    : 'share.scanToConnect',
-              ),
-              loading: _connectingFromScan,
-              icon: FluentIcons.scan_camera_24_regular,
-              enabled: !_connecting,
-              onPressed: _scan,
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
         Text(
-          i18n.t('share.computerAddress'),
+          i18n.t('share.connectComputer'),
           style: TextStyle(
             color: colors.textStrong,
             fontSize: 14,
@@ -501,6 +536,28 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
                 child: PopupDialogTextField(
                   controller: _address,
                   enabled: !_connecting,
+                  prefixIcon:
+                      mobile
+                          ? IconButton(
+                            tooltip: i18n.t(
+                              _connectingFromScan
+                                  ? 'share.connecting'
+                                  : 'share.scanToConnect',
+                            ),
+                            onPressed: _connecting ? null : _scan,
+                            icon:
+                                _connectingFromScan
+                                    ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                    : const Icon(
+                                      FluentIcons.scan_camera_24_regular,
+                                    ),
+                          )
+                          : null,
                   placeholder:
                       mobile ? null : i18n.t('share.addressPlaceholder'),
                   onSubmitted: _connecting ? null : _connect,
@@ -661,14 +718,6 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       children: [
         Expanded(child: devices),
         const SizedBox(height: 12),
-        if (_connecting && _transport != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: PopupDialogActionButton(
-              label: i18n.t('common.cancel'),
-              onPressed: _cancelConnection,
-            ),
-          ),
         const _AutoConnectSetting(),
       ],
     );

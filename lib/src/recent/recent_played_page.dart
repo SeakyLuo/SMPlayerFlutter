@@ -237,11 +237,11 @@ class _RecentPlayedPage extends ConsumerWidget {
       message: i18n.t('recent.clearPlayedMessage'),
       confirmLabel: i18n.t('common.clear'),
       destructive: false,
+      onConfirm: repository.clearRecentPlayed,
     );
-    if (!confirmed) {
+    if (!confirmed || !context.mounted) {
       return;
     }
-    await repository.clearRecentPlayed();
     ref.read(recentPageDataProvider.notifier).clearPlayedHistory();
     recentSongs.clear();
     await recentCollections.clear();

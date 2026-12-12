@@ -472,18 +472,17 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
                                 ),
                               if (_musicDialog case final dialog?)
                                 MusicDialog(
+                                  onPlaySong:
+                                      (songId) =>
+                                          playMusicDialogSong(ref, songId),
                                   song: dialog.song,
                                   initialMode: dialog.mode,
                                   currentTrackId: mediaState.trackId,
                                   isPlaying: mediaState.isPlaying,
-                                  queueSongIds: dialog.queueSongIds,
                                   onPlay:
                                       ref
                                           .read(mediaControlControllerProvider)
                                           .onTogglePlayPause,
-                                  onPlayTrack: (trackId, queueSongIds) {
-                                    _playTrackInQueue(trackId, queueSongIds);
-                                  },
                                   onReveal: (path) {
                                     unawaited(revealItemInFolder(path));
                                   },

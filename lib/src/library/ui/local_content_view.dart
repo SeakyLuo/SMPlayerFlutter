@@ -2,8 +2,10 @@ import 'local_demand_song.dart';
 import '../../playback/playlist_control.dart';
 import 'local_page_quick_jump.dart';
 import 'dart:async';
+import '../../app/shell_models.dart';
 import '../../app/smplayer_auto_hide_scrollbar.dart';
 import 'library_song_placeholder.dart';
+import 'multi_select_command_bar.dart';
 
 import 'package:flutter/material.dart';
 
@@ -312,13 +314,21 @@ class LocalContentView extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LocalSongQuickJump(
-          basisName: songQuickJumpBasisName,
-          enabledKeys: songQuickJumpMap,
-          i18n: i18n,
-          visible: true,
-          onJump: onJumpToSongKey,
-          compact: isCompactLayout,
+        Padding(
+          padding: EdgeInsets.only(
+            bottom:
+                multiSelect
+                    ? multiSelectCommandBarScrollSpacer
+                    : SmPlayerShellMetrics.playerTopRadius + 4,
+          ),
+          child: LocalSongQuickJump(
+            basisName: songQuickJumpBasisName,
+            enabledKeys: songQuickJumpMap,
+            i18n: i18n,
+            visible: true,
+            onJump: onJumpToSongKey,
+            compact: isCompactLayout,
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(child: scrollView),

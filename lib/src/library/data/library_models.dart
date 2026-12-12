@@ -175,6 +175,7 @@ class SongPropertiesSnapshot {
   final int playCount;
 
   SongPropertiesSnapshot copyWith({
+    String? path,
     String? title,
     String? subtitle,
     String? artist,
@@ -190,7 +191,7 @@ class SongPropertiesSnapshot {
   }) {
     return SongPropertiesSnapshot(
       songId: songId,
-      path: path,
+      path: path ?? this.path,
       title: title ?? this.title,
       subtitle: subtitle ?? this.subtitle,
       artist: artist ?? this.artist,

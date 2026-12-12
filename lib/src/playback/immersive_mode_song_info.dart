@@ -1,4 +1,7 @@
+import 'vinyl_swipe_target.dart';
 import 'dart:ui';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'media_control_provider.dart';
 
 import 'package:flutter/material.dart';
 import 'package:smplayer_flutter/src/app/shrink_to_fit_text.dart';
@@ -9,23 +12,36 @@ import 'package:smplayer_flutter/src/library/ui/song_artwork.dart';
 import 'package:smplayer_flutter/src/library/ui/song_display_helpers.dart'
     as song_display;
 import 'package:smplayer_flutter/src/playback/immersive_mode_theme.dart';
+import 'immersive_vinyl_turntable.dart';
 
-class ImmersiveModeSongInfo extends StatelessWidget {
+class ImmersiveModeSongInfo extends ConsumerWidget {
   const ImmersiveModeSongInfo({
     super.key,
     required this.song,
     required this.artworkPath,
+    required this.coverColor,
     required this.artworkSize,
     required this.compact,
+    this.onOpenArtist,
+    this.onOpenAlbum,
+    this.onRecordSwipe,
+    this.vinyl = false,
+    this.playing = false,
   });
 
   final LibrarySong? song;
   final String artworkPath;
+  final Color coverColor;
   final double artworkSize;
   final bool compact;
+  final VoidCallback? onOpenArtist;
+  final VoidCallback? onOpenAlbum;
+  final ResolveVinylSwipe? onRecordSwipe;
+  final bool vinyl;
+  final bool playing;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final i18n = context.smPlayerI18n;
     final colors = ImmersiveModeThemeColors.of(context);
     final night = colors.artworkShadowOpacity > 0.3;
@@ -41,19 +57,30 @@ class ImmersiveModeSongInfo extends StatelessWidget {
       children: [
         SizedBox.square(
           dimension: artworkSize,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(artworkRadius),
-              boxShadow: artworkShadows,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(artworkRadius),
-              child: SongArtwork(
-                artworkPath: artworkPath,
-                fallback: const DefaultAlbumArtwork(logoOpacity: 0.9),
-              ),
-            ),
-          ),
+          child:
+              vinyl
+                  ? ImmersiveVinylTurntable(
+                    songId: song?.id,
+                    onRecordSwipe: onRecordSwipe,
+                    previous: ref.read(previousQueueTargetProvider) == song?.id,
+                    artworkPath: artworkPath,
+                    coverColor: coverColor,
+                    playing: playing,
+                    dark: night,
+                  )
+                  : DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(artworkRadius),
+                      boxShadow: artworkShadows,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(artworkRadius),
+                      child: SongArtwork(
+                        artworkPath: artworkPath,
+                        fallback: const DefaultAlbumArtwork(logoOpacity: 0.9),
+                      ),
+                    ),
+                  ),
         ),
         SizedBox(height: compact ? 22 : 28),
         ShrinkToFitText(
@@ -86,36 +113,73 @@ class ImmersiveModeSongInfo extends StatelessWidget {
           ),
         ),
         SizedBox(height: compact ? 7 : 8),
-        Text(
+        _metadataLabel(
           song == null
               ? i18n.t('common.artistUnknown')
               : song_display.displayArtists(song!, i18n),
+          color: colors.muted,
           maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.start,
-          style: TextStyle(
-            color: colors.muted,
-            fontSize: compact ? 14 : 18,
-            fontWeight: const FontWeight(550),
-            height: compact ? 1.35 : 1.28,
-          ),
+          onPressed: onOpenArtist,
         ),
         SizedBox(height: compact ? 7 : 8),
-        Text(
+        _metadataLabel(
           song == null
               ? i18n.t('common.albumUnknown')
               : song_display.displayAlbum(song!, i18n),
+          color: colors.subtle,
           maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.start,
-          style: TextStyle(
-            color: colors.subtle,
-            fontSize: compact ? 14 : 18,
-            fontWeight: const FontWeight(550),
-            height: compact ? 1.35 : 1.28,
-          ),
+          onPressed: onOpenAlbum,
         ),
       ],
+    );
+  }
+
+  Widget _metadataLabel(
+    String label, {
+    required Color color,
+    required int maxLines,
+    required VoidCallback? onPressed,
+  }) {
+    final style = TextStyle(
+      fontSize: compact ? 14 : 18,
+      fontWeight: const FontWeight(550),
+      height: compact ? 1.35 : 1.28,
+    );
+    final text = Text(
+      label,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.start,
+    );
+    if (onPressed == null) {
+      return DefaultTextStyle.merge(
+        style: style.copyWith(color: color),
+        child: text,
+      );
+    }
+
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        alignment: AlignmentDirectional.centerStart,
+      ).copyWith(
+        textStyle: WidgetStateProperty.resolveWith(
+          (states) => style.copyWith(
+            decoration:
+                states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.focused)
+                    ? TextDecoration.underline
+                    : TextDecoration.none,
+            decorationColor: color,
+          ),
+        ),
+      ),
+      child: text,
     );
   }
 }

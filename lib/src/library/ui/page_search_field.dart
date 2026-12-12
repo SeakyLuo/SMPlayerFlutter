@@ -51,6 +51,9 @@ class _PageSearchFieldState extends State<PageSearchField> {
   late final FocusNode _focusNode;
   var _focused = false;
 
+  bool get _useAppBarTextMetrics =>
+      widget.appBar && !widget.centerTextVertically;
+
   @override
   void initState() {
     super.initState();
@@ -95,11 +98,11 @@ class _PageSearchFieldState extends State<PageSearchField> {
     final searchSurface = widget.searchSurface ?? colors.searchSurface;
     final insetHighlight = widget.insetHighlight ?? colors.insetHighlight;
     final textLineHeight =
-        widget.appBar
+        _useAppBarTextMetrics
             ? SearchTextInputMetrics.appBarLineHeightForHeight(widget.height)
             : SearchTextInputMetrics.lineHeight;
     final strutStyle =
-        widget.appBar
+        _useAppBarTextMetrics
             ? SearchTextInputMetrics.appBarStrutStyleForHeight(widget.height)
             : SearchTextInputMetrics.strutStyle;
     const borderRadius = 10.0;
@@ -154,7 +157,7 @@ class _PageSearchFieldState extends State<PageSearchField> {
                 child: SizedBox(
                   height: widget.height,
                   child:
-                      widget.appBar
+                      _useAppBarTextMetrics
                           ? Transform.translate(
                             key: const ValueKey(
                               'PageSearchField.AppBarTextOffset',
@@ -207,7 +210,7 @@ class _PageSearchFieldState extends State<PageSearchField> {
     _PageSearchColors colors,
   ) {
     final contentPadding =
-        widget.appBar
+        _useAppBarTextMetrics
             ? SearchTextInputMetrics.appBarContentPaddingForHeight(
               widget.height,
             )
@@ -236,7 +239,9 @@ class _PageSearchFieldState extends State<PageSearchField> {
       strutStyle: strutStyle,
       cursorColor: colors.textStrong,
       cursorHeight:
-          widget.appBar ? SearchTextInputMetrics.appBarCursorHeight : null,
+          _useAppBarTextMetrics
+              ? SearchTextInputMetrics.appBarCursorHeight
+              : null,
       decoration: InputDecoration(
         isDense: true,
         hintText: widget.hintText,

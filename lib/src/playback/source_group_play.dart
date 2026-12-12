@@ -18,6 +18,12 @@ Future<void> playSourceGroup({
   final container = ProviderScope.containerOf(context, listen: false);
   final names = getSongArtists(song);
   final artists = names.isEmpty ? [song.artist] : names;
+  final dismissLoading =
+      song.source is RemoteLibrarySource
+          ? showAppLoadingNotification(
+            context.smPlayerI18n.t('nowPlaying.loading'),
+          )
+          : null;
   try {
     final adapter = container
         .read(libraryRepositoryProvider)
@@ -31,8 +37,15 @@ Future<void> playSourceGroup({
         artists: artists,
       ),
     );
-    final ids = songs;
-    if (context.mounted && ids.isNotEmpty) onPlaySongs(ids);
+    if (!context.mounted) return;
+    if (songs.isEmpty) {
+      showAppNotification(
+        context: context,
+        message: context.smPlayerI18n.t('random.noPlayableSongs'),
+      );
+    } else {
+      onPlaySongs(songs);
+    }
   } catch (error) {
     if (context.mounted) {
       showAppNotification(
@@ -42,6 +55,8 @@ Future<void> playSourceGroup({
         ),
       );
     }
+  } finally {
+    dismissLoading?.call();
   }
 }
 
@@ -49,16 +64,29 @@ Future<List<int>> sourceShuffleSongIds(WidgetRef ref, List<int> songIds) async {
   if (songIds.isEmpty) return const [];
   final context = ref.context;
   final container = ProviderScope.containerOf(context, listen: false);
+  VoidCallback? dismissLoading;
   try {
     final repository = container.read(libraryRepositoryProvider);
     final paths = await repository.songReferences(songIds);
     final sources = paths.values.map(LibrarySource.fromPath).toSet();
+    if (context.mounted &&
+        sources.any((source) => source is RemoteLibrarySource)) {
+      dismissLoading = showAppLoadingNotification(
+        context.smPlayerI18n.t('nowPlaying.loading'),
+      );
+    }
     final adapter = repository.dataSource(
       sources.length == 1 ? sources.single : const LocalLibrarySource(),
     );
     final selected = await adapter.selectSongIds(
       LibrarySelectionRequest(LibrarySelectionKind.selection, songIds: songIds),
     );
+    if (context.mounted && selected.isEmpty) {
+      showAppNotification(
+        context: context,
+        message: context.smPlayerI18n.t('random.noPlayableSongs'),
+      );
+    }
     return selected;
   } catch (error) {
     if (context.mounted) {
@@ -72,5 +100,7 @@ Future<List<int>> sourceShuffleSongIds(WidgetRef ref, List<int> songIds) async {
       );
     }
     return const [];
+  } finally {
+    dismissLoading?.call();
   }
 }

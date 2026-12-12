@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +56,14 @@ class SmPlayerI18n {
   final Map<String, String> messages;
 
   LibraryIndex get libraryIndex => LibraryIndex.forLocale(locale);
+
+  String revealInFileManagerLabel(String defaultKey) {
+    return t(
+      defaultTargetPlatform == TargetPlatform.macOS
+          ? 'context.showInFinder'
+          : defaultKey,
+    );
+  }
 
   String t(String key, [Map<String, Object> values = const {}]) {
     final template = messages[key] ?? key;

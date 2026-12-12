@@ -12,6 +12,7 @@ import '../app/smplayer_vector_icons.dart';
 import '../i18n/app_i18n.dart';
 import '../library/data/library_text.dart';
 import '../library/ui/song_artwork.dart';
+import 'playing_wave.dart';
 
 part 'now_playing_gallery_case.dart';
 part 'album_shelf_case.dart';
@@ -24,6 +25,9 @@ class GalleryAlbum {
     required this.trackTitle,
     required this.artist,
     this.favorite = false,
+    this.onToggleFavorite,
+    this.playing,
+    this.selection,
   });
 
   final Object key;
@@ -32,6 +36,9 @@ class GalleryAlbum {
   final String trackTitle;
   final String artist;
   final bool favorite;
+  final VoidCallback? onToggleFavorite;
+  final bool? playing;
+  final ({bool? checked, VoidCallback onToggle})? selection;
 }
 
 class NowPlayingGalleryStage extends StatefulWidget {
@@ -44,6 +51,7 @@ class NowPlayingGalleryStage extends StatefulWidget {
     this.onOpenAlbum,
     this.onCoverMenu,
     this.buildCoverActions,
+    this.buildSubtitle,
     this.onDismissCover,
     this.locateRevision = 0,
   });
@@ -56,6 +64,7 @@ class NowPlayingGalleryStage extends StatefulWidget {
   final Future<void> Function(GalleryAlbum album, Offset position)? onCoverMenu;
   final Widget Function(GalleryAlbum album, ValueListenable<bool> hovered)?
   buildCoverActions;
+  final Widget Function(GalleryAlbum album)? buildSubtitle;
   final ValueChanged<GalleryAlbum>? onDismissCover;
   final int locateRevision;
 
@@ -103,7 +112,7 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     _focusedIndex = math.max(0, initial);
     _pages = PageController(
       initialPage: _focusedIndex,
-      viewportFraction: 0.42,
+      viewportFraction: _isAlbumShelf ? 0.42 : _galleryPageFraction,
       keepPage: false,
     );
   }
@@ -317,15 +326,16 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                       children: [
                         _albumTitle(album, theme),
                         const SizedBox(height: 3),
-                        Text(
-                          album.artist,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                        widget.buildSubtitle?.call(album) ??
+                            Text(
+                              album.artist,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                       ],
                     ),
                   ),
@@ -453,6 +463,7 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
             child: ExcludeSemantics(
               child: PageView.builder(
                 controller: _pages,
+                pageSnapping: reduceMotion || _isAlbumShelf,
                 physics:
                     reduceMotion || _isAlbumShelf
                         ? null
@@ -532,29 +543,17 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
             }
 
             final foregroundTextures = <_CaseSurface, Widget>{};
-            Widget buildFace(_GalleryCaseFace face) {
-              final album = widget.albums[face.albumIndex];
-              final texture =
-                  face.albumIndex == foregroundIndex
-                      ? foregroundTextures.putIfAbsent(
-                        face.surface,
-                        () => RepaintBoundary(
-                          child: face.buildTexture(
-                            album,
-                            size,
-                            scheme,
-                            nativeFavorite: true,
-                          ),
-                        ),
-                      )
-                      : face.buildTexture(album, size, scheme);
-              return face.build(
-                album.key,
-                _floatPhase,
-                floatAmplitude(face.albumIndex),
-                IgnorePointer(child: texture),
-              );
-            }
+            Iterable<Widget> buildFace(_GalleryCaseFace face) =>
+                _buildGalleryCaseLayers(
+                  face: face,
+                  album: widget.albums[face.albumIndex],
+                  coverSize: size,
+                  scheme: scheme,
+                  phase: _floatPhase,
+                  amplitude: floatAmplitude(face.albumIndex),
+                  foreground: face.albumIndex == foregroundIndex,
+                  foregroundTextures: foregroundTextures,
+                );
 
             // Keep the hover area fixed so tilting does not move it out from under the pointer.
             late final hoverFaces = project(_focusedIndex);
@@ -644,6 +643,10 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                       : () => _finishCoverDrag(0, dismiss: false),
               onTapUp: (details) {
                 if (hitCover(details.localPosition) case final index?) {
+                  if (widget.albums[index].selection case final selection?) {
+                    selection.onToggle();
+                    return;
+                  }
                   _setAlbumOpen(true);
                   _focusAlbum(index);
                 }
@@ -664,13 +667,17 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                       ),
               child: Stack(
                 fit: StackFit.expand,
+                clipBehavior: Clip.none,
                 children: [
                   scroller!,
                   ClipRect(
                     clipper:
                         _isAlbumShelf
                             ? null
-                            : _GalleryStageClipper(size * 0.2 + maxFloat),
+                            : _GalleryStageClipper(
+                              size * 0.2 + maxFloat,
+                              _throwOffset,
+                            ),
                     child: Stack(
                       fit: StackFit.expand,
                       clipBehavior: Clip.none,
@@ -678,7 +685,7 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                         RepaintBoundary(
                           child: Stack(
                             clipBehavior: Clip.none,
-                            children: faces.map(buildFace).toList(),
+                            children: faces.expand(buildFace).toList(),
                           ),
                         ),
                         if (foregroundIndex != null)
@@ -726,12 +733,14 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                                       ),
                                     ),
                                   ),
-                                  ...projected.map(buildFace),
-                                  ..._nativeGalleryFavorites(
+                                  ...projected.expand(buildFace),
+                                  ..._galleryFavorites(
                                     widget.albums[foregroundIndex],
                                     projected,
                                     _floatPhase,
                                     amplitude,
+                                    _coverHovered,
+                                    widget.i18n,
                                   ),
                                   if (child != null)
                                     for (final face in projected)
@@ -785,16 +794,4 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
       },
     );
   }
-}
-
-class _GalleryScrollPhysics extends ScrollPhysics {
-  const _GalleryScrollPhysics({super.parent});
-
-  @override
-  _GalleryScrollPhysics applyTo(ScrollPhysics? ancestor) =>
-      _GalleryScrollPhysics(parent: buildParent(ancestor));
-
-  @override
-  SpringDescription get spring =>
-      SpringDescription.withDampingRatio(mass: 0.5, stiffness: 75, ratio: 1);
 }

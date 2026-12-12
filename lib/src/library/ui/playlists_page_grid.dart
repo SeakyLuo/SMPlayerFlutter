@@ -128,6 +128,7 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                               },
                               child: GridView.builder(
                                 key: const ValueKey('Playlists.GridView'),
+                                physics: const AlwaysScrollableScrollPhysics(),
                                 controller: scrollController,
                                 padding: grid.padding,
                                 gridDelegate: grid.delegate,

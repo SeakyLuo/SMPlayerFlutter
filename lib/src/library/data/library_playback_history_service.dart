@@ -24,6 +24,28 @@ const _recentNowPlayingLimit = RecentNowPlayingSnapshot.limit;
 class LibraryPlaybackHistoryService {
   const LibraryPlaybackHistoryService();
 
+  Future<void> migrateNowPlayingPaths(File databaseFile, File nowPlayingFile) =>
+      LibrarySnapshotService.runWrite(databaseFile.path, () {
+        if (!databaseFile.existsSync()) return;
+        final entries = _readNowPlayingEntries(nowPlayingFile);
+        final paths = entries.whereType<String>().toList();
+        if (paths.isEmpty) return;
+        final db = LibraryDatabaseService.openQueuedWriteDatabase(
+          databaseFile.path,
+        );
+        try {
+          final ids = _findSongIdsByPath(db, paths);
+          if (ids.isEmpty) return;
+          final migrated = [
+            for (final entry in entries)
+              if (entry is String) ids[entry] ?? entry else entry,
+          ];
+          _writeNowPlayingEntries(nowPlayingFile, migrated);
+        } finally {
+          db.dispose();
+        }
+      });
+
   Future<RecentNowPlayingSnapshot?> replaceNowPlaying(
     File databaseFile,
     File nowPlayingFile,
@@ -40,14 +62,13 @@ class LibraryPlaybackHistoryService {
     try {
       RecentNowPlayingSnapshot? history;
       if (recordHistory) {
-        final previousPaths = _readNowPlayingPaths(nowPlayingFile);
-        final previousSongIds = _readNowPlayingSongIdsFromPaths(
-          db,
-          previousPaths,
-        );
+        final previousSongIds = _readNowPlayingSongIds(db, nowPlayingFile);
         if (previousSongIds.isNotEmpty &&
             !listEquals(previousSongIds, songIds)) {
-          history = _recordNowPlaying(db, previousPaths, previousSongIds);
+          final paths = _findActiveSongPaths(db, previousSongIds);
+          history = _recordNowPlaying(db, [
+            for (final id in previousSongIds) paths[id]!,
+          ], previousSongIds);
         }
       }
       _writeNowPlayingSongIds(db, nowPlayingFile, songIds);
@@ -71,7 +92,7 @@ class LibraryPlaybackHistoryService {
     );
     try {
       final nextSongIds =
-          _readNowPlayingSongIdsByPath(
+          _readNowPlayingSongIds(
             db,
             nowPlayingFile,
           ).where((queuedSongId) => queuedSongId != songId).toList();
@@ -460,11 +481,10 @@ class LibraryPlaybackHistoryService {
     File nowPlayingFile,
     int fallbackPlaylistId,
   ) {
-    final paths = _readNowPlayingPaths(nowPlayingFile);
     final songIds =
         !nowPlayingFile.existsSync()
             ? _readPlaylistSongIds(db, fallbackPlaylistId)
-            : _readNowPlayingSongIdsFromPaths(db, paths);
+            : _readNowPlayingSongIds(db, nowPlayingFile);
 
     return NowPlayingSnapshot(playlistId: fallbackPlaylistId, songIds: songIds);
   }
@@ -519,32 +539,37 @@ class LibraryPlaybackHistoryService {
     return (id: id, playedAt: playedAt);
   }
 
-  List<int> _readNowPlayingSongIdsByPath(Database db, File nowPlayingFile) {
-    final paths = _readNowPlayingPaths(nowPlayingFile);
-    return _readNowPlayingSongIdsFromPaths(db, paths);
+  List<int> _readNowPlayingSongIds(Database db, File nowPlayingFile) {
+    final entries = _readNowPlayingEntries(nowPlayingFile);
+    final songPaths = _findActiveSongPaths(
+      db,
+      entries.whereType<int>().toList(),
+    );
+    final songIds = _findSongIdsByPath(
+      db,
+      entries.whereType<String>().toList(),
+    );
+    return [
+      for (final entry in entries)
+        if (entry is int && songPaths.containsKey(entry))
+          entry
+        else if (songIds[entry] case final id?)
+          id,
+    ];
   }
 
-  List<int> _readNowPlayingSongIdsFromPaths(Database db, List<String> paths) {
-    if (paths.isEmpty) {
-      return const [];
-    }
-    final placeholders = List.filled(paths.length, '?').join(', ');
+  Map<String, int> _findSongIdsByPath(Database db, List<String> paths) {
+    if (paths.isEmpty) return const {};
     final rows = db.select(
       '''
       SELECT Id AS id, Path AS path
       FROM Music
-      WHERE Path IN ($placeholders)
+      WHERE Path IN (SELECT value FROM json_each(?))
         AND State = ?
     ''',
-      [...paths, _activeState],
+      [jsonEncode(paths), _activeState],
     );
-    final songIdsByPath = {
-      for (final row in rows) row['path'] as String: row['id'] as int,
-    };
-    return paths.expand((songPath) {
-      final songId = songIdsByPath[songPath];
-      return songId == null ? const <int>[] : [songId];
-    }).toList();
+    return {for (final row in rows) row['path'] as String: row['id'] as int};
   }
 
   List<int> _readPlaylistSongIds(Database db, int playlistId) {
@@ -568,52 +593,45 @@ class LibraryPlaybackHistoryService {
     return rows.map((row) => row['songId'] as int).toList();
   }
 
-  List<String> _readNowPlayingPaths(File nowPlayingFile) {
+  List<Object> _readNowPlayingEntries(File nowPlayingFile) {
     try {
       final data = jsonDecode(nowPlayingFile.readAsStringSync());
       return data is List
-          ? data.whereType<String>().where((item) => item.isNotEmpty).toList()
+          ? [
+            for (final entry in data)
+              if (entry is int || (entry is String && entry.isNotEmpty))
+                entry as Object,
+          ]
           : const [];
     } on Object {
       return const [];
     }
   }
 
-  ({List<String> songPaths, List<int> songIds}) _writeNowPlayingSongIds(
-    Database db,
-    File nowPlayingFile,
-    List<int> songIds,
-  ) {
-    nowPlayingFile.parent.createSync(recursive: true);
+  void _writeNowPlayingSongIds(Database db, File queueFile, List<int> ids) {
+    final active = _findActiveSongPaths(db, ids);
+    _writeNowPlayingEntries(queueFile, ids.where(active.containsKey).toList());
+  }
 
-    if (songIds.isEmpty) {
-      nowPlayingFile.writeAsStringSync('[]');
-      return (songPaths: const [], songIds: const []);
-    }
+  void _writeNowPlayingEntries(File queueFile, List<Object> entries) {
+    queueFile.parent.createSync(recursive: true);
+    final pending = File('${queueFile.path}.pending');
+    pending.writeAsStringSync(jsonEncode(entries), flush: true);
+    pending.renameSync(queueFile.path);
+  }
 
-    final placeholders = List.filled(songIds.length, '?').join(', ');
+  Map<int, String> _findActiveSongPaths(Database db, List<int> songIds) {
+    if (songIds.isEmpty) return const {};
     final rows = db.select(
       '''
       SELECT Id AS id, Path AS path
       FROM Music
-      WHERE Id IN ($placeholders)
+      WHERE Id IN (SELECT value FROM json_each(?))
         AND State = ?
     ''',
-      [...songIds, _activeState],
+      [jsonEncode(songIds), _activeState],
     );
-    final pathsById = {
-      for (final row in rows) row['id'] as int: row['path'] as String,
-    };
-    final validSongIds =
-        songIds.where((songId) => pathsById.containsKey(songId)).toList();
-    final songPaths =
-        validSongIds.map((songId) {
-          final songPath = pathsById[songId];
-          return songPath!;
-        }).toList();
-
-    nowPlayingFile.writeAsStringSync(jsonEncode(songPaths));
-    return (songPaths: songPaths, songIds: validSongIds);
+    return {for (final row in rows) row['id'] as int: row['path'] as String};
   }
 
   RecentNowPlayingSnapshot _recordNowPlaying(

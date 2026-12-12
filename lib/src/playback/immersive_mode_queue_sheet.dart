@@ -56,30 +56,17 @@ Widget _immersiveQueueSheetBody(
 }
 
 extension _ImmersiveModeQueueSongDialog on _ImmersiveModePageState {
-  Widget _buildImmersiveSongDialog(
-    LibrarySong currentSong,
-    Map<int, LibrarySong> songsById,
-    List<int> queueSongIds,
-  ) {
+  Widget _buildImmersiveSongDialog(LibrarySong currentSong) {
     final controller = ref.read(mediaControlControllerProvider);
     final mediaState = controller.state;
     return MusicDialog(
+      onPlaySong: (songId) => playMusicDialogSong(ref, songId),
       song: currentSong,
       initialMode: _dialogMode!,
       currentTrackId: mediaState.track.id,
       isPlaying: mediaState.isPlaying,
-      queueSongIds: queueSongIds,
       canPause: mediaState.isPlaying && mediaState.track.id == currentSong.id,
       onPlay: controller.onTogglePlayPause,
-      onPlayTrack: (trackId, nextQueueSongIds) {
-        final song = songsById[trackId] ?? currentSong;
-        controller.playTrack(
-          mediaControlTrackForSong(song, context.smPlayerI18n),
-          durationSeconds: song.duration.toDouble(),
-          queueIndex: nextQueueSongIds.indexOf(trackId),
-        );
-        _replaceQueue(nextQueueSongIds);
-      },
       onReveal: _revealPath,
       onClose: () => _updateImmersiveState(() => _dialogMode = null),
       onSaved: () => _handleMusicDialogSaved(currentSong),

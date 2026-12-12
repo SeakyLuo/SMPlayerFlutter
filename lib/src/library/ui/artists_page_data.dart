@@ -76,40 +76,61 @@ extension _ArtistsLibraryDataAccess on _ArtistsPageState {
 }
 
 extension _ArtistSummaryActions on _ArtistsPageState {
-  Future<void> _selectArtistScope(
-    ArtistGroup artist, {
-    required bool reverse,
-  }) => runMusicShareAction(context, () async {
+  Future<void> _selectArtistScope(ArtistGroup artist, {required bool reverse}) {
     final source = ref.read(selectedLibraryDataSourceProvider);
-    final ids = await source.resolveSongIds(
-      LibraryDataQuery(LibraryQueryKind.artist, artists: [artist.sourceName]),
+    return runMusicShareAction(
+      context,
+      showLoading: source.source.deviceId != 'local',
+      () async {
+        final ids = await source.resolveSongIds(
+          LibraryDataQuery(
+            LibraryQueryKind.artist,
+            artists: [artist.sourceName],
+          ),
+        );
+        if (!mounted ||
+            !_selection.multiSelect ||
+            ref.read(selectedLibraryDataSourceProvider).source !=
+                source.source ||
+            _detailArtistSource != artist.sourceName)
+          return;
+        _updateArtistsPageState(() {
+          if (reverse) {
+            _selection.reverseSelection(ids);
+          } else {
+            _selection.selectAll(ids);
+          }
+        });
+      },
     );
-    if (!mounted ||
-        ref.read(selectedLibraryDataSourceProvider).source != source.source ||
-        _detailArtistSource != artist.sourceName)
-      return;
-    _updateArtistsPageState(() {
-      if (reverse) {
-        _selection.reverseSelection(ids);
-      } else {
-        _selection.selectAll(ids);
-      }
-    });
-  });
+  }
 
-  Future<void> _playArtistSummary(ArtistGroup artist) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-    final songs = await container
-        .read(selectedLibraryDataSourceProvider)
-        .selectSongIds(
+  Future<void> _playArtistSummary(ArtistGroup artist) {
+    final source = ref.read(selectedLibraryDataSourceProvider);
+    return runMusicShareAction(
+      context,
+      showLoading: source.source.deviceId != 'local',
+      () async {
+        final songs = await source.selectSongIds(
           LibrarySelectionRequest(
             LibrarySelectionKind.currentArtist,
             artists: [artist.sourceName],
           ),
         );
-    if (!mounted) return;
-    await recordRecentArtistPlayback(ref, artist.name);
-    _playSongIds(songs);
+        if (!mounted ||
+            ref.read(selectedLibraryDataSourceProvider).source != source.source)
+          return;
+        if (songs.isEmpty) {
+          showAppNotification(
+            context: context,
+            message: context.smPlayerI18n.t('random.noPlayableSongs'),
+          );
+          return;
+        }
+        await recordRecentArtistPlayback(ref, artist.name);
+        if (mounted) _playSongIds(songs);
+      },
+    );
   }
 
   Future<void> _showArtistSummaryMenu(

@@ -115,10 +115,14 @@ class RecentNowPlayingDetailPage extends ConsumerWidget {
             onTogglePlayPause:
                 ref.read(mediaControlControllerProvider).onTogglePlayPause,
             onAddSongToPlaylist: (playlistId, songId) {
-              unawaited(addSongsToPlaylist(ref, playlistId, [songId]));
+              unawaited(
+                addSongsToPlaylistFromControl(ref, playlistId, [songId]),
+              );
             },
             onAddSongsToPlaylist: (playlistId, songIds) {
-              unawaited(addSongsToPlaylist(ref, playlistId, songIds));
+              unawaited(
+                addSongsToPlaylistFromControl(ref, playlistId, songIds),
+              );
             },
             onToggleFavorite: (songId, favorite) async {
               await setSongsFavoriteFromControl(ref, [songId], favorite);
@@ -180,23 +184,12 @@ void _playRecentNowPlayingNext(
   SmPlayerI18n i18n,
   LibrarySong song,
 ) {
-  final previousSongIds = effectiveNowPlayingSongIds(
-    ref,
-    snapshot.nowPlaying.songIds,
-  );
-  final queueSongIds = previousSongIds.toList();
-  final insertIndex = insertIndexAfterCurrentOccurrence(
-    ref.read(mediaControlControllerProvider).state,
-    queueSongIds,
-  );
-  queueSongIds.insert(insertIndex, song.id);
-  setNowPlayingQueue(ref, queueSongIds);
-  showPlayNextUndoNotification(
+  playSongNextWithUndo(
     context: context,
+    ref: ref,
     i18n: i18n,
+    persistedSongIds: snapshot.nowPlaying.songIds,
+    songId: song.id,
     songTitle: song.title,
-    onUndo: () {
-      setNowPlayingQueue(ref, previousSongIds);
-    },
   );
 }

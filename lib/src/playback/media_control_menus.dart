@@ -103,8 +103,8 @@ Future<void> showMediaControlMoreMenu({
   VoidCallback? onAddToNowPlaying,
   ValueChanged<String>? onCreatePlaylist,
   ValueChanged<int>? onAddToPlaylist,
-  VoidCallback? onUndoPreference,
-  ValueChanged<String>? onSetPreference,
+  FutureOr<void> Function()? onUndoPreference,
+  FutureOr<void> Function(String)? onSetPreference,
   VoidCallback? onPlayArtist,
   VoidCallback? onPlayAlbum,
   bool showFavoriteWhenUnavailable = false,
@@ -120,66 +120,92 @@ Future<void> showMediaControlMoreMenu({
     return;
   }
 
-  List<MenuFlyoutItem> buildItems(String? resolvedPreferenceLevel) {
-    return _buildPlayerMoreMenuItems(
-      musicSourceItem: buildMusicSourceMenuItem(context),
-      i18n: i18n,
-      isMuted: isMuted,
-      volumeValue: volumeValue,
-      playbackModeItem: playbackModeItem,
-      desktopLyricsEnabled: desktopLyricsEnabled,
-      onToggleDesktopLyrics: onToggleDesktopLyrics,
-      onQuickPlay: onQuickPlay,
-      alwaysShowQuickPlay: alwaysShowQuickPlay,
-      randomPlaySubmenu: randomPlaySubmenu,
-      loadRandomPlaySubmenu: loadRandomPlaySubmenu,
-      randomPlayDisabled: randomPlayDisabled,
-      onVolumeChange: onVolumeChange,
-      onToggleMute: onToggleMute,
-      onToggleFavorite: onToggleFavorite,
-      onToggleWindowFullScreen: onToggleWindowFullScreen,
-      isWindowFullScreen: isWindowFullScreen,
-      onEnterMiniMode: onEnterMiniMode,
-      isCompact: isCompact,
-      currentSong: currentSong,
-      nowPlayingSongIds: nowPlayingSongIds,
-      playlists: playlists,
-      preferenceLevel: resolvedPreferenceLevel,
-      onAddToNowPlaying: onAddToNowPlaying,
-      onCreatePlaylist: onCreatePlaylist,
-      onAddToPlaylist: onAddToPlaylist,
-      onUndoPreference: onUndoPreference,
-      onSetPreference: onSetPreference,
-      onPlayArtist: onPlayArtist,
-      onPlayAlbum: onPlayAlbum,
-      showFavoriteWhenUnavailable: showFavoriteWhenUnavailable,
-      onSeeArtist: onSeeArtist,
-      onSeeAlbum: onSeeAlbum,
-      onSeeMusicInfo: onSeeMusicInfo,
-      onSeeLyrics: onSeeLyrics,
-      onSeeAlbumArt: onSeeAlbumArt,
-      onSeeLocal: onSeeLocal,
-      onLocateLocal: onLocateLocal,
-    );
-  }
+  final items = _buildPlayerMoreMenuItems(
+    musicSourceItem: buildMusicSourceMenuItem(context),
+    i18n: i18n,
+    isMuted: isMuted,
+    volumeValue: volumeValue,
+    playbackModeItem: playbackModeItem,
+    desktopLyricsEnabled: desktopLyricsEnabled,
+    onToggleDesktopLyrics: onToggleDesktopLyrics,
+    onQuickPlay: onQuickPlay,
+    alwaysShowQuickPlay: alwaysShowQuickPlay,
+    randomPlaySubmenu: randomPlaySubmenu,
+    loadRandomPlaySubmenu: loadRandomPlaySubmenu,
+    randomPlayDisabled: randomPlayDisabled,
+    onVolumeChange: onVolumeChange,
+    onToggleMute: onToggleMute,
+    onToggleFavorite: onToggleFavorite,
+    onToggleWindowFullScreen: onToggleWindowFullScreen,
+    isWindowFullScreen: isWindowFullScreen,
+    onEnterMiniMode: onEnterMiniMode,
+    isCompact: isCompact,
+    includeFavoritesInAddTo: !isCompact || useNativeMiniModeMenu,
+    currentSong: currentSong,
+    nowPlayingSongIds: nowPlayingSongIds,
+    playlists: playlists,
+    preferenceLevel: preferenceLevel,
+    loadPreferenceLevel: onResolvePreferenceLevel,
+    onAddToNowPlaying: onAddToNowPlaying,
+    onCreatePlaylist: onCreatePlaylist,
+    onAddToPlaylist: onAddToPlaylist,
+    onUndoPreference: onUndoPreference,
+    onSetPreference: onSetPreference,
+    onPlayArtist: onPlayArtist,
+    onPlayAlbum: onPlayAlbum,
+    showFavoriteWhenUnavailable: showFavoriteWhenUnavailable,
+    onSeeArtist: onSeeArtist,
+    onSeeAlbum: onSeeAlbum,
+    onSeeMusicInfo: onSeeMusicInfo,
+    onSeeLyrics: onSeeLyrics,
+    onSeeAlbumArt: onSeeAlbumArt,
+    onSeeLocal: onSeeLocal,
+    onLocateLocal: onLocateLocal,
+  );
 
   if (useNativeMiniModeMenu) {
-    final items = buildItems(preferenceLevel);
+    final menuPosition = position!;
     await showMacosPopupMenu(
       context,
-      position: position!,
+      position: menuPosition,
       items: [
-        ...items.where((item) => item.key == 'add-to'),
         for (final item in items)
-          if (item.key == 'view')
-            ...item.submenu.where(
-              (action) => const {
-                'see-music-info',
-                'see-artist',
-                'see-album',
-                'see-local-file',
-              }.contains(action.key),
-            ),
+          if (const {
+            'quick-play',
+            'random-play',
+            'music-source',
+            'play-actions-separator',
+            'add-to',
+            'preference',
+            'view',
+          }.contains(item.key))
+            if (item.loadSubmenu case final load?)
+              MenuFlyoutItem(
+                key: item.key,
+                text: item.text,
+                disabled: item.disabled,
+                onPressed:
+                    () => runMusicShareAction(context, () async {
+                      final dismissLoading = showAppLoadingNotification(
+                        i18n.t('nowPlaying.loading'),
+                      );
+                      final List<MenuFlyoutItem> submenu;
+                      try {
+                        submenu = await load(context);
+                      } finally {
+                        dismissLoading();
+                      }
+                      if (context.mounted && submenu.isNotEmpty) {
+                        await showMacosPopupMenu(
+                          context,
+                          position: menuPosition,
+                          items: submenu,
+                        );
+                      }
+                    }),
+              )
+            else
+              item,
         if (currentSong != null && onToggleDesktopLyrics != null)
           const MenuFlyoutItem.separator(key: 'mini-desktop-lyrics-separator'),
         ...items.where((item) => item.key == 'desktop-lyrics'),
@@ -188,30 +214,14 @@ Future<void> showMediaControlMoreMenu({
     return;
   }
 
-  final itemsNotifier = ValueNotifier<List<MenuFlyoutItem>>(
-    buildItems(preferenceLevel),
-  );
-  var menuClosed = false;
-  if (onResolvePreferenceLevel != null) {
-    unawaited(
-      Future.sync(onResolvePreferenceLevel).then((resolvedPreferenceLevel) {
-        if (!menuClosed) {
-          itemsNotifier.value = buildItems(resolvedPreferenceLevel);
-        }
-      }),
-    );
-  }
   await showMenuFlyout(
     context,
     position: position,
     anchorPlacement: MenuFlyoutAnchorPlacement.above,
     avoidPlayerBar: false,
     scrollRoot: position != null,
-    items: itemsNotifier.value,
-    itemsListenable: itemsNotifier,
+    items: items,
   );
-  menuClosed = true;
-  itemsNotifier.dispose();
 }
 
 List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
@@ -234,15 +244,17 @@ List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
   required bool isWindowFullScreen,
   VoidCallback? onEnterMiniMode,
   bool isCompact = false,
+  required bool includeFavoritesInAddTo,
   LibrarySong? currentSong,
   List<int> nowPlayingSongIds = const [],
   List<LibraryPlaylist> playlists = const [],
   String? preferenceLevel,
+  FutureOr<String?> Function()? loadPreferenceLevel,
   VoidCallback? onAddToNowPlaying,
   ValueChanged<String>? onCreatePlaylist,
   ValueChanged<int>? onAddToPlaylist,
-  VoidCallback? onUndoPreference,
-  ValueChanged<String>? onSetPreference,
+  FutureOr<void> Function()? onUndoPreference,
+  FutureOr<void> Function(String)? onSetPreference,
   VoidCallback? onPlayArtist,
   VoidCallback? onPlayAlbum,
   bool showFavoriteWhenUnavailable = false,
@@ -399,7 +411,7 @@ List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
       nowPlayingSongIds: nowPlayingSongIds,
       isNowPlayingContext: false,
     ),
-    includeFavorites: !isCompact && !currentSong.favorite,
+    includeFavorites: includeFavoritesInAddTo && !currentSong.favorite,
     onAddToNowPlaying: onAddToNowPlaying,
     onToggleFavorite: currentSong.favorite ? null : onToggleFavorite,
     onCreatePlaylistWithName: onCreatePlaylist,
@@ -415,6 +427,7 @@ List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
         i18n: i18n,
         key: 'preference',
         preferenceLevel: preferenceLevel,
+        loadPreferenceLevel: loadPreferenceLevel,
         onUndoPreference: onUndoPreference,
         onSetPreference: onSetPreference,
       ),
@@ -472,14 +485,14 @@ List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
         if (onSeeLocal != null)
           MenuFlyoutItem(
             key: 'see-local-file',
-            text: i18n.t('context.seeLocalFile'),
+            text: i18n.revealInFileManagerLabel('context.seeLocalFile'),
             icon: FluentIcons.folder_search_20_regular,
             pendingText: i18n.t('context.openingLocal'),
             onPressed: onSeeLocal,
           ),
       ],
     ),
-    if (onToggleWindowFullScreen != null)
+    if (supportsDesktopWindowModes && onToggleWindowFullScreen != null)
       MenuFlyoutItem(
         key: isWindowFullScreen ? 'exit-full-screen' : 'full-screen',
         text:
@@ -490,7 +503,7 @@ List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
         useExitFullscreenIcon: isWindowFullScreen,
         onPressed: onToggleWindowFullScreen,
       ),
-    if (onEnterMiniMode != null)
+    if (supportsDesktopWindowModes && onEnterMiniMode != null)
       MenuFlyoutItem(
         key: 'mini-mode',
         text: i18n.t('player.miniMode'),

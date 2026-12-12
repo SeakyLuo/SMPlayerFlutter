@@ -2,6 +2,7 @@ import 'dart:async';
 import '../../app/undoable_notification.dart';
 import '../../i18n/app_i18n.dart';
 import '../../remote/music_share_models.dart';
+import '../../remote/music_source_selector.dart';
 import 'dart:math' as math;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -137,6 +138,7 @@ Future<void> showMenuFlyout(
   BuildContext context, {
   required List<MenuFlyoutItem> items,
   ValueListenable<List<MenuFlyoutItem>>? itemsListenable,
+  Future<List<MenuFlyoutItem>> Function()? loadItems,
   Offset? position,
   MenuFlyoutAnchorPlacement anchorPlacement = MenuFlyoutAnchorPlacement.below,
   MenuFlyoutAnchorAlignment anchorAlignment = MenuFlyoutAnchorAlignment.start,
@@ -165,6 +167,17 @@ Future<void> showMenuFlyout(
       (touchInvocation ? MenuFlyoutDensity.touch : MenuFlyoutDensity.compact);
 
   final completer = Completer<void>();
+  final pendingItems =
+      loadItems == null
+          ? null
+          : ValueNotifier<List<MenuFlyoutItem>>([
+            MenuFlyoutItem(
+              key: 'menu-loading',
+              text: context.smPlayerI18n.t('nowPlaying.loading'),
+              disabled: true,
+            ),
+            ...items,
+          ]);
   late final OverlayEntry entry;
   var closed = false;
   void close() {
@@ -175,12 +188,11 @@ Future<void> showMenuFlyout(
     _openMenuFlyoutClosers.remove(close);
 
     void removeEntry() {
-      if (entry.mounted) {
-        entry.remove();
-      }
+      entry.remove();
       if (!completer.isCompleted) {
         completer.complete();
       }
+      pendingItems?.dispose();
     }
 
     if (SchedulerBinding.instance.schedulerPhase ==
@@ -198,7 +210,7 @@ Future<void> showMenuFlyout(
         (overlayContext) => Positioned.fill(
           child: _MenuFlyoutOverlay(
             items: items,
-            itemsListenable: itemsListenable,
+            itemsListenable: pendingItems ?? itemsListenable,
             anchorContext: context,
             positionContext: overlay.context,
             requestedPosition: resolvedPosition,
@@ -214,6 +226,21 @@ Future<void> showMenuFlyout(
   );
   _openMenuFlyoutClosers.add(close);
   overlay.insert(entry);
+  if (pendingItems != null) {
+    unawaited(() async {
+      var loadedItems = const <MenuFlyoutItem>[];
+      await runMusicShareAction(context, () async {
+        loadedItems = await loadItems!();
+      });
+      if (closed) return;
+      final menuItems = [...loadedItems, ...items];
+      if (menuItems.isEmpty) {
+        close();
+      } else {
+        pendingItems.value = menuItems;
+      }
+    }());
+  }
   return completer.future;
 }
 

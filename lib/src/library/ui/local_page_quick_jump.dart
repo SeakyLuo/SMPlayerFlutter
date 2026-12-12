@@ -194,24 +194,21 @@ class LocalSongQuickJump extends StatelessWidget {
       message: basisName,
       child: SizedBox(
         width: width,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Column(
-            children: [
-              for (final key in keys)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 1),
-                    child: Center(
-                      child: SizedBox(
-                        width: buttonWidth,
-                        height: double.infinity,
-                        child: _quickJumpButton(context, key, colors),
-                      ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: keys.length * 22.0),
+            child: Column(
+              children: [
+                for (final key in keys)
+                  Expanded(
+                    child: SizedBox(
+                      width: buttonWidth,
+                      child: _quickJumpButton(context, key, colors),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -227,14 +224,18 @@ class LocalSongQuickJump extends StatelessWidget {
     return TextButton(
       style: TextButton.styleFrom(
         padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         minimumSize: axis == Axis.horizontal ? const Size(22, 22) : Size.zero,
         foregroundColor: enabled ? colors.textMuted : colors.disabled,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       onPressed: enabled ? () => onJump(key) : null,
-      child: Text(
-        key,
-        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          key,
+          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }

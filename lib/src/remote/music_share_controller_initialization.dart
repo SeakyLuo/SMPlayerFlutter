@@ -71,9 +71,13 @@ extension _MusicShareInitialization on MusicShareController {
         ..clear()
         ..addAll((host['writeGrants'] as List).cast<String>());
     }
+    if (stored == null && host == null) {
+      name = await localDeviceDisplayName();
+    }
     server = _localHost(snapshot);
-    if (host == null)
+    if (host == null) {
       await MusicShareConnectionStore.writeHost(_hostConfiguration);
+    }
     await _artworkCache.restore();
     initialized = true;
     _notify();

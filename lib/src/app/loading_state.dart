@@ -12,12 +12,10 @@ class SmPlayerLoadingState extends StatelessWidget {
     super.key,
     this.compact = false,
     this.layout = SmPlayerLoadingLayout.list,
-    this.shimmer = false,
   });
 
   final bool compact;
   final SmPlayerLoadingLayout layout;
-  final bool shimmer;
 
   @override
   Widget build(BuildContext context) {
@@ -69,9 +67,7 @@ class SmPlayerLoadingState extends StatelessWidget {
         ),
       ),
     );
-    return shimmer && !MediaQuery.disableAnimationsOf(context)
-        ? _SkeletonShimmer(child: skeleton)
-        : skeleton;
+    return SmPlayerSkeletonShimmer(child: skeleton);
   }
 
   Widget _form(int count) => Column(
@@ -197,16 +193,32 @@ class SmPlayerLoadingState extends StatelessWidget {
   }
 }
 
-class _SkeletonShimmer extends StatefulWidget {
-  const _SkeletonShimmer({required this.child});
+class SmPlayerSkeletonShimmer extends StatelessWidget {
+  const SmPlayerSkeletonShimmer({super.key, required this.child});
 
   final Widget child;
 
   @override
-  State<_SkeletonShimmer> createState() => _SkeletonShimmerState();
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        context.dependOnInheritedWidgetOfExactType<_SkeletonShimmerScope>() !=
+            null) {
+      return child;
+    }
+    return _AnimatedSkeletonShimmer(child: child);
+  }
 }
 
-class _SkeletonShimmerState extends State<_SkeletonShimmer>
+class _AnimatedSkeletonShimmer extends StatefulWidget {
+  const _AnimatedSkeletonShimmer({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_AnimatedSkeletonShimmer> createState() => _SkeletonShimmerState();
+}
+
+class _SkeletonShimmerState extends State<_AnimatedSkeletonShimmer>
     with SingleTickerProviderStateMixin {
   late final _animation = AnimationController(
     vsync: this,
@@ -228,11 +240,11 @@ class _SkeletonShimmerState extends State<_SkeletonShimmer>
           (context, child) => ShaderMask(
             blendMode: BlendMode.dstIn,
             shaderCallback: (bounds) {
-              final bandWidth = bounds.width * 0.6;
+              final bandWidth = bounds.width * 0.45;
               final left =
                   (bounds.width + bandWidth) * _animation.value - bandWidth;
               return const LinearGradient(
-                colors: [Color(0x80FFFFFF), Colors.white, Color(0x80FFFFFF)],
+                colors: [Color(0x66FFFFFF), Colors.white, Color(0x66FFFFFF)],
               ).createShader(Rect.fromLTWH(left, 0, bandWidth, bounds.height));
             },
             child: child,
@@ -273,7 +285,7 @@ class SmPlayerSkeletonBlock extends StatelessWidget {
                         >() ==
                     null
                 ? 0.08
-                : 0.16,
+                : 0.20,
       ),
       borderRadius: BorderRadius.circular(radius),
     ),

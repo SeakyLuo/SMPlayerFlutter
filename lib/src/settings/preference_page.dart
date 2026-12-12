@@ -217,7 +217,7 @@ class _PreferenceSettingsPageState
 
   void _toggleEnabled(PreferenceSectionKey section, bool enabled) {
     unawaited(
-      runMusicShareAction(context, () async {
+      runMusicShareAction(context, showLoading: _source != 'local', () async {
         await widget.libraryRepository.updatePreferenceSettings({
           section: enabled,
         }, source: _source);
@@ -243,7 +243,7 @@ class _PreferenceSettingsPageState
 
   void _updateItem(PreferenceItemSnapshot item, PreferenceItemSnapshot update) {
     unawaited(
-      runMusicShareAction(context, () async {
+      runMusicShareAction(context, showLoading: _source != 'local', () async {
         await widget.libraryRepository.updatePreferenceItem(
           item.id,
           isEnabled: update.isEnabled,
@@ -269,7 +269,7 @@ class _PreferenceSettingsPageState
 
   void _removeItem(PreferenceItemSnapshot item) {
     unawaited(
-      runMusicShareAction(context, () async {
+      runMusicShareAction(context, showLoading: _source != 'local', () async {
         await widget.libraryRepository.removePreferenceItemById(item.id);
         if (!mounted) return;
         setState(() {
@@ -288,7 +288,7 @@ class _PreferenceSettingsPageState
 
   void _clearInvalid(PreferenceSectionKey section) {
     unawaited(
-      runMusicShareAction(context, () async {
+      runMusicShareAction(context, showLoading: _source != 'local', () async {
         await widget.libraryRepository.clearInvalidPreferenceItems(
           _preferenceEntityTypeForSection(section),
           source: _source,

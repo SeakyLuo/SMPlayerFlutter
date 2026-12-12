@@ -13,8 +13,16 @@ import 'music_source_providers.dart';
 
 Future<void> runMusicShareAction(
   BuildContext context,
-  Future<void> Function() action,
-) async {
+  Future<void> Function() action, {
+  bool showLoading = false,
+  String failureMessageKey = 'share.connectionFailed',
+}) async {
+  final dismissLoading =
+      showLoading
+          ? showAppLoadingNotification(
+            context.smPlayerI18n.t('nowPlaying.loading'),
+          )
+          : null;
   try {
     await action();
   } catch (error, stack) {
@@ -23,11 +31,11 @@ Future<void> runMusicShareAction(
     showAppNotification(
       context: context,
       message: context.smPlayerI18n.t(
-        error is MusicShareException
-            ? error.messageKey
-            : 'share.connectionFailed',
+        error is MusicShareException ? error.messageKey : failureMessageKey,
       ),
     );
+  } finally {
+    dismissLoading?.call();
   }
 }
 
@@ -47,6 +55,7 @@ MenuFlyoutItem? buildMusicSourceMenuItem(
 
   Future<void> selectSource(String source) => runMusicShareAction(
     context,
+    showLoading: source != share.selectedSource,
     () =>
         onSelectSource != null
             ? onSelectSource(source)
@@ -88,8 +97,13 @@ MenuFlyoutItem? buildMusicSourceMenuItem(
         icon: FluentIcons.share_screen_start_24_regular,
         onPressed:
             () => runMusicShareAction(context, () async {
-              await share.startup;
-              if (!share.server.running) await share.setSharing(true);
+              await withAppLoadingNotification(
+                i18n.t('nowPlaying.loading'),
+                () async {
+                  await share.startup;
+                  if (!share.server.running) await share.setSharing(true);
+                },
+              );
               if (context.mounted) await showMusicShareConnectionInfo(context);
             }),
       ),

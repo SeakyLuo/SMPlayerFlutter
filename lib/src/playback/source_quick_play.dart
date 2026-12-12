@@ -13,8 +13,13 @@ Future<List<int>> sourceQuickPlaySongIds({
 }) async {
   final container = ProviderScope.containerOf(ref.context, listen: false);
   final context = ref.context;
+  final source = container.read(selectedLibraryDataSourceProvider);
+  final i18n = context.smPlayerI18n;
+  final dismissLoading =
+      source.source.deviceId == 'local'
+          ? null
+          : showAppLoadingNotification(i18n.t('nowPlaying.loading'));
   try {
-    final source = container.read(selectedLibraryDataSourceProvider);
     final songs = await source.selectSongIds(
       LibrarySelectionRequest(
         LibrarySelectionKind.quick,
@@ -22,6 +27,17 @@ Future<List<int>> sourceQuickPlaySongIds({
         unknownAlbumName: unknownAlbumName,
       ),
     );
+    if (!context.mounted ||
+        container.read(selectedLibraryDataSourceProvider).source !=
+            source.source) {
+      return const [];
+    }
+    if (songs.isEmpty) {
+      showAppNotification(
+        context: context,
+        message: i18n.t('random.noPlayableSongs'),
+      );
+    }
     return songs;
   } catch (error) {
     if (context.mounted) {
@@ -35,5 +51,7 @@ Future<List<int>> sourceQuickPlaySongIds({
       );
     }
     return [];
+  } finally {
+    dismissLoading?.call();
   }
 }

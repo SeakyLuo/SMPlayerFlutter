@@ -7,18 +7,38 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
       return;
     }
 
-    await runMusicShareAction(context, () async {
-      final ids = await _scopeIds(queueSongIds);
-      if (mounted) widget.onPlayTrack(song.id, ids);
-    });
+    await runMusicShareAction(
+      context,
+      showLoading: isRemoteMusicPath(song.path) && _effectiveQuery != null,
+      () async {
+        final ids = await _scopeIds(queueSongIds);
+        if (mounted) widget.onPlayTrack(song.id, ids);
+      },
+    );
   }
 
   Future<void> _shuffle(List<int> queueSongIds) async {
-    final ids = await _scopeIds(queueSongIds);
-    final shuffledSongIds = await sourceShuffleSongIds(ref, ids);
-    if (!mounted || shuffledSongIds.isEmpty) return;
-    widget.onRecordPlay?.call();
-    widget.onPlayTrack(shuffledSongIds.first, shuffledSongIds);
+    if (_shuffleRunning) return;
+    _updateState(() => _shuffleRunning = true);
+    try {
+      await runMusicShareAction(context, () async {
+        final ids = await _scopeIds(queueSongIds);
+        if (!mounted) return;
+        if (ids.isEmpty) {
+          showAppNotification(
+            context: context,
+            message: context.smPlayerI18n.t('random.noPlayableSongs'),
+          );
+          return;
+        }
+        final shuffledSongIds = await sourceShuffleSongIds(ref, ids);
+        if (!mounted || shuffledSongIds.isEmpty) return;
+        widget.onRecordPlay?.call();
+        widget.onPlayTrack(shuffledSongIds.first, shuffledSongIds);
+      });
+    } finally {
+      if (mounted) _updateState(() => _shuffleRunning = false);
+    }
   }
 
   Future<void> _addSongsToNowPlaying(List<int> songIds) async {
@@ -141,8 +161,13 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
       });
     }
     try {
-      await widget.onRemoveSongs?.call(songIds);
-      _showUndoRemoveSongs(songIds);
+      if (widget.onRemoveSongs case final remove?) {
+        await withAppLoadingNotification(
+          context.smPlayerI18n.t('nowPlaying.loading'),
+          () => Future<void>.sync(() => remove(songIds)),
+        );
+      }
+      if (mounted) _showUndoRemoveSongs(songIds);
     } catch (error) {
       if (mounted)
         showAppNotification(
@@ -271,13 +296,9 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
     );
   }
 
-  void _openMusicDialog(
-    LibrarySong song,
-    SongDialogMode mode,
-    List<int> queueSongIds,
-  ) {
+  void _openMusicDialog(LibrarySong song, SongDialogMode mode) {
     _updateState(() {
-      _musicDialog = (song: song, mode: mode, queueSongIds: queueSongIds);
+      _musicDialog = (song: song, mode: mode);
     });
   }
 
@@ -340,14 +361,21 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
       confirmText: captionForHeaderedPlaylist(i18n, 'clear'),
     );
     if (confirmed) {
-      final songsById = {for (final song in widget.songs) song.id: song};
-      final songIds = await _scopeIds(
-        widget.songs.map((song) => song.id).toList(),
+      if (!mounted) return;
+      await runMusicShareAction(
+        context,
+        showLoading: _effectiveQuery != null,
+        () async {
+          final songsById = {for (final song in widget.songs) song.id: song};
+          final songIds = await _scopeIds(
+            widget.songs.map((song) => song.id).toList(),
+          );
+          if (!mounted) return;
+          await widget.onClear?.call();
+          if (mounted)
+            _showUndoRemoveSongs(songIds, originalSongsById: songsById);
+        },
       );
-      await runMusicShareAction(context, () async {
-        await widget.onClear?.call();
-        _showUndoRemoveSongs(songIds, originalSongsById: songsById);
-      });
     }
   }
 

@@ -8,11 +8,11 @@ const _playlistScrollbarGutter = 18.0;
   Size cardSize,
 })
 _playlistGridLayout(BuildContext context, double width, bool workspaceAppBar) {
-  const horizontalPadding = 8.0;
+  final mobile = Platform.isAndroid || Platform.isIOS;
   final padding = EdgeInsets.fromLTRB(
-    horizontalPadding,
+    mobile ? 8 : 38,
     workspaceAppBar ? 20 : 8,
-    horizontalPadding,
+    mobile ? 8 : 14,
     116,
   );
   final contentWidth = width - padding.horizontal - _playlistScrollbarGutter;
@@ -41,51 +41,57 @@ class _PlaylistGridLoadingState extends StatelessWidget {
     label: context.smPlayerI18n.t('nowPlaying.loading'),
     child: ExcludeSemantics(
       child: IgnorePointer(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final grid = _playlistGridLayout(
-              context,
-              constraints.maxWidth,
-              useWorkspaceAppBar,
-            );
-            final rows =
-                (constraints.maxHeight /
-                        (grid.cardSize.height + grid.delegate.mainAxisSpacing))
-                    .ceil();
-            return Padding(
-              padding: const EdgeInsets.only(right: _playlistScrollbarGutter),
-              child: GridView.builder(
-                primary: false,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: grid.padding,
-                gridDelegate: grid.delegate,
-                itemCount: grid.delegate.crossAxisCount * rows,
-                itemBuilder:
-                    (_, _) => const Padding(
-                      padding: EdgeInsets.all(10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AspectRatio(
-                            aspectRatio: 1,
-                            child: SmPlayerSkeletonBlock(height: 1, radius: 8),
-                          ),
-                          SizedBox(height: 12),
-                          FractionallySizedBox(
-                            widthFactor: 0.72,
-                            child: SmPlayerSkeletonBlock(height: 14),
-                          ),
-                          SizedBox(height: 9),
-                          FractionallySizedBox(
-                            widthFactor: 0.48,
-                            child: SmPlayerSkeletonBlock(height: 10),
-                          ),
-                        ],
+        child: SmPlayerSkeletonShimmer(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final grid = _playlistGridLayout(
+                context,
+                constraints.maxWidth,
+                useWorkspaceAppBar,
+              );
+              final rows =
+                  (constraints.maxHeight /
+                          (grid.cardSize.height +
+                              grid.delegate.mainAxisSpacing))
+                      .ceil();
+              return Padding(
+                padding: const EdgeInsets.only(right: _playlistScrollbarGutter),
+                child: GridView.builder(
+                  primary: false,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: grid.padding,
+                  gridDelegate: grid.delegate,
+                  itemCount: grid.delegate.crossAxisCount * rows,
+                  itemBuilder:
+                      (_, _) => const Padding(
+                        padding: EdgeInsets.all(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AspectRatio(
+                              aspectRatio: 1,
+                              child: SmPlayerSkeletonBlock(
+                                height: 1,
+                                radius: 8,
+                              ),
+                            ),
+                            SizedBox(height: 12),
+                            FractionallySizedBox(
+                              widthFactor: 0.72,
+                              child: SmPlayerSkeletonBlock(height: 14),
+                            ),
+                            SizedBox(height: 9),
+                            FractionallySizedBox(
+                              widthFactor: 0.48,
+                              child: SmPlayerSkeletonBlock(height: 10),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-              ),
-            );
-          },
+                ),
+              );
+            },
+          ),
         ),
       ),
     ),

@@ -92,6 +92,7 @@ class HeaderedPlaylistControl extends ConsumerStatefulWidget {
     this.query,
     this.page,
     this.headerSongs,
+    this.allowPullToRefresh = false,
     this.isPlaying = false,
     this.removable = false,
     this.showAlbum = false,
@@ -121,6 +122,7 @@ class HeaderedPlaylistControl extends ConsumerStatefulWidget {
     this.onRecordPlay,
   });
 
+  final bool allowPullToRefresh;
   final LibraryDataQuery? query;
   final LibraryContentData? page;
   final HeaderedPlaylistType type;
@@ -190,6 +192,7 @@ class _HeaderedPlaylistControlState
   (LibraryDataQuery?, int)? _lastAnchor;
   String? _selectionSource;
   var _headerCollapsed = false;
+  var _shuffleRunning = false;
   final _pendingFavoriteSongIds = <int>{};
   final _appBarPortalOwner = Object();
   String? _appBarPortalSignature;

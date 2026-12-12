@@ -124,8 +124,8 @@ class _CompactMediaControlLayout extends StatelessWidget {
   final VoidCallback? onAddToNowPlaying;
   final ValueChanged<String>? onCreatePlaylist;
   final ValueChanged<int>? onAddToPlaylist;
-  final VoidCallback? onUndoPreference;
-  final ValueChanged<String>? onSetPreference;
+  final FutureOr<void> Function()? onUndoPreference;
+  final FutureOr<void> Function(String)? onSetPreference;
   final VoidCallback onSeeArtist;
   final VoidCallback onSeeAlbum;
   final VoidCallback onSeeMusicInfo;
@@ -504,8 +504,8 @@ class _CompactMediaControlLayout extends StatelessWidget {
     VoidCallback? onAddToNowPlaying,
     ValueChanged<String>? onCreatePlaylist,
     ValueChanged<int>? onAddToPlaylist,
-    VoidCallback? onUndoPreference,
-    ValueChanged<String>? onSetPreference,
+    FutureOr<void> Function()? onUndoPreference,
+    FutureOr<void> Function(String)? onSetPreference,
     required VoidCallback onSeeArtist,
     required VoidCallback onSeeAlbum,
     required VoidCallback onSeeMusicInfo,

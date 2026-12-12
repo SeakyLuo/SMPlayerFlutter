@@ -142,9 +142,15 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
       return;
     }
 
+    // Keep the open macOS decoder until the user pauses or the track ends.
+    final keepPlayingRelocatedFile =
+        Platform.isMacOS &&
+        state.isPlaying &&
+        _audioPlayer.playing &&
+        _hasRelocatedLocalAudio(song);
     if (_loadingAudioTrackId != null ||
         _loadedAudioTrackId != song.id ||
-        _loadedAudioPath != song.path) {
+        (_loadedAudioPath != song.path && !keepPlayingRelocatedFile)) {
       if (isRemoteMusicPath(song.path) &&
           !canPlayLibrarySong(song) &&
           !state.isPlaying) {
@@ -238,6 +244,12 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
     }
     debugPrint('Simple Melody Player audio playback error: $error');
     final progressSeconds = _audioPlayer.position.inMilliseconds / 1000;
+    if (state.isPlaying &&
+        _reloadRelocatedMacTrack(
+          state.copyWith(progressSeconds: progressSeconds),
+        )) {
+      return;
+    }
     _audioLoadSerial += 1;
     _loadedAudioTrackId = null;
     _loadedAudioPath = null;
@@ -412,6 +424,9 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
         unawaited(_recordFinishedAudioTrack(activeTrackId));
       }
       if (state.mode == PlaybackMode.repeatOne) {
+        if (_reloadRelocatedMacTrack(state.copyWith(progressSeconds: 0))) {
+          return;
+        }
         await _restartCompletedAudioTrack(activeTrackId);
       } else {
         final advanced = _playNextFromCurrentQueue(automatic: true);
@@ -599,8 +614,56 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
         _stalledProgressStartedAt = null;
         _finishCurrentAudioTrack('playback stalled near end');
       case PlaybackStallRecoveryAction.pauseAndRecover:
+        if (_reloadRelocatedMacTrack(
+          state.copyWith(progressSeconds: currentProgressSeconds),
+        )) {
+          return;
+        }
         _recoverFromStalledPlayback(currentProgressSeconds);
     }
+  }
+
+  void _watchPlaybackNetwork() {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    final connectivity = Connectivity();
+    _playbackNetworkSubscription = connectivity.onConnectivityChanged
+        .map(
+          (networks) =>
+              networks.contains(ConnectivityResult.wifi)
+                  ? ConnectivityResult.wifi
+                  : networks.contains(ConnectivityResult.mobile)
+                  ? ConnectivityResult.mobile
+                  : ConnectivityResult.none,
+        )
+        .distinct()
+        .skip(1)
+        .listen((network) {
+          if (network == ConnectivityResult.none) return;
+          ref.read(musicShareRelayClientsProvider).resetConnections();
+          final recovery = ref
+              .read(musicShareProvider)
+              .reconnectAfterNetworkChange()
+              .catchError((Object error, StackTrace stack) {
+                SystemLog.error('Remote network recovery failed', error, stack);
+              });
+          _playbackNetworkRecovery = recovery;
+          unawaited(
+            recovery.whenComplete(() {
+              if (identical(_playbackNetworkRecovery, recovery)) {
+                _playbackNetworkRecovery = null;
+              }
+            }),
+          );
+          final state = _mediaControlController.state;
+          if (!state.isPlaying) return;
+          final song = _resolvePlayerSong(
+            state,
+            ref.read(libraryContentDataProvider).valueOrNull,
+          );
+          if (song == null || !isRemoteMusicPath(song.path)) return;
+          _stopPlaybackStallTimer();
+          unawaited(_loadAudioSong(song, state));
+        });
   }
 
   void _recoverFromStalledPlayback(double progressSeconds) {

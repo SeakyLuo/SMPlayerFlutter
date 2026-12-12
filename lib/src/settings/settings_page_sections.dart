@@ -3,6 +3,40 @@ part of 'settings_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _SettingsPageSections on _SettingsPageState {
+  Widget _buildSettingsColumns(SmPlayerI18n i18n) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 720;
+        final others = _buildOthersCard(i18n);
+        final columns = <Widget>[
+          _SettingsColumn(
+            children: [..._buildLeftColumn(context, i18n), if (!narrow) others],
+          ),
+          _SettingsColumn(
+            children: [..._buildRightColumn(context, i18n), if (narrow) others],
+          ),
+        ];
+
+        if (narrow) {
+          return Column(
+            spacing: 16,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: columns,
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 10, child: columns[0]),
+            const SizedBox(width: 22),
+            Expanded(flex: 11, child: columns[1]),
+          ],
+        );
+      },
+    );
+  }
+
   List<Widget> _buildLeftColumn(BuildContext context, SmPlayerI18n i18n) {
     final colors = SettingsPageColors.of(context);
     return [
@@ -392,12 +426,10 @@ extension _SettingsPageSections on _SettingsPageState {
                 ToggleSettingRow(
                   label: i18n.t('settings.aiAgentEnabled'),
                   hint: i18n.t('settings.aiAgentEnabledHint'),
-                  checked: _snapshot.aiAgentEnabled,
-                  enabled:
-                      !_updatingAiAgent &&
-                      !_editingAiAgentPort &&
-                      !aiAgentRemoteController.isBusy &&
-                      aiAgentRemoteController.databasePath != null,
+                  checked:
+                      aiAgentRemoteController.pendingEnabled ??
+                      _snapshot.aiAgentEnabled,
+                  enabled: !_updatingAiAgent && !_editingAiAgentPort,
                   onChange: (checked) {
                     unawaited(_setAiAgentEnabled(checked, i18n));
                   },
@@ -405,7 +437,10 @@ extension _SettingsPageSections on _SettingsPageState {
                 _PortSettingRow(
                   label: i18n.t('settings.aiAgentPort'),
                   value: _snapshot.aiAgentPort,
-                  enabled: !_updatingAiAgent && !aiAgentRemoteController.isBusy,
+                  enabled:
+                      !_updatingAiAgent &&
+                      aiAgentRemoteController.pendingEnabled == null &&
+                      !aiAgentRemoteController.isBusy,
                   editTooltip: i18n.t('common.edit'),
                   confirmTooltip: i18n.t('settings.saveChanges'),
                   cancelTooltip: i18n.t('common.cancel'),
@@ -458,107 +493,110 @@ extension _SettingsPageSections on _SettingsPageState {
               ],
             ),
       ),
-      SettingsCard(
-        title: i18n.t('settings.others'),
-        children: [
-          SelectSettingRow<NotificationSendMode>(
-            label: i18n.t('settings.notificationSend'),
-            value: _snapshot.notificationSend,
-            options:
-                NotificationSendMode.values
-                    .map(
-                      (mode) => SelectSettingOption(
-                        value: mode,
-                        label: _notificationSendLabel(i18n, mode),
-                      ),
-                    )
-                    .toList(),
-            onChange: (value) {
-              _updateSettings(
-                AppSettingsUpdate(
-                  notificationSend: value,
-                  showNotifications: value != NotificationSendMode.never,
-                ),
-              );
-            },
-          ),
-          ToggleSettingRow(
-            label: i18n.t('settings.quitOnClose'),
-            checked: _snapshot.quitOnClose,
-            onChange: (checked) {
-              _updateSettings(AppSettingsUpdate(quitOnClose: checked));
-            },
-          ),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _SettingsAccountButton(i18n: i18n),
-              SettingsActionButton(
-                onClick: () {
-                  setState(() {
-                    _showReleaseNotes = true;
-                  });
-                },
-                child: Text(i18n.t('settings.releaseNotes')),
-              ),
-              SettingsActionButton(
-                disabled: _isDataTransferBusy,
-                tooltip: i18n.t('settings.importDataHint'),
-                onClick: () {
-                  setState(() {
-                    _showImportDataDialog = true;
-                    _restoreImportedQueue = true;
-                  });
-                },
-                child: Text(i18n.t('settings.importData')),
-              ),
-              SettingsActionButton(
-                disabled: _isDataTransferBusy,
-                loading: _isExportingData,
-                tooltip: i18n.t('settings.exportDataHint'),
-                onClick: () {
-                  unawaited(_exportData());
-                },
-                child: Text(i18n.t('settings.exportData')),
-              ),
-              _FeedbackActionButton(
-                showOptions: _showFeedbackOptions,
-                onToggle: () {
-                  setState(() {
-                    _showFeedbackOptions = !_showFeedbackOptions;
-                  });
-                },
-                onDismiss: () {
-                  setState(() {
-                    _showFeedbackOptions = false;
-                  });
-                },
-                onSelected: (label) {
-                  setState(() {
-                    _showFeedbackOptions = false;
-                  });
-                  if (label == i18n.t('settings.viaEmail')) {
-                    widget.onSendFeedbackEmail?.call();
-                  } else {
-                    widget.onOpenFeedbackInBrowser?.call();
-                  }
-                },
-              ),
-              SettingsActionButton(
-                onClick: widget.onOpenPrivacyPolicy,
-                child: Text(i18n.t('settings.privacyPolicy')),
-              ),
-              SettingsActionButton(
-                onClick: () {
-                  widget.onRevealSystemLogs?.call();
-                },
-                child: Text(i18n.t('settings.systemLog')),
-              ),
-            ],
-          ),
-        ],
-      ),
     ];
+  }
+
+  Widget _buildOthersCard(SmPlayerI18n i18n) {
+    return SettingsCard(
+      title: i18n.t('settings.others'),
+      children: [
+        SelectSettingRow<NotificationSendMode>(
+          label: i18n.t('settings.notificationSend'),
+          value: _snapshot.notificationSend,
+          options:
+              NotificationSendMode.values
+                  .map(
+                    (mode) => SelectSettingOption(
+                      value: mode,
+                      label: _notificationSendLabel(i18n, mode),
+                    ),
+                  )
+                  .toList(),
+          onChange: (value) {
+            _updateSettings(
+              AppSettingsUpdate(
+                notificationSend: value,
+                showNotifications: value != NotificationSendMode.never,
+              ),
+            );
+          },
+        ),
+        ToggleSettingRow(
+          label: i18n.t('settings.quitOnClose'),
+          checked: _snapshot.quitOnClose,
+          onChange: (checked) {
+            _updateSettings(AppSettingsUpdate(quitOnClose: checked));
+          },
+        ),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _SettingsAccountButton(i18n: i18n),
+            SettingsActionButton(
+              onClick: () {
+                setState(() {
+                  _showReleaseNotes = true;
+                });
+              },
+              child: Text(i18n.t('settings.releaseNotes')),
+            ),
+            SettingsActionButton(
+              disabled: _isDataTransferBusy,
+              tooltip: i18n.t('settings.importDataHint'),
+              onClick: () {
+                setState(() {
+                  _showImportDataDialog = true;
+                  _restoreImportedQueue = true;
+                });
+              },
+              child: Text(i18n.t('settings.importData')),
+            ),
+            SettingsActionButton(
+              disabled: _isDataTransferBusy,
+              loading: _isExportingData,
+              tooltip: i18n.t('settings.exportDataHint'),
+              onClick: () {
+                unawaited(_exportData());
+              },
+              child: Text(i18n.t('settings.exportData')),
+            ),
+            _FeedbackActionButton(
+              showOptions: _showFeedbackOptions,
+              onToggle: () {
+                setState(() {
+                  _showFeedbackOptions = !_showFeedbackOptions;
+                });
+              },
+              onDismiss: () {
+                setState(() {
+                  _showFeedbackOptions = false;
+                });
+              },
+              onSelected: (label) {
+                setState(() {
+                  _showFeedbackOptions = false;
+                });
+                if (label == i18n.t('settings.viaEmail')) {
+                  widget.onSendFeedbackEmail?.call();
+                } else {
+                  widget.onOpenFeedbackInBrowser?.call();
+                }
+              },
+            ),
+            SettingsActionButton(
+              onClick: widget.onOpenPrivacyPolicy,
+              child: Text(i18n.t('settings.privacyPolicy')),
+            ),
+            SettingsActionButton(
+              onClick: () {
+                widget.onRevealSystemLogs?.call();
+              },
+              child: Text(i18n.t('settings.systemLog')),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }

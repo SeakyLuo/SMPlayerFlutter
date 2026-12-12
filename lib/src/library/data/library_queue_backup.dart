@@ -116,7 +116,10 @@ class LibraryQueueBackup {
         ],
       );
       queueFile.parent.createSync(recursive: true);
-      queueFile.writeAsStringSync(jsonEncode(restored), flush: true);
+      queueFile.writeAsStringSync(
+        jsonEncode([for (final path in restored) ids[path]!]),
+        flush: true,
+      );
     } finally {
       db.dispose();
     }

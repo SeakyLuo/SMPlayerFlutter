@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../platform/system_log.dart';
 import '../library/data/library_providers.dart';
+import 'music_share_controller.dart';
 import 'music_share_identity.dart';
 import 'music_share_models.dart';
 import 'music_source_providers.dart';
@@ -38,6 +39,8 @@ final remoteDirectoryProvider = FutureProvider.autoDispose
         peer.address,
         fingerprint: peer.fingerprint,
         token: peer.token,
+        onNetworkError:
+            (error, stack) => share.recoverRemoteRequest(peer, error, stack),
       );
       ref.onDispose(transport.close);
       try {

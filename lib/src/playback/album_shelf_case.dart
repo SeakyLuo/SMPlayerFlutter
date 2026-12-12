@@ -91,18 +91,16 @@ class AlbumShelfCase extends StatelessWidget {
         span: size * (math.cos(yaw) + 0.14),
         color: scheme.shadow,
         lift: progress,
-        liftedCover:
-            progress > 0
-                ? faces
-                    .firstWhere((face) => face.surface == _CaseSurface.front)
-                    .outline
-                : null,
+        coverOutline:
+            faces
+                .firstWhere((face) => face.surface == _CaseSurface.front)
+                .outline,
       ),
       child: Stack(
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          for (final face in faces)
+          for (final face in faces) ...[
             Positioned(
               key: ValueKey(face.surface),
               left: 0,
@@ -123,6 +121,13 @@ class AlbumShelfCase extends StatelessWidget {
                 ),
               ),
             ),
+            if (face.surface == _CaseSurface.front && album.selection != null)
+              ..._caseSelectionLayers(
+                face: face,
+                album: album,
+                foreground: true,
+              ),
+          ],
         ],
       ),
     );
@@ -135,26 +140,25 @@ class _ShelfCaseContactShadow extends CustomPainter {
     required this.span,
     required this.color,
     required this.lift,
-    required this.liftedCover,
+    required this.coverOutline,
   });
 
   final Offset base;
   final double span;
   final Color color;
   final double lift;
-  final Path? liftedCover;
+  final Path coverOutline;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cover = liftedCover;
-    if (cover != null) {
-      canvas.drawPath(
-        cover.shift(Offset(0, size.height * 0.04 * lift)),
-        Paint()
-          ..color = color.withValues(alpha: 0.22 * lift)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.height * 0.04),
-      );
-    }
+    final offset = size.height * (0.015 + 0.025 * lift);
+    final blur = size.height * (0.025 + 0.015 * lift);
+    canvas.drawPath(
+      coverOutline.shift(Offset(0, offset)),
+      Paint()
+        ..color = color.withValues(alpha: 0.14 + 0.08 * lift)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
+    );
     final cast = Rect.fromCenter(
       center: base.translate(span * 0.11, -0.7),
       width: span * 1.17,
@@ -186,5 +190,5 @@ class _ShelfCaseContactShadow extends CustomPainter {
       oldDelegate.span != span ||
       oldDelegate.color != color ||
       oldDelegate.lift != lift ||
-      oldDelegate.liftedCover != liftedCover;
+      oldDelegate.coverOutline != coverOutline;
 }

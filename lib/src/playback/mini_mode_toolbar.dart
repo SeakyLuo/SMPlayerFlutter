@@ -6,8 +6,6 @@ class _MiniModeToolbar extends StatelessWidget {
     required this.activePanel,
     required this.onLyrics,
     required this.onQueue,
-    required this.onMore,
-    required this.moreOpen,
     required this.buttonHeight,
     required this.onExit,
   });
@@ -16,8 +14,6 @@ class _MiniModeToolbar extends StatelessWidget {
   final MiniModePanel? activePanel;
   final VoidCallback onLyrics;
   final VoidCallback onQueue;
-  final ValueChanged<BuildContext> onMore;
-  final bool moreOpen;
   final double buttonHeight;
   final VoidCallback onExit;
 
@@ -64,17 +60,6 @@ class _MiniModeToolbar extends StatelessWidget {
               ),
               onPressed: onExit,
             ),
-            Builder(
-              builder:
-                  (anchor) => _MiniModeToolbarAction(
-                    key: const ValueKey('MiniMode.MoreButton'),
-                    height: buttonHeight,
-                    tooltip: i18n.t('player.more'),
-                    icon: FluentIcons.more_horizontal_20_regular,
-                    selected: moreOpen,
-                    onPressed: () => onMore(anchor),
-                  ),
-            ),
           ],
         ),
       ),
@@ -102,12 +87,17 @@ class _MiniModeToolbarAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final selectionColor =
+        colors.brightness == Brightness.dark
+            ? colors.primaryContainer
+            : colors.primary;
+
     return IconButton(
       tooltip: tooltip,
       style: IconButton.styleFrom(
         foregroundColor: Colors.white,
-        backgroundColor:
-            selected ? Theme.of(context).colorScheme.primary : null,
+        backgroundColor: selected ? selectionColor : null,
         minimumSize: Size(32, height),
         fixedSize: Size(32, height),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

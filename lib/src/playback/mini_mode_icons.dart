@@ -47,7 +47,7 @@ enum _MiniModeIconName {
   next,
   play,
   pause,
-  dice,
+  more,
   listPlayback,
   shuffle,
   repeat,
@@ -118,7 +118,8 @@ IconData? _miniModeMediaControlIcon(_MiniModeIconName icon) {
     _MiniModeIconName.volumeLow => playerVolumeIcon(20, false),
     _MiniModeIconName.volumeMedium => playerVolumeIcon(50, false),
     _MiniModeIconName.volume => playerVolumeIcon(80, false),
-    _MiniModeIconName.dice ||
+    _MiniModeIconName.more => FluentIcons.more_horizontal_20_regular,
+
     _MiniModeIconName.arrowLeft ||
     _MiniModeIconName.expand ||
     _MiniModeIconName.heart ||
@@ -144,8 +145,6 @@ class _MiniModeIconPainter extends CustomPainter {
                 icon == _MiniModeIconName.volumeMedium ||
                 icon == _MiniModeIconName.volumeMuted
             ? 1.3
-            : icon == _MiniModeIconName.dice
-            ? 1.55
             : icon == _MiniModeIconName.expand
             ? 1.7
             : 2.2;
@@ -199,8 +198,7 @@ class _MiniModeIconPainter extends CustomPainter {
       case _MiniModeIconName.volumeMedium:
       case _MiniModeIconName.volumeMuted:
         _drawVolume(canvas, stroke, fill);
-      case _MiniModeIconName.dice:
-        _drawDice(canvas, stroke, fill);
+      case _MiniModeIconName.more:
       case _MiniModeIconName.play:
       case _MiniModeIconName.pause:
       case _MiniModeIconName.shuffle:
@@ -209,25 +207,6 @@ class _MiniModeIconPainter extends CustomPainter {
         break;
     }
     canvas.restore();
-  }
-
-  void _drawDice(Canvas canvas, Paint stroke, Paint fill) {
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(4, 4, 16, 16),
-        const Radius.circular(3.5),
-      ),
-      stroke,
-    );
-    for (final point in const [
-      Offset(8.5, 8.5),
-      Offset(15.5, 8.5),
-      Offset(12, 12),
-      Offset(8.5, 15.5),
-      Offset(15.5, 15.5),
-    ]) {
-      canvas.drawCircle(point, 0.9, fill);
-    }
   }
 
   void _drawRepeat(Canvas canvas, Paint stroke, bool repeatOne) {

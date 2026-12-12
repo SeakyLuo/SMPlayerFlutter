@@ -1,5 +1,7 @@
 part of 'now_playing_gallery_stage.dart';
 
+const _gallerySelectionBlue = Color(0xFF2499FF);
+
 enum _CaseSurface {
   front(null),
   left(Alignment.centerLeft),
@@ -143,9 +145,10 @@ class _GalleryCaseFace {
     double coverSize,
     ColorScheme scheme, {
     bool shelfLighting = false,
-    bool nativeFavorite = false,
+    bool foreground = false,
   }) {
     final alignment = surface.textureAlignment;
+    final playing = foreground ? null : album.playing;
     final artwork = SongArtwork(
       artworkPath: album.artworkPath,
       decodeWidth: coverSize,
@@ -153,7 +156,7 @@ class _GalleryCaseFace {
     final Widget texture;
     if (surface == _CaseSurface.front) {
       texture =
-          !album.favorite || (nativeFavorite && NativeGlassSurface.isSupported)
+          !album.favorite || foreground
               ? artwork
               : Stack(
                 fit: StackFit.expand,
@@ -162,31 +165,15 @@ class _GalleryCaseFace {
                   Positioned(
                     top: 10,
                     left: 10,
-                    child: DecoratedBox(
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xF0FFFFFF), Color(0xADCED9E7)],
-                        ),
-                        border: Border.fromBorderSide(
-                          BorderSide(color: Color(0xBFFFFFFF)),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x260F2238),
-                            blurRadius: 5,
-                            offset: Offset(0, 2),
+                    child: _galleryFavoriteBadge(
+                      const SizedBox.square(
+                        dimension: 26,
+                        child: Center(
+                          child: SmPlayerFavoriteIcon(
+                            favorite: true,
+                            size: 16,
+                            animate: false,
                           ),
-                        ],
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(5),
-                        child: SmPlayerFavoriteIcon(
-                          favorite: true,
-                          size: 16,
-                          animate: false,
                         ),
                       ),
                     ),
@@ -227,7 +214,27 @@ class _GalleryCaseFace {
                   children: [
                     SizedBox.square(
                       dimension: size.width * 0.80,
-                      child: artwork,
+                      child:
+                          playing == null
+                              ? artwork
+                              : Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  artwork,
+                                  ColoredBox(
+                                    color: Colors.black54,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: SizedBox.square(
+                                        dimension: 22,
+                                        child: SmPlayerPlayingWaveBars(
+                                          playing: playing,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                     ),
                     SizedBox(height: size.width * 0.38),
                     Expanded(
@@ -293,13 +300,142 @@ class _GalleryCaseFace {
 Offset _galleryFloatOffset(double phase, double amplitude) =>
     Offset(0, -math.sin(phase * 2 * math.pi) * amplitude);
 
-Iterable<Widget> _nativeGalleryFavorites(
+Iterable<Widget> _buildGalleryCaseLayers({
+  required _GalleryCaseFace face,
+  required GalleryAlbum album,
+  required double coverSize,
+  required ColorScheme scheme,
+  required Animation<double> phase,
+  required double amplitude,
+  required bool foreground,
+  required Map<_CaseSurface, Widget> foregroundTextures,
+}) sync* {
+  final texture =
+      foreground
+          ? foregroundTextures.putIfAbsent(
+            face.surface,
+            () => RepaintBoundary(
+              child: face.buildTexture(
+                album,
+                coverSize,
+                scheme,
+                foreground: true,
+              ),
+            ),
+          )
+          : face.buildTexture(album, coverSize, scheme);
+  yield face.build(album.key, phase, amplitude, IgnorePointer(child: texture));
+
+  yield* _caseSelectionLayers(
+    face: face,
+    album: album,
+    foreground: foreground,
+    phase: phase,
+    amplitude: amplitude,
+  );
+}
+
+Iterable<Widget> _caseSelectionLayers({
+  required _GalleryCaseFace face,
+  required GalleryAlbum album,
+  required bool foreground,
+  Animation<double> phase = const AlwaysStoppedAnimation<double>(0),
+  double amplitude = 0,
+}) sync* {
+  final selection = album.selection;
+  if (selection == null) return;
+  if (selection.checked != false &&
+      (face.surface == _CaseSurface.front || face.surface.isSpine)) {
+    final bounds = face.outline.getBounds().inflate(3);
+    yield Positioned.fromRect(
+      rect: bounds,
+      child: _floatingCoverLayer(
+        phase,
+        amplitude,
+        IgnorePointer(
+          child: CustomPaint(
+            painter: _GallerySelectionOutline(
+              face.outline.shift(-bounds.topLeft),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  final showsCheckbox =
+      foreground ? face.surface == _CaseSurface.front : face.surface.isSpine;
+  if (!showsCheckbox) return;
+  final center = MatrixUtils.transformPoint(
+    face.transform,
+    foreground
+        ? Offset(face.size.width - 19, 19)
+        : Offset(face.size.width / 2, 15),
+  );
+  yield Positioned.fromRect(
+    key: ValueKey(('gallery-selection', album.key)),
+    rect: Rect.fromCenter(center: center, width: 30, height: 30),
+    child: _floatingCoverLayer(
+      phase,
+      amplitude,
+      Semantics(
+        label: album.trackTitle,
+        child: Checkbox(
+          shape: const CircleBorder(),
+          side: const BorderSide(color: Colors.white, width: 1.4),
+          fillColor: WidgetStateProperty.resolveWith(
+            (states) =>
+                states.contains(WidgetState.selected)
+                    ? _gallerySelectionBlue
+                    : Colors.black54,
+          ),
+          checkColor: Colors.white,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          tristate: true,
+          value: selection.checked,
+          onChanged: (_) => selection.onToggle(),
+        ),
+      ),
+    ),
+  );
+}
+
+class _GallerySelectionOutline extends CustomPainter {
+  const _GallerySelectionOutline(this.outline);
+
+  final Path outline;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke =
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..color = const Color(0xFF102D48)
+          ..strokeWidth = 5;
+    canvas.drawPath(outline, stroke);
+    stroke
+      ..color = _gallerySelectionBlue
+      ..strokeWidth = 3;
+    canvas.drawPath(outline, stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GallerySelectionOutline oldDelegate) =>
+      oldDelegate.outline != outline;
+}
+
+Iterable<Widget> _galleryFavorites(
   GalleryAlbum album,
   List<_GalleryCaseFace> faces,
   Animation<double> phase,
   double amplitude,
+  ValueListenable<bool> hovered,
+  SmPlayerI18n i18n,
 ) sync* {
-  if (!album.favorite || !NativeGlassSurface.isSupported) return;
+  final onToggle = album.onToggleFavorite;
+  if (!album.favorite && onToggle == null) return;
+
   for (final face in faces) {
     if (face.surface != _CaseSurface.front) continue;
     final center = MatrixUtils.transformPoint(
@@ -307,28 +443,83 @@ Iterable<Widget> _nativeGalleryFavorites(
       const Offset(23, 23),
     );
     yield Positioned.fromRect(
-      rect: Rect.fromCenter(center: center, width: 26, height: 26),
+      rect: Rect.fromCenter(center: center, width: 32, height: 32),
       child: _floatingCoverLayer(
         phase,
         amplitude,
-        const IgnorePointer(
-          child: ClipOval(
-            child: NativeGlassSurface(
-              borderRadius: 13,
-              brightness: Brightness.light,
-              child: Center(
-                child: SmPlayerFavoriteIcon(
-                  favorite: true,
-                  size: 16,
-                  animate: false,
+        ValueListenableBuilder(
+          valueListenable: hovered,
+          builder: (context, isHovered, _) {
+            final interactive = isHovered && onToggle != null;
+            if (!interactive && !album.favorite) {
+              return const SizedBox.shrink();
+            }
+
+            final icon = SmPlayerFavoriteIcon(
+              favorite: album.favorite,
+              color: Colors.black87,
+              size: 16,
+            );
+            return Center(
+              child: SizedBox.square(
+                dimension: interactive ? 32 : 26,
+                child: _galleryFavoriteBadge(
+                  interactive
+                      ? IconButton(
+                        tooltip: i18n.t(
+                          album.favorite
+                              ? 'context.removeFavorite'
+                              : 'context.addFavorite',
+                        ),
+                        onPressed: onToggle,
+                        padding: EdgeInsets.zero,
+                        style: IconButton.styleFrom(
+                          shape: const CircleBorder(),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: icon,
+                      )
+                      : IgnorePointer(child: Center(child: icon)),
+                  nativeGlass: true,
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
+}
+
+Widget _galleryFavoriteBadge(Widget child, {bool nativeGlass = false}) {
+  if (nativeGlass && NativeGlassSurface.isSupported) {
+    return ClipOval(
+      child: NativeGlassSurface(
+        borderRadius: 16,
+        brightness: Brightness.light,
+        child: child,
+      ),
+    );
+  }
+  return DecoratedBox(
+    decoration: const BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xF0FFFFFF), Color(0xADCED9E7)],
+      ),
+      border: Border.fromBorderSide(BorderSide(color: Color(0xBFFFFFFF))),
+      boxShadow: [
+        BoxShadow(
+          color: Color(0x260F2238),
+          blurRadius: 5,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+    child: child,
+  );
 }
 
 Widget _floatingCoverLayer(
@@ -349,21 +540,24 @@ Widget _floatingCoverLayer(
 }
 
 class _GalleryStageClipper extends CustomClipper<Rect> {
-  const _GalleryStageClipper(this.verticalOverflow);
+  _GalleryStageClipper(this.verticalOverflow, this.throwOffset)
+    : super(reclip: throwOffset);
 
   final double verticalOverflow;
+  final Animation<double> throwOffset;
 
   @override
   Rect getClip(Size size) => Rect.fromLTRB(
     0,
-    -verticalOverflow,
+    -verticalOverflow + math.min(0.0, throwOffset.value),
     size.width,
     size.height + verticalOverflow,
   );
 
   @override
   bool shouldReclip(_GalleryStageClipper oldClipper) =>
-      oldClipper.verticalOverflow != verticalOverflow;
+      oldClipper.verticalOverflow != verticalOverflow ||
+      oldClipper.throwOffset != throwOffset;
 }
 
 class _GalleryCaseShadow extends CustomPainter {
@@ -439,4 +633,48 @@ class _CaseSpineLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+const _galleryPageFraction = 0.30;
+
+class _GalleryScrollPhysics extends PageScrollPhysics {
+  const _GalleryScrollPhysics({super.parent});
+
+  @override
+  _GalleryScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _GalleryScrollPhysics(parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    if (velocity.abs() < 450 ||
+        position.outOfRange ||
+        (velocity < 0 && position.extentBefore == 0) ||
+        (velocity > 0 && position.extentAfter == 0)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    final extent = position.viewportDimension * _galleryPageFraction;
+    final projected = position.pixels + velocity * 0.32;
+    final page = ((projected - position.minScrollExtent) / extent).round();
+    final target =
+        (position.minScrollExtent + page * extent)
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble();
+    if (target == position.pixels) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    return ScrollSpringSimulation(
+      spring,
+      position.pixels,
+      target,
+      velocity,
+      tolerance: toleranceFor(position),
+    );
+  }
+
+  @override
+  SpringDescription get spring =>
+      SpringDescription.withDampingRatio(mass: 0.5, stiffness: 75, ratio: 1);
 }

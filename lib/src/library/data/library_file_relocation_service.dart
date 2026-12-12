@@ -4,6 +4,14 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../remote/music_share_models.dart';
 import 'library_database_service.dart';
 
+bool isValidSongFileBaseName(String name) =>
+    name.isNotEmpty &&
+    name != '.' &&
+    name != '..' &&
+    !name.endsWith('.') &&
+    !name.endsWith(' ') &&
+    !RegExp(r'[<>:"/\\|?*\x00-\x1f]').hasMatch(name);
+
 class SongFileRelocation {
   const SongFileRelocation({
     required this.songId,
@@ -25,7 +33,7 @@ class LibraryFileRelocationService {
     int songId,
     String source,
     String target,
-    int folderId,
+    int? folderId,
     String root,
   ) async {
     final paths = <(String, String)>[(source, target)];
@@ -49,11 +57,12 @@ class LibraryFileRelocationService {
             folders
                 .where((row) => row['Path'] == p.dirname(source))
                 .firstOrNull;
+        final oldFolderId = oldFolder == null ? 0 : oldFolder['Id'] as int;
         final result = SongFileRelocation(
           songId: songId,
           paths: paths,
-          oldFolderId: oldFolder == null ? 0 : oldFolder['Id'] as int,
-          newFolderId: folderId,
+          oldFolderId: oldFolderId,
+          newFolderId: folderId ?? oldFolderId,
         );
         await _apply(db, result, undo: false);
         return result;

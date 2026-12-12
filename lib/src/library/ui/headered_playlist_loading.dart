@@ -40,30 +40,32 @@ class HeaderedPlaylistLoadingState extends StatelessWidget {
                       collapseProgress: 0,
                       windowDragCallbacks: null,
                       loading: true,
-                      commandBar: Wrap(
-                        alignment:
-                            compact
-                                ? WrapAlignment.center
-                                : WrapAlignment.start,
-                        spacing: 10,
-                        runSpacing: 8,
-                        children: const [
-                          SmPlayerSkeletonBlock(
-                            width: 108,
-                            height: 40,
-                            radius: 8,
-                          ),
-                          SmPlayerSkeletonBlock(
-                            width: 88,
-                            height: 40,
-                            radius: 8,
-                          ),
-                          SmPlayerSkeletonBlock(
-                            width: 40,
-                            height: 40,
-                            radius: 8,
-                          ),
-                        ],
+                      commandBar: SmPlayerSkeletonShimmer(
+                        child: Wrap(
+                          alignment:
+                              compact
+                                  ? WrapAlignment.center
+                                  : WrapAlignment.start,
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: const [
+                            SmPlayerSkeletonBlock(
+                              width: 108,
+                              height: 40,
+                              radius: 8,
+                            ),
+                            SmPlayerSkeletonBlock(
+                              width: 88,
+                              height: 40,
+                              radius: 8,
+                            ),
+                            SmPlayerSkeletonBlock(
+                              width: 40,
+                              height: 40,
+                              radius: 8,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

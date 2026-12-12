@@ -36,7 +36,7 @@ extension _SearchPageContent on _SearchPageState {
                   ),
                 ),
           )
-          : const SmPlayerLoadingState(shimmer: true);
+          : const SmPlayerLoadingState();
     final root =
         selectedSource == 'local'
             ? contextValue.requireValue.rootPath
@@ -133,7 +133,7 @@ extension _SearchPageContent on _SearchPageState {
                       message: i18n.t('search.enterKeyword'),
                     ),
                   )
-                  : const SmPlayerLoadingState(shimmer: true),
+                  : const SmPlayerLoadingState(),
         );
       },
       error: (_, _) {
@@ -601,31 +601,16 @@ extension _SearchPageContent on _SearchPageState {
                 ),
                 if (_musicDialog case final dialog?)
                   MusicDialog(
+                    onPlaySong: (songId) => playMusicDialogSong(ref, songId),
                     song: dialog.song,
                     initialMode: dialog.mode,
                     initialLyricsMatch: _musicDialogLyricsMatch,
                     currentTrackId: mediaState.trackId,
                     isPlaying: mediaState.isPlaying,
-                    queueSongIds: dialog.queueSongIds,
                     onPlay:
                         ref
                             .read(mediaControlControllerProvider)
                             .onTogglePlayPause,
-                    onPlayTrack: (trackId, queueSongIds) {
-                      final songsById = {
-                        for (final song
-                            in ref
-                                .read(libraryContentDataProvider)
-                                .value!
-                                .songs)
-                          song.id: song,
-                      };
-                      _playTrack(
-                        songsById[trackId]!,
-                        queueSongIds.indexOf(trackId),
-                        queueSongIds,
-                      );
-                    },
                     onReveal: _revealSongPath,
                     onClose: () {
                       _updateSearchPageState(() {

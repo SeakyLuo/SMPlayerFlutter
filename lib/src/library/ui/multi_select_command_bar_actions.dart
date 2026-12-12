@@ -38,10 +38,7 @@ bool _hasAddToTargets({
     if (playlist.name == (excludePlaylistName ?? currentPlaylistName)) {
       return false;
     }
-    if (songIds.length != 1) {
-      return true;
-    }
-    return !playlist.songIds.contains(songIds.first);
+    return songIds.isEmpty || playlist.hasMissingSongs(songIds);
   });
 }
 
@@ -370,7 +367,8 @@ class _MultiSelectAddToActionState extends State<_MultiSelectAddToAction> {
                         ? MenuFlyoutAnchorAlignment.start
                         : MenuFlyoutAnchorAlignment.end,
                 avoidPlayerBar: false,
-                items: addToItem.submenu,
+                items: const [],
+                loadItems: () => loadAddToMenuItems(buttonContext, addToItem),
               );
             },
           ),

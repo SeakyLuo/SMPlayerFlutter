@@ -7,66 +7,119 @@ const _heartbeatRegularInterval = Duration(seconds: 30);
 const _heartbeatOfflineInterval = Duration(seconds: 10);
 
 extension MusicShareConnections on MusicShareController {
-  Future<void> checkConnections() async {
-    if (_checking || _disposed) return;
+  Future<void> checkConnections() {
+    if (_disposed) return Future.value();
+    return _connectionCheck ??= _checkConnections().whenComplete(() {
+      _connectionCheck = null;
+      if (!_disposed) _scheduleConnectionCheck();
+    });
+  }
+
+  Future<void> _checkConnections() async {
     _connectionTimer?.cancel();
-    _checking = true;
-    try {
-      final targets =
-          peers
-              .where(
-                (peer) =>
-                    peer.status == MusicPeerStatus.online &&
-                        !_events.containsKey(peer.id) ||
-                    (autoConnect &&
-                        peer.id == lastConnectedPeerId &&
-                        peer.status != MusicPeerStatus.unauthorized &&
-                        !_events.containsKey(peer.id)),
-              )
-              .toList();
-      final failed = <MusicPeer>[];
-      await Future.wait(
-        targets.map((peer) async {
-          try {
-            await syncPeer(peer, heartbeat: true);
-          } catch (_) {
-            if (peer.status != MusicPeerStatus.unauthorized &&
-                (_heartbeatFailures[peer.id] ?? 0) > 0) {
-              failed.add(peer);
-            }
-            // Background checks update connection state; user actions show a toast.
+    final targets =
+        peers
+            .where(
+              (peer) =>
+                  peer.status == MusicPeerStatus.online &&
+                      !_events.containsKey(peer.id) ||
+                  (autoConnect &&
+                      (peer.id == lastConnectedPeerId ||
+                          peer.id == selectedSource) &&
+                      peer.status != MusicPeerStatus.unauthorized &&
+                      !_events.containsKey(peer.id)),
+            )
+            .toList();
+    final failed = <MusicPeer>[];
+    await Future.wait(
+      targets.map((peer) async {
+        try {
+          await syncPeer(peer, heartbeat: true);
+        } catch (_) {
+          if (peer.status != MusicPeerStatus.unauthorized &&
+              (_heartbeatFailures[peer.id] ?? 0) > 0) {
+            failed.add(peer);
           }
-        }),
+          // Background checks update connection state; user actions show a toast.
+        }
+      }),
+    );
+    if (failed.isEmpty) return;
+    final addresses = {for (final peer in failed) peer.id: peer.address};
+    try {
+      await discover();
+    } on SocketException catch (error, stack) {
+      SystemLog.error(
+        'Remote discovery failed during reconnection',
+        error,
+        stack,
       );
-      if (failed.isEmpty) return;
-      final addresses = {for (final peer in failed) peer.id: peer.address};
-      try {
-        await discover();
-      } on SocketException catch (error, stack) {
-        SystemLog.error(
-          'Remote discovery failed during reconnection',
-          error,
-          stack,
-        );
-        // UDP discovery may be unavailable; saved HTTPS addresses still work.
-        return;
-      }
-      await Future.wait(
-        failed.where((peer) => peer.address != addresses[peer.id]).map((
-          peer,
-        ) async {
+    }
+    await Future.wait(
+      failed.map((peer) async {
+        if (peer.address != addresses[peer.id]) {
           try {
             await syncPeer(peer);
+            return;
           } catch (_) {
-            // A newly discovered address can also become unreachable.
+            // A discovery reply does not guarantee the host is reachable.
           }
-        }),
-      );
+        }
+        if (peer.status != MusicPeerStatus.unauthorized &&
+            Uri.parse(peer.address).scheme != musicShareRelayScheme &&
+            activeMusicShareRelayClients?.signedIn == true) {
+          await _tryRelayAfterLocalFailure(peer);
+        }
+      }),
+    );
+  }
+
+  Future<void> _tryRelayAfterLocalFailure(MusicPeer peer) async {
+    final relay = Uri(scheme: musicShareRelayScheme, host: peer.id).toString();
+    final previousAddress = peer.address;
+    final transport = MusicShareTransport(
+      relay,
+      fingerprint: peer.fingerprint,
+      token: peer.token,
+    );
+    try {
+      await transport.json('/status');
+    } catch (_) {
+      return;
     } finally {
-      _checking = false;
-      if (!_disposed) _scheduleConnectionCheck();
+      transport.close();
+    }
+    if (_disposed ||
+        !peers.contains(peer) ||
+        peer.address != previousAddress ||
+        peer.status == MusicPeerStatus.unauthorized) {
+      return;
+    }
+    peer.address = relay;
+    try {
+      await save();
+      await syncPeer(peer);
+    } catch (error, stack) {
+      SystemLog.error('Remote relay recovery failed', error, stack);
     }
   }
+
+  Future<void> reconnectAfterNetworkChange() async {
+    await ready;
+    if (_disposed) return;
+    for (final peer in peers) {
+      if (peer.status != MusicPeerStatus.unauthorized &&
+          (peer.id == selectedSource || peer.id == lastConnectedPeerId)) {
+        _disconnectEvents(peer.id);
+        _requestRecoveryPeers.add(peer.id);
+        _heartbeatSilence.putIfAbsent(peer.id, () => Stopwatch()..start());
+      }
+    }
+    await checkConnections();
+  }
+
+  void recoverRemoteRequest(MusicPeer peer, Object error, StackTrace stack) =>
+      _requestConnectionRecovery(peer, error, stack);
 
   void _requestConnectionRecovery(
     MusicPeer peer,
@@ -74,7 +127,7 @@ extension MusicShareConnections on MusicShareController {
     StackTrace stack,
   ) {
     if (_disposed ||
-        _checking ||
+        _connectionCheck != null ||
         !isMusicShareNetworkFailure(error) ||
         peer.status == MusicPeerStatus.unauthorized ||
         !peers.contains(peer)) {
@@ -85,6 +138,7 @@ extension MusicShareConnections on MusicShareController {
       return;
     }
     if (!_requestRecoveryPeers.add(peer.id)) return;
+    _disconnectEvents(peer.id);
     _heartbeatSilence.putIfAbsent(peer.id, () => Stopwatch()..start());
     SystemLog.error(
       'Remote operation failed; checking connection immediately: '
@@ -223,6 +277,7 @@ extension MusicShareConnections on MusicShareController {
         _notify();
       }
       peer.status = MusicPeerStatus.online;
+      if (recovering || failedHeartbeats > 0) onCatalogChanged(peer.id);
       if (notifiedStatus != peer.status) {
         notifiedStatus = peer.status;
         SystemLog.info(

@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'library_scope_access.dart';
 import 'package:path/path.dart' as p;
 import '../data/library_repository.dart';
@@ -49,7 +50,7 @@ import 'library_page_actions.dart'
         runLibraryStorageAction,
         requestDeleteSongFromDisk,
         setSongsFavoriteWithUndo,
-        showPlayNextUndoNotification;
+        playSongNextWithUndo;
 import 'local_folder_model.dart';
 import 'library_root_picker.dart';
 import 'library_page_data_cache.dart';
@@ -59,7 +60,6 @@ import 'local_move_to_folder_menu.dart';
 import 'local_page_model.dart';
 import 'scan_progress_overlay.dart';
 import 'folder_update_result_dialog.dart';
-import 'local_page_quick_jump.dart';
 import 'local_page_shell.dart';
 import 'local_title_grid.dart';
 import 'music_dialog.dart';
@@ -164,6 +164,8 @@ class _LocalPageState extends ConsumerState<LocalPage> {
   FolderNode? _refreshingFolder;
   Completer<void>? _refreshFolderCompletion;
   var _refreshFolderRunning = false;
+  var _shuffleRunning = false;
+  var _directoryPlayRevision = 0;
   var _refreshFolderBackgrounded = false;
   var _refreshFolderCollapsing = false;
   var _refreshOverlayCollapseAlignment = Alignment.topRight;

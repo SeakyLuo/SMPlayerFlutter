@@ -43,6 +43,25 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
 
   bool _isCurrentAudioLoad(int serial) => mounted && serial == _audioLoadSerial;
 
+  bool _hasRelocatedLocalAudio(LibrarySong song) =>
+      _loadedAudioTrackId == song.id &&
+      _loadedAudioPath != song.path &&
+      !isRemoteMusicPath(song.path);
+
+  bool _reloadRelocatedMacTrack(MediaControlState state) {
+    if (!Platform.isMacOS || state.track.id != _loadedAudioTrackId) {
+      return false;
+    }
+    final song = _resolvePlayerSong(
+      state,
+      ref.read(libraryContentDataProvider).valueOrNull,
+    );
+    if (song == null || !_hasRelocatedLocalAudio(song)) return false;
+    _stopPlaybackStallTimer();
+    unawaited(_loadAudioSong(song, state));
+    return true;
+  }
+
   bool _skipStaleAudioLoad(int serial, String stage) {
     if (_isCurrentAudioLoad(serial)) return false;
     SystemLog.info(
@@ -54,6 +73,7 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
 
   Future<void> _loadAudioSong(LibrarySong song, MediaControlState state) async {
     final notifyOnFailure = !_restoringPlaybackTrack && state.isPlaying;
+    final reloadingMovedFile = _hasRelocatedLocalAudio(song);
     final loadTimer = Stopwatch()..start();
     final loadSerial = ++_audioLoadSerial;
     SystemLog.info(
@@ -71,6 +91,10 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
     try {
       final Uri uri;
       if (isRemoteMusicPath(song.path)) {
+        if (_playbackNetworkRecovery case final recovery?) {
+          await recovery;
+          if (_skipStaleAudioLoad(loadSerial, stage)) return;
+        }
         uri = await activeMusicShareAccess!.audioUri(song.path);
       } else {
         await verifyAudioFileReadable(song.path);
@@ -81,11 +105,21 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
       final duration = await _runAudioSourceOperation('load', () async {
         if (_skipStaleAudioLoad(loadSerial, stage)) return null;
         // Pause the outgoing source so a superseded load cannot autoplay.
-        stage = 'pauseOutgoingSource';
-        await _audioPlayer.pause();
-        if (_skipStaleAudioLoad(loadSerial, stage)) return null;
+        if (!reloadingMovedFile || !state.isPlaying) {
+          stage = 'pauseOutgoingSource';
+          await _audioPlayer.pause();
+          if (_skipStaleAudioLoad(loadSerial, stage)) return null;
+        }
         stage = 'setAudioSource';
-        return _audioPlayer.setAudioSource(AudioSource.uri(uri));
+        return _audioPlayer.setAudioSource(
+          AudioSource.uri(uri),
+          initialPosition:
+              reloadingMovedFile
+                  ? Duration(
+                    milliseconds: (state.progressSeconds * 1000).round(),
+                  )
+                  : null,
+        );
       });
       if (_skipStaleAudioLoad(loadSerial, 'beforeApplyingLoadedSource')) return;
       _loadedAudioTrackId = song.id;

@@ -1,3 +1,4 @@
+import 'vinyl_swipe_target.dart';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
@@ -19,26 +20,34 @@ class ImmersiveModeStage extends StatelessWidget {
     super.key,
     required this.song,
     required this.songInfoKey,
+    required this.onRecordSwipe,
     required this.lyricsKey,
     required this.artworkPath,
+    required this.coverColor,
     required this.mediaControlState,
     required this.i18n,
     required this.refreshRevision,
     required this.lyricsRequestMode,
     required this.onSeekAndPlay,
+    required this.onOpenArtist,
+    required this.onOpenAlbum,
     required this.compact,
     required this.entranceAnimation,
   });
 
   final LibrarySong? song;
   final Key songInfoKey;
+  final ResolveVinylSwipe onRecordSwipe;
   final Key lyricsKey;
   final String artworkPath;
+  final Color coverColor;
   final MediaControlState mediaControlState;
   final SmPlayerI18n i18n;
   final int refreshRevision;
   final LyricsRequestMode lyricsRequestMode;
   final ValueChanged<double> onSeekAndPlay;
+  final VoidCallback? onOpenArtist;
+  final VoidCallback? onOpenAlbum;
   final bool compact;
   final Animation<double> entranceAnimation;
 
@@ -51,26 +60,34 @@ class ImmersiveModeStage extends StatelessWidget {
       return _CompactImmersiveModeStage(
         song: song,
         songInfoKey: songInfoKey,
+        onRecordSwipe: onRecordSwipe,
         lyricsKey: lyricsKey,
         artworkPath: artworkPath,
+        coverColor: coverColor,
         mediaControlState: mediaControlState,
         i18n: i18n,
         refreshRevision: refreshRevision,
         lyricsRequestMode: lyricsRequestMode,
         onSeekAndPlay: onSeekAndPlay,
+        onOpenArtist: onOpenArtist,
+        onOpenAlbum: onOpenAlbum,
         entranceAnimation: entranceAnimation,
       );
     }
     return _WideImmersiveModeStage(
       song: song,
       songInfoKey: songInfoKey,
+      onRecordSwipe: onRecordSwipe,
       lyricsKey: lyricsKey,
       artworkPath: artworkPath,
+      coverColor: coverColor,
       mediaControlState: mediaControlState,
       i18n: i18n,
       refreshRevision: refreshRevision,
       lyricsRequestMode: lyricsRequestMode,
       onSeekAndPlay: onSeekAndPlay,
+      onOpenArtist: onOpenArtist,
+      onOpenAlbum: onOpenAlbum,
       entranceAnimation: entranceAnimation,
     );
   }
@@ -134,25 +151,33 @@ class _WideImmersiveModeStage extends StatelessWidget {
   const _WideImmersiveModeStage({
     required this.song,
     required this.songInfoKey,
+    required this.onRecordSwipe,
     required this.lyricsKey,
     required this.artworkPath,
+    required this.coverColor,
     required this.mediaControlState,
     required this.i18n,
     required this.refreshRevision,
     required this.lyricsRequestMode,
     required this.onSeekAndPlay,
+    required this.onOpenArtist,
+    required this.onOpenAlbum,
     required this.entranceAnimation,
   });
 
   final LibrarySong? song;
   final Key songInfoKey;
+  final ResolveVinylSwipe onRecordSwipe;
   final Key lyricsKey;
   final String artworkPath;
+  final Color coverColor;
   final MediaControlState mediaControlState;
   final SmPlayerI18n i18n;
   final int refreshRevision;
   final LyricsRequestMode lyricsRequestMode;
   final ValueChanged<double> onSeekAndPlay;
+  final VoidCallback? onOpenArtist;
+  final VoidCallback? onOpenAlbum;
   final Animation<double> entranceAnimation;
 
   @override
@@ -218,9 +243,15 @@ class _WideImmersiveModeStage extends StatelessWidget {
                               width: artworkSize,
                               child: ImmersiveModeSongInfo(
                                 key: songInfoKey,
+                                onRecordSwipe: onRecordSwipe,
                                 song: song,
+                                onOpenArtist: onOpenArtist,
+                                onOpenAlbum: onOpenAlbum,
                                 artworkPath: artworkPath,
+                                coverColor: coverColor,
                                 artworkSize: artworkSize,
+                                vinyl: true,
+                                playing: mediaControlState.isPlaying,
                                 compact: false,
                               ),
                             ),
@@ -279,25 +310,33 @@ class _CompactImmersiveModeStage extends StatelessWidget {
   const _CompactImmersiveModeStage({
     required this.song,
     required this.songInfoKey,
+    required this.onRecordSwipe,
     required this.lyricsKey,
     required this.artworkPath,
+    required this.coverColor,
     required this.mediaControlState,
     required this.i18n,
     required this.refreshRevision,
     required this.lyricsRequestMode,
     required this.onSeekAndPlay,
+    required this.onOpenArtist,
+    required this.onOpenAlbum,
     required this.entranceAnimation,
   });
 
   final LibrarySong? song;
   final Key songInfoKey;
+  final ResolveVinylSwipe onRecordSwipe;
   final Key lyricsKey;
   final String artworkPath;
+  final Color coverColor;
   final MediaControlState mediaControlState;
   final SmPlayerI18n i18n;
   final int refreshRevision;
   final LyricsRequestMode lyricsRequestMode;
   final ValueChanged<double> onSeekAndPlay;
+  final VoidCallback? onOpenArtist;
+  final VoidCallback? onOpenAlbum;
   final Animation<double> entranceAnimation;
 
   @override
@@ -333,9 +372,15 @@ class _CompactImmersiveModeStage extends StatelessWidget {
                       width: artworkSize,
                       child: ImmersiveModeSongInfo(
                         key: songInfoKey,
+                        onRecordSwipe: onRecordSwipe,
                         song: song,
+                        onOpenArtist: onOpenArtist,
+                        onOpenAlbum: onOpenAlbum,
                         artworkPath: artworkPath,
+                        coverColor: coverColor,
                         artworkSize: artworkSize,
+                        vinyl: true,
+                        playing: mediaControlState.isPlaying,
                         compact: true,
                       ),
                     ),

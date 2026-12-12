@@ -11,6 +11,7 @@ import 'package:smplayer_flutter/src/app/text_icon_button.dart';
 import 'package:smplayer_flutter/src/app/notification_diagnostics.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/ui/command_bar_colors.dart';
+import '../remote/music_share_models.dart';
 
 const undoableNotificationDuration = Duration(seconds: 5);
 const appNotificationDuration = Duration(seconds: 2);
@@ -179,6 +180,48 @@ void hideAppNotification() {
   _currentNotification?.close(AppNotificationClosedReason.hide);
 }
 
+VoidCallback showAppLoadingNotification(
+  String message, {
+  Duration delay = Duration.zero,
+}) {
+  _AppNotificationController? notification;
+  void show() {
+    if (_currentNotification?.runningActionIndex.value != null) return;
+    _showAppOverlayNotification(
+      message: message,
+      duration: appNotificationDuration,
+      autoDismiss: false,
+    );
+    notification = _currentNotification;
+  }
+
+  if (delay == Duration.zero) {
+    show();
+    return () => notification?.close(AppNotificationClosedReason.hide);
+  }
+
+  final timer = Timer(delay, show);
+  return () {
+    timer.cancel();
+    notification?.close(AppNotificationClosedReason.hide);
+  };
+}
+
+Future<T> withAppLoadingNotification<T>(
+  String message,
+  Future<T> Function() action,
+) async {
+  final dismissLoading = showAppLoadingNotification(
+    message,
+    delay: const Duration(milliseconds: 150),
+  );
+  try {
+    return await action();
+  } finally {
+    dismissLoading();
+  }
+}
+
 Future<AppNotificationClosedReason> _showAppOverlayNotification({
   required String message,
   required Duration duration,
@@ -309,15 +352,28 @@ class _AppNotificationHostState extends State<AppNotificationHost>
       onAction: (actionIndex) async {
         final action = presentation.actions[actionIndex];
         controller.setRunning(actionIndex);
+        Object? failure;
         try {
           await SchedulerBinding.instance.endOfFrame;
           await Future<void>.sync(action.onPressed);
+        } catch (error) {
+          failure = error;
         } finally {
           if (action.closeOnPressed) {
             controller.close(AppNotificationClosedReason.action);
           } else {
             controller.finishAction();
           }
+        }
+        if (failure != null && context.mounted) {
+          showAppNotification(
+            context: context,
+            message: context.smPlayerI18n.t(
+              failure is MusicShareException
+                  ? failure.messageKey
+                  : 'song.updateFailed',
+            ),
+          );
         }
       },
     );

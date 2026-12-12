@@ -177,6 +177,7 @@ class _AlbumsAppBarActionsState extends State<_AlbumsAppBarActions> {
                       autofocus: true,
                       height: 36,
                       appBar: true,
+                      centerTextVertically: Platform.isIOS,
                       onChanged: widget.onSearchChanged,
                       onFocusChanged: widget.onSearchFocusChanged,
                       onSubmitted: widget.onSearchSubmitted,

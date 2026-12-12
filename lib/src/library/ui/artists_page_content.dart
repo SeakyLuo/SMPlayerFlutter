@@ -613,14 +613,13 @@ extension _ArtistsPageContent on _ArtistsPageState {
             ),
             if (_musicDialog case final dialog?)
               MusicDialog(
+                onPlaySong: (songId) => playMusicDialogSong(ref, songId),
                 song: dialog.song,
                 initialMode: dialog.mode,
                 currentTrackId: mediaState.trackId,
                 isPlaying: mediaState.isPlaying,
-                queueSongIds: dialog.queueSongIds,
                 onPlay:
                     ref.read(mediaControlControllerProvider).onTogglePlayPause,
-                onPlayTrack: _playTrackInQueue,
                 onReveal: (path) {
                   unawaited(revealItemInFolder(path));
                 },

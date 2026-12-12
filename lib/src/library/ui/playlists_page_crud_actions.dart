@@ -27,13 +27,15 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
         return;
       }
 
-      final playlist = await ref
-          .read(libraryRepositoryProvider)
-          .createPlaylist(
-            name,
-            songIds,
-            LibrarySource.fromDevice(activeMusicShareAccess!.selectedSource),
-          );
+      if (!context.mounted) return;
+      final source = LibrarySource.fromDevice(
+        activeMusicShareAccess!.selectedSource,
+      );
+      final repository = ref.read(libraryRepositoryProvider);
+      final playlist = await withAppLoadingNotification(
+        i18n.t('nowPlaying.loading'),
+        () => repository.createPlaylist(name, songIds, source),
+      );
       _addLocalPlaylist(playlist);
       if (context.mounted) {
         showPlaylistCreatedNotification(
@@ -96,7 +98,10 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
     String name,
   ) async {
     try {
-      await _persistPlaylistRename(playlist.id, name);
+      await withAppLoadingNotification(
+        context.smPlayerI18n.t('nowPlaying.loading'),
+        () => _persistPlaylistRename(playlist.id, name),
+      );
       if (mounted) _patchLocalPlaylist(_copyPlaylistWithName(playlist, name));
     } catch (error) {
       if (context.mounted) {
@@ -126,9 +131,12 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
         await setSongsFavorite(ref, songIds, true);
         return;
       }
-      await ref
-          .read(libraryRepositoryProvider)
-          .addSongsToPlaylist(playlistId, songIds);
+      await withAppLoadingNotification(
+        context.smPlayerI18n.t('nowPlaying.loading'),
+        () => ref
+            .read(libraryRepositoryProvider)
+            .addSongsToPlaylist(playlistId, songIds),
+      );
       final playlist = snapshot.playlists.firstWhere(
         (playlist) => playlist.id == playlistId,
       );
@@ -180,7 +188,10 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
       final container = ProviderScope.containerOf(context, listen: false);
       final repository = container.read(libraryRepositoryProvider);
       final originalOrder = container.read(libraryPlaylistOrderProvider);
-      await repository.deletePlaylist(playlist.id);
+      await withAppLoadingNotification(
+        i18n.t('nowPlaying.loading'),
+        () => repository.deletePlaylist(playlist.id),
+      );
       _removeLocalPlaylist(playlist.id);
       unawaited(
         showUndoableAppNotification(
@@ -190,7 +201,10 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
           }),
           onUndo: () async {
             try {
-              await repository.restorePlaylist(playlist);
+              await withAppLoadingNotification(
+                i18n.t('nowPlaying.loading'),
+                () => repository.restorePlaylist(playlist),
+              );
               if (playlist.remotePath.isNotEmpty) return;
               final deleted = container.read(
                 libraryDeletedPlaylistIdsProvider.notifier,
@@ -289,19 +303,22 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
     LibraryContentData snapshot,
     LibraryPlaylist playlist,
   ) async {
+    final i18n = context.smPlayerI18n;
     try {
-      final duplicatedPlaylist = await ref
-          .read(libraryRepositoryProvider)
-          .createPlaylist(
-            getNextPlaylistName(playlist.name, snapshot.playlists),
-            playlist.songIds,
-            playlist.source,
-          );
+      final repository = ref.read(libraryRepositoryProvider);
+      final duplicatedPlaylist = await withAppLoadingNotification(
+        i18n.t('nowPlaying.loading'),
+        () => repository.createPlaylist(
+          getNextPlaylistName(playlist.name, snapshot.playlists),
+          playlist.songIds,
+          playlist.source,
+        ),
+      );
       _addLocalPlaylist(duplicatedPlaylist);
       if (mounted) {
         showPlaylistCreatedNotification(
           context: context,
-          i18n: context.smPlayerI18n,
+          i18n: i18n,
           playlist: duplicatedPlaylist,
         );
       }

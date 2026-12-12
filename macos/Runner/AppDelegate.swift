@@ -177,8 +177,11 @@ class AppDelegate: FlutterAppDelegate {
 final class SmPlayerMacControls {
   private var popupMenuChannel: FlutterMethodChannel?
   private var miniToolbarMonitor: Any?
+  private var miniToolbarVisible = false
   private var miniToolbarObservers: [NSObjectProtocol] = []
-  private var miniTrafficLights: [(button: NSButton, origin: NSPoint, postsFrameChanges: Bool)] = []
+  private var miniTitlebarObservers: [(view: NSView, observer: NSObjectProtocol, postsFrameChanges: Bool)] = []
+  private var miniTrafficLights: [(button: NSButton, origin: NSPoint)] = []
+  private let trafficLightKinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
 
   func register(with controller: FlutterViewController) {
     let channel = FlutterMethodChannel(
@@ -191,6 +194,11 @@ final class SmPlayerMacControls {
         result(self!.attachMiniToolbar(
           to: controller!, width: dimensions["width"]!,
           height: dimensions["height"]!, right: dimensions["right"]!))
+        return
+      }
+      if call.method == "setMiniToolbarVisible" {
+        self?.miniToolbarVisible = call.arguments as! Bool
+        result(nil)
         return
       }
       if call.method == "detachMiniToolbar" {
@@ -219,7 +227,8 @@ final class SmPlayerMacControls {
         let menu = selection.build(entries)
         let anchor = NSPoint(x: x, y: view.isFlipped ? y : view.bounds.maxY - y)
         let screenPoint = window.convertPoint(toScreen: view.convert(anchor, to: nil))
-        let origin = NSPoint(x: screenPoint.x - menu.size.width, y: screenPoint.y)
+        let menuSize = menu.size
+        let origin = NSPoint(x: screenPoint.x - menuSize.width, y: screenPoint.y + menuSize.height)
         menu.popUp(positioning: nil, at: origin, in: nil)
         result(selection.selectedAction)
       }
@@ -233,34 +242,21 @@ final class SmPlayerMacControls {
     let view = controller.view
     let window = view.window!
     let centerFromTop = 26.0
-    let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
-    miniTrafficLights = buttons.compactMap { kind in
-      window.standardWindowButton(kind).map {
-        ($0, $0.frame.origin, $0.postsFrameChangedNotifications)
-      }
-    }
     let notifications = NotificationCenter.default
-    func observeGeometry(_ name: Notification.Name, of object: AnyObject) {
+    for name in [NSWindow.didResizeNotification, NSWindow.didBecomeKeyNotification,
+                 NSWindow.didResignKeyNotification, NSWindow.didExitFullScreenNotification] {
       miniToolbarObservers.append(notifications.addObserver(
-        forName: name, object: object, queue: .main
+        forName: name, object: window, queue: .main
       ) { [weak self, weak view] _ in
-        DispatchQueue.main.async { [weak self, weak view] in
-          guard let view else { return }
-          self?.positionMiniTrafficLights(in: view, centerFromTop: centerFromTop)
-        }
+        self?.scheduleTrafficLightsLayout(in: view, centerFromTop: centerFromTop)
       })
-    }
-    observeGeometry(NSWindow.didResizeNotification, of: window)
-    for (button, _, _) in miniTrafficLights {
-      button.postsFrameChangedNotifications = true
-      observeGeometry(NSView.frameDidChangeNotification, of: button)
     }
     positionMiniTrafficLights(in: view, centerFromTop: centerFromTop)
     var trackingClick = false
     miniToolbarMonitor = NSEvent.addLocalMonitorForEvents(
       matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
-    ) { [weak controller] event in
-      guard let controller, event.window === controller.view.window else { return event }
+    ) { [weak self, weak controller] event in
+      guard let self, let controller, event.window === controller.view.window else { return event }
       let view = controller.view
       if event.type == .leftMouseDown {
         let location = view.convert(event.locationInWindow, from: nil)
@@ -269,7 +265,7 @@ final class SmPlayerMacControls {
           x: view.bounds.maxX - right - width,
           y: view.isFlipped ? top : view.bounds.maxY - top - height,
           width: width, height: height)
-        trackingClick = rect.contains(location)
+        trackingClick = miniToolbarVisible && rect.contains(location)
       }
       guard trackingClick else { return event }
       switch event.type {
@@ -291,12 +287,38 @@ final class SmPlayerMacControls {
     return centerFromTop
   }
 
+  private func scheduleTrafficLightsLayout(in view: NSView?, centerFromTop: Double) {
+    DispatchQueue.main.async { [weak self, weak view] in
+      guard let self, let view, !miniToolbarObservers.isEmpty else { return }
+      positionMiniTrafficLights(in: view, centerFromTop: centerFromTop)
+    }
+  }
+
   private func positionMiniTrafficLights(in view: NSView, centerFromTop: Double) {
+    guard let window = view.window else { return }
     let y = view.isFlipped ? centerFromTop : view.bounds.maxY - centerFromTop
     let windowAnchor = view.convert(NSPoint(x: 0, y: y), to: nil)
-    for (button, origin, _) in miniTrafficLights {
-      let center = button.superview!.convert(windowAnchor, from: nil)
-      let position = NSPoint(x: origin.x, y: center.y - button.frame.height / 2)
+    for kind in trafficLightKinds {
+      guard let button = window.standardWindowButton(kind), let parent = button.superview else {
+        continue
+      }
+      if !miniTrafficLights.contains(where: { $0.button === button }) {
+        miniTrafficLights.append((button, button.frame.origin))
+        for observedView in [button, parent] where !miniTitlebarObservers.contains(
+          where: { $0.view === observedView }
+        ) {
+          let postsFrameChanges = observedView.postsFrameChangedNotifications
+          observedView.postsFrameChangedNotifications = true
+          let observer = NotificationCenter.default.addObserver(
+            forName: NSView.frameDidChangeNotification, object: observedView, queue: .main
+          ) { [weak self, weak view] _ in
+            self?.scheduleTrafficLightsLayout(in: view, centerFromTop: centerFromTop)
+          }
+          miniTitlebarObservers.append((observedView, observer, postsFrameChanges))
+        }
+      }
+      let center = parent.convert(windowAnchor, from: nil)
+      let position = NSPoint(x: button.frame.minX, y: center.y - button.frame.height / 2)
       if button.frame.origin != position {
         button.setFrameOrigin(position)
       }
@@ -304,12 +326,18 @@ final class SmPlayerMacControls {
   }
 
   private func detachMiniToolbar() {
+    miniToolbarVisible = false
+    let notifications = NotificationCenter.default
     for observer in miniToolbarObservers {
-      NotificationCenter.default.removeObserver(observer)
+      notifications.removeObserver(observer)
     }
     miniToolbarObservers.removeAll()
-    for (button, origin, postsFrameChanges) in miniTrafficLights {
-      button.postsFrameChangedNotifications = postsFrameChanges
+    for (view, observer, postsFrameChanges) in miniTitlebarObservers {
+      notifications.removeObserver(observer)
+      view.postsFrameChangedNotifications = postsFrameChanges
+    }
+    miniTitlebarObservers.removeAll()
+    for (button, origin) in miniTrafficLights {
       button.setFrameOrigin(origin)
     }
     miniTrafficLights.removeAll()

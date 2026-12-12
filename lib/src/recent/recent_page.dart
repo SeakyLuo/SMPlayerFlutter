@@ -1,6 +1,7 @@
 import '../library/ui/library_scope_access.dart';
 import 'package:smplayer_flutter/src/library/ui/library_load_failure.dart';
 import '../remote/music_source_providers.dart';
+import '../remote/music_source_selector.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -700,23 +701,15 @@ class _RecentPageState extends ConsumerState<RecentPage>
               ),
               if (_musicDialog case final dialog?)
                 MusicDialog(
+                  onPlaySong: (songId) => playMusicDialogSong(ref, songId),
                   song: dialog.song,
                   initialMode: dialog.mode,
                   currentTrackId: mediaState.trackId,
                   isPlaying: mediaState.isPlaying,
-                  queueSongIds: dialog.queueSongIds,
                   onPlay:
                       ref
                           .read(mediaControlControllerProvider)
                           .onTogglePlayPause,
-                  onPlayTrack: (trackId, queueSongIds) {
-                    final songsById = {for (final song in songs) song.id: song};
-                    _playSong(
-                      songsById[trackId]!,
-                      queueSongIds,
-                      queueSongIds.indexOf(trackId),
-                    );
-                  },
                   onReveal: (path) {
                     unawaited(revealItemInFolder(path));
                   },

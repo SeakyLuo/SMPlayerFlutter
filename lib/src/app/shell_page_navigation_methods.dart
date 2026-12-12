@@ -34,6 +34,9 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
             : _routeMemory[target] ?? target);
     setState(() {
       _currentPath = restoredTarget;
+      if (_isImmersiveModeOverlayVisible) {
+        _isNavigatingFromImmersiveMode = true;
+      }
     });
     if (currentNavigationRootTarget == null) {
       _recordNavigationLocation(restoredTarget);
@@ -89,6 +92,7 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     _closeNavigationOverlay();
     setState(() {
       _isImmersiveModeOverlayVisible = false;
+      _isNavigatingFromImmersiveMode = false;
     });
   }
 
@@ -173,6 +177,7 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     setState(() {
       _isMiniMode = true;
       _isImmersiveModeOverlayVisible = false;
+      _isNavigatingFromImmersiveMode = false;
     });
     unawaited(
       _settingsController.saveDisplayModeState(

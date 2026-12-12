@@ -197,7 +197,7 @@ class _VolumeSliderState extends State<VolumeSlider> {
     final slider = SliderTheme(
       data: SliderTheme.of(context).copyWith(
         trackHeight: widget.trackHeight,
-        trackShape: const _MediaProgressTrackShape(),
+        trackShape: const MediaControlProgressTrackShape(),
         thumbShape: _mediaSliderThumbShape(
           radius: widget.thumbRadius,
           shadow: widget.thumbShadow,

@@ -4,12 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smplayer_flutter/src/app/shell_player_host.dart';
 import 'package:smplayer_flutter/src/app/undoable_notification.dart';
-import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/data/library_providers.dart';
 import 'package:smplayer_flutter/src/library/ui/music_dialog.dart';
 import 'package:smplayer_flutter/src/playback/media_control_model.dart';
-import 'package:smplayer_flutter/src/playback/playback_queue_actions.dart';
 import 'package:smplayer_flutter/src/settings/artist_split_review_dialog.dart';
 import 'package:smplayer_flutter/src/settings/release_notes_dialog.dart';
 
@@ -62,22 +60,12 @@ class ShellOverlayHost extends ConsumerWidget {
                   return const SizedBox.shrink();
                 }
                 return MusicDialog(
+                  onPlaySong: (songId) => playMusicDialogSong(ref, songId),
                   song: dialog.song,
                   initialMode: dialog.mode,
                   currentTrackId: mediaState.track.id,
                   isPlaying: mediaState.isPlaying,
-                  queueSongIds: libraryContent.nowPlaying.songIds,
                   onPlay: onTogglePlayPause,
-                  onPlayTrack: (trackId, queueSongIds) {
-                    replaceNowPlayingQueueAndPlayIndex(
-                      ref: ref,
-                      snapshot: libraryContent,
-                      i18n: context.smPlayerI18n,
-                      songIds: queueSongIds,
-                      queueIndex: queueSongIds.indexOf(trackId),
-                      mediaController: mediaControlController,
-                    );
-                  },
                   onReveal: onRevealPath,
                   onSaved: () {
                     playerDialogRefreshNotifier.value += 1;

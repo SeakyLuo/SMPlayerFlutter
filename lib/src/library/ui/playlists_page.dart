@@ -213,6 +213,20 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
     });
   }
 
+  Future<void> _refreshPlaylistPage(LibraryDataQuery query) async {
+    try {
+      if (query.limit == null) {
+        ref.invalidate(libraryPageQueryProvider(query));
+        await ref.read(libraryPageQueryProvider(query).future);
+      } else {
+        ref.invalidate(libraryPagedQueryProvider(query));
+        await ref.read(libraryPagedQueryProvider(query).future);
+      }
+    } catch (_) {
+      // The page query listener owns failure feedback.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!TickerMode.valuesOf(context).enabled) return const SizedBox.shrink();
@@ -221,6 +235,11 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
       LibraryQueryKind.playlists,
       playlistId: widget.selectedPlaylistId,
       limit: widget.selectedPlaylistId == null ? null : 200,
+    );
+    final query = pageQuery.withPage(
+      source: ref.watch(
+        musicShareProvider.select((share) => share.selectedSource),
+      ),
     );
     listenLibraryPageFailure(ref, pageQuery);
     final snapshotValue = ref.watch(browsingLibraryPageProvider(pageQuery));
@@ -261,10 +280,16 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
         if (widget.selectedPlaylistId != null && selectedPlaylist != null) {
           _persistLastPlaylist(selectedPlaylist.id);
           _recordBrowseAfterFrame(selectedPlaylist.id);
-          return _buildDetail(context, ref, i18n, snapshot, selectedPlaylist);
+          return RefreshIndicator(
+            onRefresh: () => _refreshPlaylistPage(query),
+            child: _buildDetail(context, ref, i18n, snapshot, selectedPlaylist),
+          );
         }
 
-        return _buildGrid(context, i18n, snapshot, playlistOrder);
+        return RefreshIndicator(
+          onRefresh: () => _refreshPlaylistPage(query),
+          child: _buildGrid(context, i18n, snapshot, playlistOrder),
+        );
       },
     );
   }
@@ -301,6 +326,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
       i18n: i18n,
       child: HeaderedPlaylistControl(
         key: ValueKey('HeaderedPlaylist.Playlist.${selectedPlaylist.id}'),
+        allowPullToRefresh: true,
         playlistId: selectedPlaylist.id,
         query: LibraryDataQuery(
           LibraryQueryKind.playlists,
@@ -451,23 +477,27 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
                     songIds,
                   );
                   unawaited(
-                    runMusicShareAction(context, () async {
-                      await ref
-                          .read(libraryRepositoryProvider)
-                          .reorderPlaylistSongs(
-                            selectedPlaylist.id,
+                    runMusicShareAction(
+                      context,
+                      showLoading: selectedPlaylist.source.deviceId != 'local',
+                      () async {
+                        await ref
+                            .read(libraryRepositoryProvider)
+                            .reorderPlaylistSongs(
+                              selectedPlaylist.id,
+                              songIds,
+                              sortCriterion,
+                            );
+                        if (!mounted) return;
+                        _patchLocalPlaylist(
+                          _copyPlaylistWithSongIds(
+                            selectedPlaylist,
                             songIds,
-                            sortCriterion,
-                          );
-                      if (!mounted) return;
-                      _patchLocalPlaylist(
-                        _copyPlaylistWithSongIds(
-                          selectedPlaylist,
-                          songIds,
-                          sortCriterion: sortCriterion,
-                        ),
-                      );
-                    }),
+                            sortCriterion: sortCriterion,
+                          ),
+                        );
+                      },
+                    ),
                   );
                 },
         onArtistClick: (artist) {

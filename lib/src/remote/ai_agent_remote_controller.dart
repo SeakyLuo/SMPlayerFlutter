@@ -71,6 +71,9 @@ class AiAgentRemoteController extends ChangeNotifier {
   var _relay = false;
   var _backgroundPending = false;
   Future<void> _transition = Future.value();
+  late Future<void> _initialization;
+  bool? _pendingEnabled;
+  int _enabledRequest = 0;
 
   Future<T> _runTransition<T>(Future<T> Function() action) {
     final operation = _transition.then((_) => action());
@@ -88,7 +91,64 @@ class AiAgentRemoteController extends ChangeNotifier {
       _state == AiAgentRemoteState.stopping;
   int get port => _port;
   String get endpoint => aiAgentApiBaseUrl(_port);
-  String? get databasePath => _bindings?.databasePath;
+  bool? get pendingEnabled => _pendingEnabled;
+  Future<void> get initialized => _initialization;
+
+  Future<void> initialize(Future<void> Function() action) {
+    return _initialization = action();
+  }
+
+  Future<bool> setEnabled(bool enabled) async {
+    final request = ++_enabledRequest;
+    _pendingEnabled = enabled;
+    notifyListeners();
+    try {
+      await _initialization;
+      await _runTransition(() async {
+        if (request != _enabledRequest) return;
+        final bindings = _bindings!;
+        final previous = bindings.settings();
+        final wasRunning = isRunning;
+        var saving = false;
+        try {
+          if (enabled) {
+            await _start(previous.aiAgentPort);
+          } else {
+            await _stop(detach: false);
+          }
+          saving = true;
+          await bindings.updateSettings(
+            AppSettingsUpdate(aiAgentEnabled: enabled),
+          );
+        } on Object {
+          try {
+            if (saving) {
+              await bindings.updateSettings(
+                AppSettingsUpdate(aiAgentEnabled: previous.aiAgentEnabled),
+              );
+            }
+          } finally {
+            if (isRunning != wasRunning) {
+              if (wasRunning) {
+                await _start(previous.aiAgentPort);
+              } else {
+                await _stop(detach: false);
+              }
+            }
+          }
+          rethrow;
+        }
+      });
+    } on Object {
+      if (request == _enabledRequest) rethrow;
+    } finally {
+      if (request == _enabledRequest) {
+        _pendingEnabled = null;
+        notifyListeners();
+      }
+    }
+    return request == _enabledRequest;
+  }
 
   void attach(AiAgentControlBindings bindings) {
     _bindings = bindings;

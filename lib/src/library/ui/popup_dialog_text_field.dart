@@ -9,6 +9,7 @@ class PopupDialogTextField extends StatelessWidget {
     this.enabled = true,
     this.outlined = false,
     this.obscureText = false,
+    this.prefixIcon,
     this.suffixIcon,
     this.placeholder,
     this.keyboardType,
@@ -26,6 +27,7 @@ class PopupDialogTextField extends StatelessWidget {
   final bool enabled;
   final bool outlined;
   final bool obscureText;
+  final Widget? prefixIcon;
   final Widget? suffixIcon;
   final String? placeholder;
   final TextInputType? keyboardType;
@@ -51,6 +53,7 @@ class PopupDialogTextField extends StatelessWidget {
       style: TextStyle(color: colors.textStrong, fontSize: 15, height: 1.2),
       decoration: InputDecoration(
         hintText: placeholder,
+        prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
         hintStyle: TextStyle(color: colors.textMuted.withValues(alpha: 0.7)),
         errorText: errorText.isEmpty ? null : errorText,

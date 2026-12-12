@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import '../i18n/app_i18n.dart';
+import '../platform/device_display_name.dart';
 import 'account_service_client.dart';
 import 'account_service_environment.dart';
 
@@ -61,7 +61,7 @@ class AccountSessionController extends AsyncNotifier<SignedInAccount?> {
       email: email,
       verificationCode: code,
       passwordRecovery: passwordRecovery,
-      deviceName: Platform.localHostname,
+      deviceName: await localDeviceDisplayName(),
     );
     final account = (email: email, session: session);
     await _save(account);
@@ -72,7 +72,7 @@ class AccountSessionController extends AsyncNotifier<SignedInAccount?> {
     final session = await _service.loginWithPassword(
       email: email,
       password: password,
-      deviceName: Platform.localHostname,
+      deviceName: await localDeviceDisplayName(),
     );
     final account = (email: email, session: session);
     await _save(account);
@@ -106,6 +106,13 @@ class AccountSessionController extends AsyncNotifier<SignedInAccount?> {
 
   Future<List<AccountRemoteHost>> listRemoteHosts() =>
       _withAccount(_service.listRemoteHosts);
+
+  Future<String> createRemoteInvite(String deviceId) =>
+      _withAccount((token) => _service.createRemoteInvite(token, deviceId));
+
+  Future<void> redeemRemoteInvite(String deviceId, String code) => _withAccount(
+    (token) => _service.redeemRemoteInvite(token, deviceId, code),
+  );
 
   Future<void> setRemoteHost({
     required String deviceId,

@@ -179,6 +179,7 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     int queueIndex, {
     bool forward = true,
   }) {
+    _playbackTrackRestored = true;
     final revision = ++_queueLoadRevision;
     unawaited(
       _resolveQueueTrack(snapshot, songIds, queueIndex, revision, forward),
@@ -193,6 +194,11 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     int revision,
     bool forward,
   ) async {
+    final i18n = context.smPlayerI18n;
+    final dismissLoading = showAppLoadingNotification(
+      i18n.t('nowPlaying.loading'),
+      delay: const Duration(milliseconds: 150),
+    );
     try {
       final available = await ref
           .read(libraryRepositoryProvider)
@@ -214,10 +220,17 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
           forward: forward,
           automatic: false,
         );
-        if (next == null) return;
+        if (next == null) break;
         index = next;
       }
-      if (!available.contains(songIds[index])) return;
+      if (!available.contains(songIds[index])) {
+        showAppNotification(
+          context: context,
+          message: i18n.t('random.noPlayableSongs'),
+        );
+        return;
+      }
+      dismissLoading();
       final startSeconds = resolveQueuePlaybackStartSeconds(
         currentTrackId: _mediaControlController.state.track.id,
         nextTrackId: songIds[index],
@@ -228,11 +241,12 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
       final result = await playQueueIndex(
         ref: ref,
         snapshot: snapshot,
-        i18n: context.smPlayerI18n,
+        i18n: i18n,
         songIds: songIds,
         queueIndex: index,
         mediaController: _mediaControlController,
         progressSeconds: startSeconds,
+        forward: forward,
       );
       if (!mounted ||
           revision != _queueLoadRevision ||
@@ -254,6 +268,8 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
                 : 'song.updateFailed',
           ),
         );
+    } finally {
+      dismissLoading();
     }
   }
 
@@ -265,21 +281,35 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     final adapter = ref
         .read(libraryRepositoryProvider)
         .dataSource(playlist.source);
-    final songs = await adapter.selectSongIds(
-      LibrarySelectionRequest(
-        LibrarySelectionKind.savedPlaylist,
-        playlistId: playlistId,
-      ),
-    );
-    if (!mounted || songs.isEmpty) return;
-    await recordRecentPlaylistPlayback(ref, playlistId);
-    replaceNowPlayingQueueAndPlayIndex(
-      ref: ref,
-      snapshot: ref.read(libraryContentDataProvider).requireValue,
-      i18n: i18n,
-      songIds: songs,
-      queueIndex: 0,
-      mediaController: _mediaControlController,
+    await runMusicShareAction(
+      context,
+      showLoading: playlist.source.deviceId != 'local',
+      () async {
+        final songs = await adapter.selectSongIds(
+          LibrarySelectionRequest(
+            LibrarySelectionKind.savedPlaylist,
+            playlistId: playlistId,
+          ),
+        );
+        if (!mounted) return;
+        if (songs.isEmpty) {
+          showAppNotification(
+            context: context,
+            message: i18n.t('random.noPlayableSongs'),
+          );
+          return;
+        }
+        await recordRecentPlaylistPlayback(ref, playlistId);
+        if (!mounted) return;
+        await replaceNowPlayingQueueAndPlayIndex(
+          ref: ref,
+          snapshot: ref.read(libraryContentDataProvider).requireValue,
+          i18n: i18n,
+          songIds: songs,
+          queueIndex: 0,
+          mediaController: _mediaControlController,
+        );
+      },
     );
   }
 }

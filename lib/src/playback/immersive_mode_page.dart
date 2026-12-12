@@ -1,7 +1,9 @@
+import 'vinyl_swipe_target.dart';
 import 'source_group_play.dart';
 import 'source_random_play.dart';
 import 'package:smplayer_flutter/src/playback/source_quick_play.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -14,6 +16,7 @@ import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/data/library_providers.dart';
 import 'package:smplayer_flutter/src/library/ui/artists_page_model.dart'
     as artists_model;
+import 'package:smplayer_flutter/src/library/ui/album_cover_hero.dart';
 import 'package:smplayer_flutter/src/library/ui/menu_flyout_helpers.dart';
 import 'package:smplayer_flutter/src/library/ui/library_page_actions.dart';
 import 'package:smplayer_flutter/src/library/ui/music_dialog.dart';
@@ -24,7 +27,6 @@ import 'package:smplayer_flutter/src/platform/desktop_feature_service.dart';
 import 'package:smplayer_flutter/src/playback/media_control.dart';
 import 'package:smplayer_flutter/src/playback/media_control_model.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
-import 'package:smplayer_flutter/src/playback/media_control_track_factory.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_app_bar.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_constants.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_control_panel.dart';
@@ -38,6 +40,8 @@ import 'package:smplayer_flutter/src/playback/playback_queue_actions.dart';
 import 'package:smplayer_flutter/src/settings/settings_controller.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart'
     show NightMode;
+import '../remote/music_source_providers.dart';
+import '../remote/music_source_selector.dart';
 
 part 'immersive_mode_page_actions.dart';
 part 'immersive_mode_queue_sheet.dart';
@@ -70,6 +74,8 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
           : PageSelectionController<int>();
   final _queueController = ScrollController();
   final _songInfoKey = GlobalKey();
+  Record? _vinylQueueKey;
+  late ResolveVinylSwipe _preparedVinylSwipe;
   final _lyricsKey = GlobalKey();
   var _isPlaylistOpen = false;
   var _isExiting = false;
@@ -82,6 +88,10 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
   var _lyricsRefreshRevision = 0;
   late int _currentClockMinute;
   Timer? _clockMinuteTimer;
+  Timer? _playerBarHideTimer;
+  final _activePointers = <int>{};
+  var _playerBarVisible = true;
+  var _playerMenuOpen = false;
   late final AnimationController _entranceController;
   var _tickerModeEnabled = false;
 
@@ -110,6 +120,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
   void dispose() {
     _entranceController.dispose();
     _clockMinuteTimer?.cancel();
+    _playerBarHideTimer?.cancel();
     _queueController.dispose();
     super.dispose();
   }
@@ -118,22 +129,62 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final tickerModeEnabled = TickerMode.valuesOf(context).enabled;
-    if (widget.onCloseQueueSheet == null &&
-        tickerModeEnabled &&
-        !_tickerModeEnabled) {
+    final becameActive = tickerModeEnabled && !_tickerModeEnabled;
+    _tickerModeEnabled = tickerModeEnabled;
+    if (!tickerModeEnabled) {
+      _playerBarHideTimer?.cancel();
+      _activePointers.clear();
+    }
+    if (widget.onCloseQueueSheet == null && becameActive) {
+      _playerBarVisible = true;
+      _schedulePlayerBarHide();
       _entranceController.value = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _entranceController.forward();
       });
     }
-    _tickerModeEnabled = tickerModeEnabled;
   }
 
-  void _exitImmersiveMode(SmPlayerShellActions? shellActions) {
+  void _schedulePlayerBarHide() {
+    _playerBarHideTimer?.cancel();
+    if (!_tickerModeEnabled ||
+        _isExiting ||
+        _playerMenuOpen ||
+        _activePointers.isNotEmpty) {
+      return;
+    }
+    _playerBarHideTimer = Timer(const Duration(seconds: 5), () {
+      setState(() => _playerBarVisible = false);
+    });
+  }
+
+  void _showPlayerBar(PointerEvent _) {
+    if (_isExiting) return;
+    if (!_playerBarVisible) setState(() => _playerBarVisible = true);
+    _schedulePlayerBarHide();
+  }
+
+  void _beginPlayerInteraction(PointerEvent event) {
+    _activePointers.add(event.pointer);
+    _showPlayerBar(event);
+  }
+
+  void _endPlayerInteraction(PointerEvent event) {
+    _activePointers.remove(event.pointer);
+    _schedulePlayerBarHide();
+  }
+
+  void _exitImmersiveMode(
+    SmPlayerShellActions? shellActions, {
+    VoidCallback? onExitStarted,
+  }) {
+    if (_isExiting) return;
+    _playerBarHideTimer?.cancel();
     setState(() {
       _isExiting = true;
     });
     unawaited(_animateExit(shellActions));
+    onExitStarted?.call();
   }
 
   Future<void> _animateExit(SmPlayerShellActions? shellActions) async {
@@ -203,7 +254,13 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                     ),
                   ),
       data: (snapshot) {
-        final songsById = {for (final song in snapshot.songs) song.id: song};
+        final songOverrides = ref.watch(librarySongOverridesProvider);
+        final songs = applyFavoriteOverridesToSongs(
+          snapshot.songs,
+          ref.watch(libraryFavoriteOverridesProvider),
+          songOverrides,
+        );
+        final songsById = {for (final song in songs) song.id: song};
         final queueOverride = ref.watch(nowPlayingQueueOverrideProvider);
         final sourceQueueSongIds = queueOverride ?? snapshot.nowPlaying.songIds;
         final queueSongs =
@@ -216,6 +273,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
           mediaState.track,
           mediaState.durationSeconds,
           songsById,
+          songOverrides,
         );
         if (closeQueueSheet == null) _ensureResolvedArtwork(currentSong);
         final displayArtworkPath = _displayArtworkPath(currentSong);
@@ -267,7 +325,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             onPlaySongs: _playQueueSongIds,
             onPlayTrack: _playQueueTrack,
             onTogglePlayPause: () {
-              _togglePlayPauseFromQueue(queueSongs);
+              _togglePlayPauseFromQueue(sourceQueueSongIds);
             },
             onPlayNext: _playNext,
             onRemove: _removeQueueIndex,
@@ -283,9 +341,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             onRandomPlay: () {
               _playSongIds(snapshot.songs.map((song) => song.id).toList());
             },
-            onAddToNowPlaying: (song) {
-              _addSongToNowPlaying(song, queueSongIds);
-            },
+            onAddToNowPlaying: _addSongToNowPlaying,
             onGetPreferenceLevel: _getSongPreferenceLevel,
             onUndoPreference: _undoSongPreference,
             onSetPreference: _setSongPreference,
@@ -343,11 +399,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
         final dialog =
             currentSong == null || _dialogMode == null
                 ? null
-                : _buildImmersiveSongDialog(
-                  currentSong,
-                  songsById,
-                  queueSongIds,
-                );
+                : _buildImmersiveSongDialog(currentSong);
         if (closeQueueSheet != null) {
           return _immersiveQueueSheetBody(
             context,
@@ -376,64 +428,80 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
         }
 
         Widget buildPlayerBarLayer(double viewportWidth) {
+          final panel = ImmersiveModeControlPanel(
+            key: const ValueKey('ImmersiveMode.PlayerBar'),
+            song: currentSong,
+            disabled: currentSong == null,
+            hasQueue: sourceQueueSongIds.isNotEmpty,
+            i18n: i18n,
+            night: immersiveNightActive,
+            onPrevious: () {
+              _playPreviousFromQueue(sourceQueueSongIds);
+            },
+            onNext: () {
+              _playNextFromQueue(sourceQueueSongIds);
+            },
+            onTogglePlayPause: () {
+              _togglePlayPauseFromQueue(sourceQueueSongIds);
+            },
+            onQuickPlay: () {
+              unawaited(_quickPlay());
+            },
+            onToggleShuffle: _toggleShufflePlayback,
+            onToggleFavorite:
+                currentSong == null
+                    ? null
+                    : () {
+                      unawaited(
+                        _toggleSongsFavorite([
+                          currentSong.id,
+                        ], !currentSong.favorite),
+                      );
+                    },
+            desktopLyricsEnabled: settings.desktopLyricsEnabled,
+            onToggleDesktopLyrics: shellActions?.onToggleDesktopLyrics,
+            onOpenVoiceAssistant: shellActions?.onOpenVoiceAssistant,
+            onToggleWindowFullScreen: shellActions?.onToggleWindowFullScreen,
+            isWindowFullScreen: shellActions?.isWindowFullScreen ?? false,
+            onEnterMiniMode: shellActions?.onEnterMiniMode,
+            onClose: () {
+              _exitImmersiveMode(shellActions);
+            },
+            onMoreClick: (buttonContext) async {
+              _playerMenuOpen = true;
+              _playerBarHideTimer?.cancel();
+              try {
+                await _showMoreMenu(
+                  buttonContext,
+                  currentSong,
+                  snapshot,
+                  queueSongIds,
+                  recentSongs: recentSongs,
+                  shellActions: shellActions,
+                  isCompact:
+                      viewportWidth <= immersiveModeImmersiveCompactBreakpoint,
+                );
+              } finally {
+                _playerMenuOpen = false;
+                if (mounted) _schedulePlayerBarHide();
+              }
+            },
+          );
           return Positioned(
             right: 0,
             bottom: 0,
             left: 0,
             height: immersiveModePlayerHeight,
-            child: ImmersiveModeControlPanel(
-              key: const ValueKey('ImmersiveMode.PlayerBar'),
-              song: currentSong,
-              disabled: currentSong == null,
-              i18n: i18n,
-              night: immersiveNightActive,
-              onPrevious: () {
-                _playPreviousFromQueue(queueSongs);
-              },
-              onNext: () {
-                _playNextFromQueue(queueSongs);
-              },
-              onTogglePlayPause: () {
-                _togglePlayPauseFromQueue(queueSongs);
-              },
-              onQuickPlay: () {
-                unawaited(_quickPlay());
-              },
-              onToggleShuffle: _toggleShufflePlayback,
-              onToggleFavorite:
-                  currentSong == null
-                      ? null
-                      : () {
-                        unawaited(
-                          _toggleSongsFavorite([
-                            currentSong.id,
-                          ], !currentSong.favorite),
-                        );
-                      },
-              desktopLyricsEnabled: settings.desktopLyricsEnabled,
-              onToggleDesktopLyrics: shellActions?.onToggleDesktopLyrics,
-              onOpenVoiceAssistant: shellActions?.onOpenVoiceAssistant,
-              onToggleWindowFullScreen: shellActions?.onToggleWindowFullScreen,
-              isWindowFullScreen: shellActions?.isWindowFullScreen ?? false,
-              onEnterMiniMode: shellActions?.onEnterMiniMode,
-              onClose: () {
-                _exitImmersiveMode(shellActions);
-              },
-              onMoreClick: (buttonContext) {
-                unawaited(
-                  _showMoreMenu(
-                    buttonContext,
-                    currentSong,
-                    snapshot,
-                    queueSongIds,
-                    recentSongs: recentSongs,
-                    shellActions: shellActions,
-                    isCompact:
-                        viewportWidth <=
-                        immersiveModeImmersiveCompactBreakpoint,
-                  ),
-                );
-              },
+            child: IgnorePointer(
+              ignoring: !_playerBarVisible,
+              child: ExcludeFocus(
+                excluding: !_playerBarVisible,
+                child: AnimatedOpacity(
+                  opacity: _playerBarVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: panel,
+                ),
+              ),
             ),
           );
         }
@@ -450,7 +518,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                   viewportWidth <= immersiveModeImmersiveCompactBreakpoint;
               final playerBarLayer = buildPlayerBarLayer(viewportWidth);
               final stagePadding = immersiveModeContentPadding(viewportWidth);
-              return Stack(
+              final content = Stack(
                 children: [
                   Positioned.fill(
                     child: Padding(
@@ -469,14 +537,31 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                                       .watch(mediaControlControllerProvider)
                                       .state;
                               return ImmersiveModeStage(
+                                coverColor: _coverColor,
                                 song: currentSong,
                                 songInfoKey: _songInfoKey,
+                                onRecordSwipe: _prepareVinylSwipe(
+                                  sourceQueueSongIds,
+                                  snapshot.songs,
+                                  songsById,
+                                  mediaControlState,
+                                ),
                                 lyricsKey: _lyricsKey,
                                 artworkPath: displayArtworkPath,
                                 mediaControlState: mediaControlState,
                                 i18n: i18n,
                                 refreshRevision: _lyricsRefreshRevision,
                                 lyricsRequestMode: settings.playerLyricsSource,
+                                onOpenArtist: _songDetailAction(
+                                  currentSong,
+                                  shellActions,
+                                  artist: true,
+                                ),
+                                onOpenAlbum: _songDetailAction(
+                                  currentSong,
+                                  shellActions,
+                                  artist: false,
+                                ),
                                 onSeekAndPlay:
                                     ref
                                         .read(mediaControlControllerProvider)
@@ -530,6 +615,17 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                   if (dialog != null) dialog,
                 ],
               );
+              return Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerHover: _showPlayerBar,
+                onPointerSignal: _showPlayerBar,
+                onPointerDown: _beginPlayerInteraction,
+                onPointerUp: _endPlayerInteraction,
+                onPointerCancel: _endPlayerInteraction,
+                onPointerPanZoomStart: _beginPlayerInteraction,
+                onPointerPanZoomEnd: _endPlayerInteraction,
+                child: content,
+              );
             },
           ),
         );
@@ -541,12 +637,13 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
     MediaControlTrack track,
     double durationSeconds,
     Map<int, LibrarySong> songsById,
+    Map<int, LibrarySong> songOverrides,
   ) {
     final trackId = track.id;
     if (trackId == null) {
       return null;
     }
-    final librarySong = songsById[trackId];
+    final librarySong = songsById[trackId] ?? songOverrides[trackId];
     if (librarySong != null) {
       return librarySong;
     }

@@ -167,8 +167,8 @@ class _SearchResultSection extends StatelessWidget {
   final ValueChanged<LibrarySong> onDeleteSong;
   final ValueChanged<String> onOpenArtist;
   final ValueChanged<String> onOpenAlbum;
-  final void Function(LibrarySong, SongDialogMode, List<int>) onOpenMusicDialog;
-  final void Function(SearchLyricsResult, List<int>) onOpenLyricsMatch;
+  final void Function(LibrarySong, SongDialogMode) onOpenMusicDialog;
+  final ValueChanged<SearchLyricsResult> onOpenLyricsMatch;
   final ValueChanged<SearchResult> onPreviewAlbumArt;
   final ValueChanged<SearchResult> onSearchDirectory;
   final Future<void> Function(SearchResult) onRevealCard;
@@ -462,7 +462,7 @@ class _SearchResultSection extends StatelessWidget {
               onSelectionChanged();
               return;
             }
-            onOpenLyricsMatch(result, queueSongIds);
+            onOpenLyricsMatch(result);
           },
         ),
       ],
@@ -644,10 +644,6 @@ class _SearchResultSection extends StatelessWidget {
     LibrarySong song,
     List<int> queueSongIds,
   ) async {
-    final preferenceLevel = await onGetSongPreferenceLevel(song);
-    if (!context.mounted) {
-      return;
-    }
     await showMenuFlyout(
       context,
       position: position,
@@ -661,13 +657,8 @@ class _SearchResultSection extends StatelessWidget {
         currentTrackId: currentTrackId,
         songPath: song.path,
         playlists: playlists,
-        preferenceLevel: preferenceLevel,
-        onUndoPreference:
-            preferenceLevel == null
-                ? null
-                : () {
-                  unawaited(onUndoSongPreference(song));
-                },
+        loadPreferenceLevel: () => onGetSongPreferenceLevel(song),
+        onUndoPreference: () => onUndoSongPreference(song),
         onPlay: () {
           onPlaySongs([song.id]);
         },
@@ -699,9 +690,7 @@ class _SearchResultSection extends StatelessWidget {
         onToggleFavorite: () async {
           await onToggleSongsFavorite([song.id], !song.favorite);
         },
-        onSetPreference: (level) {
-          unawaited(onSetSongPreference(song, level));
-        },
+        onSetPreference: (level) => onSetSongPreference(song, level),
         onDelete: () {
           onDeleteSong(song);
         },
@@ -716,13 +705,13 @@ class _SearchResultSection extends StatelessWidget {
           onOpenAlbum(song_display.displayAlbum(song, context.smPlayerI18n));
         },
         onSeeMusicInfo: () {
-          onOpenMusicDialog(song, SongDialogMode.properties, queueSongIds);
+          onOpenMusicDialog(song, SongDialogMode.properties);
         },
         onSeeLyrics: () {
-          onOpenMusicDialog(song, SongDialogMode.lyrics, queueSongIds);
+          onOpenMusicDialog(song, SongDialogMode.lyrics);
         },
         onSeeAlbumArt: () {
-          onOpenMusicDialog(song, SongDialogMode.albumArt, queueSongIds);
+          onOpenMusicDialog(song, SongDialogMode.albumArt);
         },
         onLocateLocal: () => locateSongInLocal(context, song.id),
         onSeeLocal: () => onRevealSong(song),

@@ -6,47 +6,7 @@ extension _SearchCardMenus on _SearchResultSection {
     Offset position,
     SearchResult card,
   ) async {
-    if (card.scope case final scope?) {
-      final container = ProviderScope.containerOf(context, listen: false);
-      final ids = await container
-          .read(selectedLibraryDataSourceProvider)
-          .resolveSongIds(scope);
-      if (!context.mounted) return;
-      card = card.withIds(ids);
-    }
-
     final cardKey = getSearchResultCardKey(section.type, card);
-    final preferenceLevel = await onGetPreferenceLevel(section.type, card);
-    if (!context.mounted) {
-      return;
-    }
-    final favoriteSongIds = [
-      for (final songId in card.songIds)
-        if (songsById[songId]?.favorite != true) songId,
-    ];
-    final addToItem = buildAddToPlaylistMenuFlyoutItem(
-      i18n: i18n,
-      songIds: card.songIds,
-      playlists: playlists,
-      includeNowPlaying: shouldShowNowPlayingAddToTarget(
-        songIds: card.songIds,
-        nowPlayingSongIds: nowPlayingSongIds,
-        isNowPlayingContext: false,
-      ),
-      includeFavorites: favoriteSongIds.isNotEmpty,
-      onAddToNowPlaying: () {
-        onAddSongsToNowPlaying(card.songIds);
-      },
-      onToggleFavorite: () {
-        onToggleSongsFavorite(favoriteSongIds, true);
-      },
-      onCreatePlaylist: () {
-        onCreatePlaylist(card.title, card.songIds);
-      },
-      onAddToPlaylist: (playlistId) {
-        onAddCardSongsToPlaylist(playlistId, card.songIds);
-      },
-    );
 
     await showMenuFlyout(
       context,
@@ -60,7 +20,11 @@ extension _SearchCardMenus on _SearchResultSection {
             onPlayCard(card);
           },
         ),
-        if (addToItem != null) addToItem,
+        if (card.songCount > 0 || card.songIds.isNotEmpty)
+          buildDeferredAddToMenu(
+            i18n,
+            () => _loadCardAddToMenu(context, card, onAddCardSongsToPlaylist),
+          ),
         MenuFlyoutItem(
           key: 'select',
           text: i18n.t('context.select'),
@@ -77,7 +41,7 @@ extension _SearchCardMenus on _SearchResultSection {
         ),
         if (_searchResultPreferenceType(section.type) != null &&
             (card.scope?.unknownAlbumArtistGroups.isEmpty ?? true))
-          _buildSearchResultPreferenceMenuItem(card, preferenceLevel),
+          _buildSearchResultPreferenceMenuItem(card),
         if (section.type == SearchResultType.albums)
           MenuFlyoutItem(
             key: 'see-album-art',
@@ -90,7 +54,7 @@ extension _SearchCardMenus on _SearchResultSection {
         if (section.type == SearchResultType.folders) ...[
           MenuFlyoutItem(
             key: 'show-in-explorer',
-            text: i18n.t('context.reveal'),
+            text: i18n.revealInFileManagerLabel('context.reveal'),
             pendingText: i18n.t('context.openingLocal'),
             icon: FluentIcons.folder_open_20_regular,
             onPressed: () => onRevealCard(card),
@@ -112,21 +76,46 @@ extension _SearchCardMenus on _SearchResultSection {
     BuildContext context,
     Offset position,
     SearchResult card,
+  ) => showMenuFlyout(
+    context,
+    position: position,
+    items: const [],
+    loadItems: () async {
+      final item = await _loadCardAddToMenu(
+        context,
+        card,
+        onAddSongsToPlaylist,
+      );
+      return loadAddToMenuItems(context, item);
+    },
+  );
+
+  Future<MenuFlyoutItem?> _loadCardAddToMenu(
+    BuildContext context,
+    SearchResult card,
+    Future<void> Function(int, List<int>) addSongsToPlaylist,
   ) async {
     if (card.scope case final scope?) {
       final container = ProviderScope.containerOf(context, listen: false);
       final ids = await container
           .read(selectedLibraryDataSourceProvider)
           .resolveSongIds(scope);
-      if (!context.mounted) return;
+      if (!context.mounted) return null;
       card = card.withIds(ids);
     }
 
+    if (card.songIds.isEmpty) {
+      showAppNotification(
+        context: context,
+        message: i18n.t('random.noPlayableSongs'),
+      );
+      return null;
+    }
     final favoriteSongIds = [
       for (final songId in card.songIds)
         if (songsById[songId]?.favorite != true) songId,
     ];
-    final addToItem = buildAddToPlaylistMenuFlyoutItem(
+    return buildAddToPlaylistMenuFlyoutItem(
       i18n: i18n,
       songIds: card.songIds,
       playlists: playlists,
@@ -146,33 +135,19 @@ extension _SearchCardMenus on _SearchResultSection {
         onCreatePlaylist(card.title, card.songIds);
       },
       onAddToPlaylist: (playlistId) {
-        onAddSongsToPlaylist(playlistId, card.songIds);
+        return addSongsToPlaylist(playlistId, card.songIds);
       },
     );
-    if (addToItem == null) {
-      return;
-    }
-
-    showMenuFlyout(context, position: position, items: addToItem.submenu);
   }
 
-  MenuFlyoutItem _buildSearchResultPreferenceMenuItem(
-    SearchResult card,
-    String? preferenceLevel,
-  ) {
+  MenuFlyoutItem _buildSearchResultPreferenceMenuItem(SearchResult card) {
     return buildPreferenceMenuFlyoutItem(
       i18n: i18n,
       key: 'preference',
-      preferenceLevel: preferenceLevel,
-      onUndoPreference:
-          preferenceLevel == null
-              ? null
-              : () {
-                onUndoPreference(section.type, card);
-              },
-      onSetPreference: (level) {
-        onSetPreference(section.type, card, level);
-      },
+      preferenceLevel: null,
+      loadPreferenceLevel: () => onGetPreferenceLevel(section.type, card),
+      onUndoPreference: () => onUndoPreference(section.type, card),
+      onSetPreference: (level) => onSetPreference(section.type, card, level),
     );
   }
 }

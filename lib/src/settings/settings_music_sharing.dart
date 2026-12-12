@@ -67,17 +67,20 @@ class _SettingsMusicSharingState extends ConsumerState<_SettingsMusicSharing> {
               );
               if (!signedIn) return const SizedBox.shrink();
               final relay = ref.watch(musicShareRelayHostProvider);
-              return ToggleSettingRow(
-                label: i18n.t('share.remoteAccess'),
-                hint: i18n.t('share.remoteAccessHint'),
-                checked: relay.registered,
-                enabled: !relay.busy && (running || relay.registered),
-                loading: relay.busy,
-                onChange:
-                    (enabled) => runMusicShareAction(
-                      context,
-                      () => relay.setEnabled(enabled),
-                    ),
+              return Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: ToggleSettingRow(
+                  label: i18n.t('share.remoteAccess'),
+                  hint: i18n.t('share.remoteAccessHint'),
+                  checked: relay.registered,
+                  enabled: !relay.busy && (running || relay.registered),
+                  loading: relay.busy,
+                  onChange:
+                      (enabled) => runMusicShareAction(
+                        context,
+                        () => relay.setEnabled(enabled),
+                      ),
+                ),
               );
             },
           ),

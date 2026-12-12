@@ -8,11 +8,7 @@ extension _RecentPagePlaybackActions on _RecentPageState {
     switch (view.entry.type) {
       case RecentBrowseType.song:
         setState(() {
-          _musicDialog = (
-            song: view.song!,
-            mode: SongDialogMode.properties,
-            queueSongIds: [view.song!.id],
-          );
+          _musicDialog = (song: view.song!, mode: SongDialogMode.properties);
         });
         return;
       case RecentBrowseType.artist:
@@ -96,25 +92,13 @@ extension _RecentPagePlaybackActions on _RecentPageState {
 
   void _playNext(int songId) {
     final snapshot = ref.read(recentPageDataProvider).value!;
-    final previousSongIds = effectiveNowPlayingSongIds(
-      ref,
-      snapshot.nowPlaying.songIds,
-    );
-    final queueSongIds = previousSongIds.toList();
-    final insertIndex = insertIndexAfterCurrentOccurrence(
-      ref.read(mediaControlControllerProvider).state,
-      queueSongIds,
-    );
-    queueSongIds.insert(insertIndex, songId);
-    setNowPlayingQueue(ref, queueSongIds);
-    final songsById = {for (final song in snapshot.songs) song.id: song};
-    showPlayNextUndoNotification(
+    playSongNextWithUndo(
       context: context,
+      ref: ref,
       i18n: context.smPlayerI18n,
-      songTitle: songsById[songId]!.title,
-      onUndo: () {
-        setNowPlayingQueue(ref, previousSongIds);
-      },
+      persistedSongIds: snapshot.nowPlaying.songIds,
+      songId: songId,
+      songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
     );
   }
 }

@@ -34,7 +34,9 @@ class LocalDirectoryCount extends StatelessWidget {
         alignment: Alignment.centerLeft,
         children: [
           SizedBox(width: 144, child: Opacity(opacity: 0, child: text)),
-          const SmPlayerSkeletonBlock(width: 144, height: 14),
+          const SmPlayerSkeletonShimmer(
+            child: SmPlayerSkeletonBlock(width: 144, height: 14),
+          ),
         ],
       ),
     );

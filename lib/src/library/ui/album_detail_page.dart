@@ -210,10 +210,14 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
                 onTogglePlayPause:
                     ref.read(mediaControlControllerProvider).onTogglePlayPause,
                 onAddSongToPlaylist: (playlistId, songId) {
-                  unawaited(addSongsToPlaylist(ref, playlistId, [songId]));
+                  unawaited(
+                    addSongsToPlaylistFromControl(ref, playlistId, [songId]),
+                  );
                 },
                 onAddSongsToPlaylist: (playlistId, songIds) {
-                  unawaited(addSongsToPlaylist(ref, playlistId, songIds));
+                  unawaited(
+                    addSongsToPlaylistFromControl(ref, playlistId, songIds),
+                  );
                 },
                 onToggleFavorite: (songId, favorite) async {
                   await setSongsFavoriteFromControl(ref, [songId], favorite);
@@ -364,21 +368,12 @@ void _playNext(
   LibraryContentData snapshot,
   int songId,
 ) {
-  final previousSongIds = currentNowPlayingSongIds(ref, snapshot);
-  final queueSongIds = previousSongIds.toList();
-  final insertIndex = insertIndexAfterCurrentOccurrence(
-    ref.read(mediaControlControllerProvider).state,
-    queueSongIds,
-  );
-  queueSongIds.insert(insertIndex, songId);
-  setNowPlayingQueue(ref, queueSongIds);
-  final songsById = {for (final song in snapshot.songs) song.id: song};
-  showPlayNextUndoNotification(
+  playSongNextWithUndo(
     context: context,
+    ref: ref,
     i18n: context.smPlayerI18n,
-    songTitle: songsById[songId]!.title,
-    onUndo: () {
-      setNowPlayingQueue(ref, previousSongIds);
-    },
+    persistedSongIds: snapshot.nowPlaying.songIds,
+    songId: songId,
+    songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
   );
 }

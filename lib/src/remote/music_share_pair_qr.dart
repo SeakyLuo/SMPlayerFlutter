@@ -10,51 +10,66 @@ class MusicSharePairQr extends StatefulWidget {
     super.key,
     required this.addresses,
     required this.fingerprint,
+    this.relayCode,
   });
 
   final List<String> addresses;
   final String fingerprint;
+  final MusicSharePairCode? relayCode;
 
   @override
   State<MusicSharePairQr> createState() => _MusicSharePairQrState();
 }
 
 class _MusicSharePairQrState extends State<MusicSharePairQr> {
-  late String _address = widget.addresses.first;
+  late String? _selectedAddress = widget.addresses.firstOrNull;
 
   @override
   Widget build(BuildContext context) {
     final i18n = context.smPlayerI18n;
+    final address =
+        widget.addresses.contains(_selectedAddress)
+            ? _selectedAddress
+            : widget.addresses.firstOrNull;
+    final local = address == null ? null : 'https://$address';
+    final relay = widget.relayCode;
+    final code =
+        relay == null
+            ? MusicSharePairCode(local!, widget.fingerprint)
+            : MusicSharePairCode(
+              relay.address,
+              widget.fingerprint,
+              invite: relay.invite,
+              localAddress: local,
+            );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Center(
           child: QrImageView(
-            data:
-                MusicSharePairCode(
-                  'https://$_address',
-                  widget.fingerprint,
-                ).encode(),
+            data: code.encode(),
             size: 184,
             padding: const EdgeInsets.all(12),
             backgroundColor: Colors.white,
           ),
         ),
-        const SizedBox(height: 12),
-        Text(i18n.t('share.qrConnectHint'), textAlign: TextAlign.center),
-        const SizedBox(height: 12),
+        if (relay == null) ...[
+          const SizedBox(height: 12),
+          Text(i18n.t('share.qrConnectHint'), textAlign: TextAlign.center),
+        ],
+        if (address != null) const SizedBox(height: 12),
         if (widget.addresses.length > 1)
           SelectSettingRow<String>(
             label: i18n.t('share.networkAddress'),
-            value: _address,
+            value: address!,
             options: [
               for (final address in widget.addresses)
                 SelectSettingOption(value: address, label: address),
             ],
-            onChange: (address) => setState(() => _address = address),
+            onChange: (address) => setState(() => _selectedAddress = address),
           )
-        else
-          SelectableText(_address),
+        else if (address != null)
+          SelectableText(address),
       ],
     );
   }

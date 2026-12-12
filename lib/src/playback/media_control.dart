@@ -1,4 +1,5 @@
 import 'source_random_play.dart';
+import '../app/undoable_notification.dart';
 import 'package:smplayer_flutter/src/remote/music_share_access.dart';
 import 'dart:async';
 import 'dart:io';
@@ -39,6 +40,7 @@ import '../remote/music_source_selector.dart';
 import '../platform/macos_popup_menu.dart';
 
 part 'media_control_frame.dart';
+part 'media_control_frame_background.dart';
 part 'media_control_duo.dart';
 part 'media_control_surface.dart';
 part 'media_control_volume.dart';
@@ -153,6 +155,7 @@ class MediaControl extends StatefulWidget {
     this.desktopLyricsEnabled = false,
     this.onToggleDesktopLyrics,
     required this.onQuickPlay,
+    this.onPlayWithoutTrack,
     required this.onOpenNowPlaying,
     this.onOpenQueue,
     this.onToggleWindowFullScreen,
@@ -189,6 +192,7 @@ class MediaControl extends StatefulWidget {
     this.leadingBuilder,
     this.onMoreClick,
     this.mobileBottomBar = false,
+    this.showBackground = true,
     this.duoBar,
     this.duoNavigation,
   });
@@ -230,6 +234,7 @@ class MediaControl extends StatefulWidget {
   final bool desktopLyricsEnabled;
   final VoidCallback? onToggleDesktopLyrics;
   final VoidCallback onQuickPlay;
+  final VoidCallback? onPlayWithoutTrack;
   final VoidCallback onOpenNowPlaying;
   final VoidCallback? onOpenQueue;
   final VoidCallback? onToggleWindowFullScreen;
@@ -241,8 +246,8 @@ class MediaControl extends StatefulWidget {
   final VoidCallback? onAddToNowPlaying;
   final ValueChanged<String>? onCreatePlaylist;
   final ValueChanged<int>? onAddToPlaylist;
-  final VoidCallback? onUndoPreference;
-  final ValueChanged<String>? onSetPreference;
+  final FutureOr<void> Function()? onUndoPreference;
+  final FutureOr<void> Function(String)? onSetPreference;
   final VoidCallback? onSeeArtist;
   final VoidCallback? onSeeAlbum;
   final VoidCallback? onSeeMusicInfo;
@@ -254,6 +259,7 @@ class MediaControl extends StatefulWidget {
   final MediaControlLeadingBuilder? leadingBuilder;
   final ValueChanged<BuildContext>? onMoreClick;
   final bool mobileBottomBar;
+  final bool showBackground;
   final DuoTrailingBar? duoBar;
   final Widget? duoNavigation;
 
@@ -323,8 +329,9 @@ class _MediaControlState extends State<MediaControl> {
   VoidCallback? get onAddToNowPlaying => widget.onAddToNowPlaying;
   ValueChanged<String>? get onCreatePlaylist => widget.onCreatePlaylist;
   ValueChanged<int>? get onAddToPlaylist => widget.onAddToPlaylist;
-  VoidCallback? get onUndoPreference => widget.onUndoPreference;
-  ValueChanged<String>? get onSetPreference => widget.onSetPreference;
+  FutureOr<void> Function()? get onUndoPreference => widget.onUndoPreference;
+  FutureOr<void> Function(String)? get onSetPreference =>
+      widget.onSetPreference;
   VoidCallback? get onSeeArtist => widget.onSeeArtist;
   VoidCallback? get onSeeAlbum => widget.onSeeAlbum;
   VoidCallback? get onSeeMusicInfo => widget.onSeeMusicInfo;
@@ -387,9 +394,11 @@ class _MediaControlState extends State<MediaControl> {
             constraints.maxWidth <= _playerCondensedUtilityBreakpoint;
         final narrowCompact = constraints.maxWidth <= 520;
         final emptyTrack = track.id == null;
-        final quickPlayTooltip = _mediaControlI18n(
-          context,
-        ).t('nowPlaying.quickPlay');
+        final quickPlayTooltip = _mediaControlI18n(context).t(
+          widget.onPlayWithoutTrack == null
+              ? 'nowPlaying.quickPlay'
+              : 'player.play',
+        );
         final clampedVolume = clampVolumeValue(volume);
         final transportDisabled = disabled || emptyTrack;
         final playerPadding =
@@ -428,7 +437,8 @@ class _MediaControlState extends State<MediaControl> {
             onTogglePlayPause: onTogglePlayPause,
             playButtonDisabled: emptyTrack ? false : null,
             playButtonTooltip: emptyTrack ? quickPlayTooltip : null,
-            onPlayButtonPressed: emptyTrack ? onQuickPlay : null,
+            onPlayButtonPressed:
+                emptyTrack ? widget.onPlayWithoutTrack ?? onQuickPlay : null,
             onPrevious: onPrevious,
             onForcePrevious: onForcePrevious,
             onNext: onNext,
@@ -488,6 +498,7 @@ class _MediaControlState extends State<MediaControl> {
           final player = MediaControlPlayerFrame(
             artworkPath: artworkPath,
             preserveWideBackground: true,
+            showBackground: widget.showBackground,
             child: Padding(padding: playerPadding, child: compactLayout),
           );
           if (widget.duoBar case final bar?) {
@@ -510,6 +521,7 @@ class _MediaControlState extends State<MediaControl> {
             utilityWidth: sideWidth,
             columnGap: mediaControlPlayerColumnGap(constraints.maxWidth),
             preserveWideBackground: true,
+            showBackground: widget.showBackground,
             leading:
                 leading ??
                 Align(
@@ -537,7 +549,8 @@ class _MediaControlState extends State<MediaControl> {
             onTogglePlayPause: onTogglePlayPause,
             playButtonDisabled: emptyTrack ? false : null,
             playButtonTooltip: emptyTrack ? quickPlayTooltip : null,
-            onPlayButtonPressed: emptyTrack ? onQuickPlay : null,
+            onPlayButtonPressed:
+                emptyTrack ? widget.onPlayWithoutTrack ?? onQuickPlay : null,
             onPrevious: onPrevious,
             onForcePrevious: onForcePrevious,
             onNext: onNext,

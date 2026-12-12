@@ -30,6 +30,10 @@ extension _SearchSongHoverActions on _SearchResultSection {
         await onAddSongsToPlaylist(playlistId, [song.id]);
       },
     );
-    await showMenuFlyout(context, items: item!.submenu);
+    await showMenuFlyout(
+      context,
+      items: const [],
+      loadItems: () => loadAddToMenuItems(context, item),
+    );
   }
 }

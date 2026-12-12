@@ -2,14 +2,16 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../app/loading_state.dart';
 import '../app/shell_colors.dart';
 import '../app/smplayer_vector_icons.dart';
 import '../i18n/app_i18n.dart';
 import '../library/data/library_models.dart';
 import '../library/data/library_providers.dart';
+import '../library/ui/album_cover_hero.dart';
 import '../library/ui/artwork_floating_action_button.dart';
+import '../library/ui/library_page_actions.dart';
 import '../library/ui/library_load_failure.dart';
 import '../library/ui/library_scope_access.dart';
 import '../library/ui/song_display_helpers.dart';
@@ -23,8 +25,12 @@ class NowPlayingGallery extends ConsumerStatefulWidget {
     super.key,
     required this.queueIds,
     required this.readQueueIds,
+    required this.queuePageSongs,
+    required this.queuePageComplete,
     required this.queueIndexes,
     required this.locateRevision,
+    required this.selectedIndexes,
+    required this.onToggleSelection,
     required this.onPlayQueueTrack,
     required this.onOpenAddToPlaylist,
     required this.onOpenContextMenu,
@@ -33,8 +39,12 @@ class NowPlayingGallery extends ConsumerStatefulWidget {
 
   final List<int> queueIds;
   final List<int> readQueueIds;
+  final List<LibrarySong> queuePageSongs;
+  final bool queuePageComplete;
   final List<int> queueIndexes;
   final int locateRevision;
+  final Set<int>? selectedIndexes;
+  final ValueChanged<List<int>> onToggleSelection;
   final void Function(LibrarySong song, int queueIndex) onPlayQueueTrack;
   final Future<void> Function(BuildContext context, LibrarySong song)
   onOpenAddToPlaylist;
@@ -75,6 +85,9 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
   }
 
   Widget _buildGallery(SmPlayerI18n i18n) {
+    if (widget.queuePageComplete) {
+      return _buildCovers(widget.queuePageSongs, i18n);
+    }
     final queueIds = widget.readQueueIds;
     final query = LibraryDataQuery(
       LibraryQueryKind.queue,
@@ -87,12 +100,8 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
     final page = ref.watch(provider);
     return page.when(
       skipLoadingOnReload: true,
-      loading: () {
-        final songs = _loadedSongs;
-        return songs == null
-            ? const SmPlayerLoadingState()
-            : _buildCovers(songs, i18n, loading: true);
-      },
+      loading:
+          () => _buildCovers(_loadedSongs ?? const [], i18n, loading: true),
       error:
           (_, _) => LibraryLoadFailure(onRetry: () => ref.invalidate(provider)),
       data: (data) {
@@ -127,10 +136,15 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
     );
     final artworkSongs = <Object, LibrarySong>{};
     final tracks = <Object, (LibrarySong, int)>{};
+    final selectedIndexes = widget.selectedIndexes;
+    final indexesByCover = <Object, List<int>>{};
     for (final (i, id) in queueIds.indexed) {
       if (songs[id] case final song?) {
         final key = _albumKey(song);
         final queueIndex = queueIndexes[i];
+        if (selectedIndexes != null) {
+          indexesByCover.putIfAbsent(key, () => []).add(queueIndex);
+        }
         final representative = artworkSongs.putIfAbsent(key, () => song);
         if (representative.thumbnailPath.isEmpty &&
             song.thumbnailPath.isNotEmpty) {
@@ -141,7 +155,9 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
       }
     }
     if (tracks.isEmpty) {
-      return loading ? const SmPlayerLoadingState() : _EmptyGallery(i18n: i18n);
+      return loading
+          ? const Center(child: CircularProgressIndicator())
+          : _EmptyGallery(i18n: i18n);
     }
     final activeSong = songs[playback.id];
     final activeAlbumKey = activeSong == null ? null : _albumKey(activeSong);
@@ -151,24 +167,54 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
         tracks[_albumKey(song)] = (song, index);
       }
     }
+    ({bool? checked, VoidCallback onToggle}) selectionFor(
+      List<int> indexes,
+      Set<int> selected,
+    ) {
+      final checkedCount = indexes.where(selected.contains).length;
+      return (
+        checked:
+            checkedCount == 0
+                ? false
+                : checkedCount == indexes.length
+                ? true
+                : null,
+        onToggle: () => widget.onToggleSelection(indexes),
+      );
+    }
+
     return NowPlayingGalleryStage(
       albums: [
-        for (final MapEntry(key: key, value: (song, _)) in tracks.entries)
+        for (final MapEntry(key: key, value: (song, index)) in tracks.entries)
           GalleryAlbum(
             key: key,
             artworkPath: artworkSongs[key]!.thumbnailPath,
-            title:
-                canonicalAlbumName(song).isEmpty
-                    ? song.title
-                    : displayAlbum(song, i18n),
+            title: song.title,
             trackTitle: song.title,
             artist: displayArtists(song, i18n),
             favorite: song.favorite,
+            onToggleFavorite:
+                selectedIndexes == null
+                    ? () => setSongsFavoriteFromControl(ref, [
+                      song.id,
+                    ], !song.favorite)
+                    : null,
+            selection:
+                selectedIndexes == null
+                    ? null
+                    : selectionFor(indexesByCover[key]!, selectedIndexes),
+            playing:
+                song.id == playback.id &&
+                        (playback.index == null || index == playback.index)
+                    ? playback.playing
+                    : null,
           ),
       ],
       playingAlbumKey: activeAlbumKey,
       locateRevision: widget.locateRevision,
       i18n: i18n,
+      buildSubtitle:
+          (album) => _GallerySongMetadata(song: tracks[album.key]!.$1),
       onDismissCover: (album) {
         final (song, queueIndex) = tracks[album.key]!;
         removeQueueIndex(queueIndex, song);
@@ -179,14 +225,13 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
       },
       buildCoverActions: (album, hovered) {
         final (song, queueIndex) = tracks[album.key]!;
-        final current =
-            song.id == playback.id &&
-            (playback.index == null || queueIndex == playback.index);
-        final showPause = current && playback.playing;
+        final current = album.playing != null;
+        final showPause = album.playing == true;
         return _GalleryCoverControls(
           hovered: hovered,
           current: current,
-          playing: playback.playing,
+          playing: showPause,
+          selectionMode: album.selection != null,
           actions: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -230,17 +275,70 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
   }
 }
 
+class _GallerySongMetadata extends StatelessWidget {
+  const _GallerySongMetadata({required this.song});
+
+  final LibrarySong song;
+
+  @override
+  Widget build(BuildContext context) {
+    final i18n = context.smPlayerI18n;
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    final separatorStyle = theme.textTheme.bodyLarge?.copyWith(color: color);
+    final artistNames = songArtists(song);
+    final artists =
+        artistNames.isEmpty ? [i18n.t('common.artistUnknown')] : artistNames;
+    final album = displayAlbum(song, i18n);
+    final linkStyle = TextButton.styleFrom(
+      foregroundColor: color,
+      textStyle: theme.textTheme.bodyLarge,
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(0, 24),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+
+    Widget link(String name, String location) => TextButton(
+      style: linkStyle,
+      onPressed: () => context.go(location),
+      child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final (index, artist) in artists.indexed) ...[
+          if (index > 0)
+            Text(i18n.t('common.artistSeparator'), style: separatorStyle),
+          link(
+            artist,
+            Uri(
+              path: '/artists',
+              queryParameters: {'artist': artist},
+            ).toString(),
+          ),
+        ],
+        Text(' · ', style: separatorStyle),
+        link(album, albumDetailLocation(album)),
+      ],
+    );
+  }
+}
+
 class _GalleryCoverControls extends StatelessWidget {
   const _GalleryCoverControls({
     required this.hovered,
     required this.current,
     required this.playing,
+    required this.selectionMode,
     required this.actions,
   });
 
   final ValueListenable<bool> hovered;
   final bool current;
   final bool playing;
+  final bool selectionMode;
   final Widget actions;
 
   @override
@@ -251,14 +349,14 @@ class _GalleryCoverControls extends StatelessWidget {
       TargetPlatform.fuchsia => true,
       _ => false,
     };
-    if (touch) return Center(child: actions);
+    if (touch) return Center(child: selectionMode ? null : actions);
     return ValueListenableBuilder(
       valueListenable: hovered,
       child: actions,
       builder:
           (context, hovered, actions) => Center(
             child:
-                hovered
+                hovered && !selectionMode
                     ? actions
                     : current
                     ? IgnorePointer(

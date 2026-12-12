@@ -1,17 +1,6 @@
 part of 'local_page.dart';
 
 extension _LocalPageContextMenus on _LocalPageState {
-  void _showSortMenu(
-    BuildContext buttonContext,
-    SmPlayerI18n i18n,
-    FolderNode currentNode,
-  ) {
-    showMenuFlyout(
-      buttonContext,
-      items: _localSortMenuItems(currentNode, i18n),
-    );
-  }
-
   List<MenuFlyoutItem> _localSortMenuItems(
     FolderNode currentNode,
     SmPlayerI18n i18n,
@@ -66,40 +55,6 @@ extension _LocalPageContextMenus on _LocalPageState {
     required LibraryContentData snapshot,
     required SmPlayerI18n i18n,
   }) async {
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('folder', '${folder.id}', source: _source);
-    if (!mounted) {
-      return;
-    }
-    final folderIds = await _folderScopeIds(folder);
-    if (!mounted) return;
-    final addToItem = buildAddToPlaylistMenuFlyoutItem(
-      i18n: i18n,
-      songIds: folderIds,
-      playlists: playlists,
-      includeNowPlaying: shouldShowNowPlayingAddToTarget(
-        songIds: folderIds,
-        nowPlayingSongIds: snapshot.nowPlaying.songIds,
-        isNowPlayingContext: false,
-      ),
-      includeFavorites: _hasNotFavoriteSongs(folderIds, songsById),
-      onAddToNowPlaying: () async {
-        await _addSongsToNowPlaying(folderIds);
-      },
-      onToggleFavorite: () async {
-        await _toggleSongsFavorite(
-          _notFavoriteSongIds(folderIds, songsById),
-          true,
-        );
-      },
-      onCreatePlaylist: () {
-        _createPlaylist(folder.name, folderIds, snapshot, i18n);
-      },
-      onAddToPlaylist: (playlistId) async {
-        await _addSongsToPlaylist(playlistId, folderIds);
-      },
-    );
     final moveToFolderItem = buildLocalMoveToFolderMenuItem(
       nodes: nodes,
       songsById: songsById,
@@ -126,7 +81,17 @@ extension _LocalPageContextMenus on _LocalPageState {
           useShuffleIcon: true,
           onPressed: () => _playShuffled(folder),
         ),
-        if (addToItem != null) addToItem,
+        if (folder.relativePath.isNotEmpty && folder.songCount > 0)
+          buildDeferredAddToMenu(
+            i18n,
+            () => _loadFolderAddToMenu(
+              folder,
+              songsById,
+              playlists,
+              snapshot,
+              i18n,
+            ),
+          ),
         if (_remote)
           MenuFlyoutItem(
             key: 'download-folder',
@@ -149,36 +114,15 @@ extension _LocalPageContextMenus on _LocalPageState {
           onPressed: () => _selectFolder(folder),
         ),
         if (moveToFolderItem != null) moveToFolderItem,
-        if (_canWriteDirectory)
-          _buildFolderPreferenceMenuItem(i18n, folder, preferenceLevel),
+        if (_canWriteDirectory) _buildFolderPreferenceMenuItem(i18n, folder),
         if (!_remote)
           MenuFlyoutItem(
             key: 'show-in-explorer',
-            text: i18n.t('context.reveal'),
+            text: i18n.revealInFileManagerLabel('context.reveal'),
             pendingText: i18n.t('context.openingLocal'),
             icon: FluentIcons.folder_open_20_regular,
             onPressed: () => _revealFolder(folder),
           ),
-        MenuFlyoutItem(
-          key: 'new-folder',
-          disabled: !_canWriteDirectory,
-          text: i18n.t('local.newFolder'),
-          icon: FluentIcons.add_20_regular,
-          onPressed:
-              () => _createFolder(
-                parent: folder,
-                nodes: nodes,
-                rootPath: snapshot.rootPath,
-                i18n: i18n,
-              ),
-        ),
-        MenuFlyoutItem(
-          key: 'delete-folder',
-          disabled: !_canWriteDirectory,
-          text: i18n.t('local.deleteFolder'),
-          icon: FluentIcons.delete_20_regular,
-          onPressed: () => _requestDeleteFolder(folder, i18n),
-        ),
         MenuFlyoutItem(
           key: 'refresh-folder',
           disabled: !_canWriteDirectory,
@@ -187,31 +131,58 @@ extension _LocalPageContextMenus on _LocalPageState {
           onPressed: () => _refreshFolder(folder, i18n),
         ),
         MenuFlyoutItem(
-          key: 'rename-folder',
-          disabled: !_canWriteDirectory,
-          text: i18n.t('local.renameFolder'),
-          icon: FluentIcons.rename_20_regular,
-          onPressed:
-              () => _renameFolder(
-                folder: folder,
-                nodes: nodes,
-                rootPath: snapshot.rootPath,
-                i18n: i18n,
-              ),
-        ),
-        _buildFolderSortMenuItem(i18n, folder),
-        MenuFlyoutItem(
-          key: 'search-directory',
-          text: i18n.t('local.searchDirectory'),
-          icon: FluentIcons.search_20_regular,
-          onPressed: () => _searchDirectory(folder, i18n),
-        ),
-        MenuFlyoutItem(
-          key: 'hide-folder',
-          disabled: !_canWriteDirectory,
-          text: i18n.t('local.hideFolder'),
-          icon: FluentIcons.eye_off_20_regular,
-          onPressed: () => _hideFolder(folder),
+          key: 'folder-actions',
+          text: i18n.t('local.folderActions'),
+          icon: FluentIcons.folder_20_regular,
+          submenu: [
+            MenuFlyoutItem(
+              key: 'new-folder',
+              disabled: !_canWriteDirectory,
+              text: i18n.t('local.newFolder'),
+              icon: FluentIcons.add_20_regular,
+              onPressed:
+                  () => _createFolder(
+                    parent: folder,
+                    nodes: nodes,
+                    rootPath: snapshot.rootPath,
+                    i18n: i18n,
+                  ),
+            ),
+            MenuFlyoutItem(
+              key: 'delete-folder',
+              disabled: !_canWriteDirectory,
+              text: i18n.t('local.deleteFolder'),
+              icon: FluentIcons.delete_20_regular,
+              onPressed: () => _requestDeleteFolder(folder, i18n),
+            ),
+            MenuFlyoutItem(
+              key: 'rename-folder',
+              disabled: !_canWriteDirectory,
+              text: i18n.t('local.renameFolder'),
+              icon: FluentIcons.rename_20_regular,
+              onPressed:
+                  () => _renameFolder(
+                    folder: folder,
+                    nodes: nodes,
+                    rootPath: snapshot.rootPath,
+                    i18n: i18n,
+                  ),
+            ),
+            _buildFolderSortMenuItem(i18n, folder),
+            MenuFlyoutItem(
+              key: 'search-directory',
+              text: i18n.t('local.searchDirectory'),
+              icon: FluentIcons.search_20_regular,
+              onPressed: () => _searchDirectory(folder, i18n),
+            ),
+            MenuFlyoutItem(
+              key: 'hide-folder',
+              disabled: !_canWriteDirectory,
+              text: i18n.t('local.hideFolder'),
+              icon: FluentIcons.eye_off_20_regular,
+              onPressed: () => _hideFolder(folder),
+            ),
+          ],
         ),
       ],
     );
@@ -226,15 +197,82 @@ extension _LocalPageContextMenus on _LocalPageState {
     required LibraryContentData snapshot,
     required SmPlayerI18n i18n,
   }) async {
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('folder', '${folder.id}', source: _source);
-    if (!mounted) {
-      return;
-    }
+    final moveToFolderItem = buildLocalMoveToFolderMenuItem(
+      nodes: nodes,
+      songsById: songsById,
+      songIds: const [],
+      folderPaths: [folder.path],
+      i18n: i18n,
+      key: 'chain-move-to-folder',
+      onMoveToFolder: (targetFolder) {
+        _moveLocalItemsToFolder(
+          songIds: const [],
+          folderPaths: [folder.path],
+          targetFolderPath: targetFolder.path,
+        );
+      },
+    );
+
+    await showMenuFlyout(
+      context,
+      position: position,
+      items: [
+        MenuFlyoutItem(
+          key: 'chain-shuffle-folder',
+          text: i18n.t('nowPlaying.randomPlay'),
+          useShuffleIcon: true,
+          onPressed: () => _playShuffled(folder),
+        ),
+        if (folder.relativePath.isNotEmpty && folder.songCount > 0)
+          buildDeferredAddToMenu(
+            i18n,
+            () => _loadFolderAddToMenu(
+              folder,
+              songsById,
+              playlists,
+              snapshot,
+              i18n,
+            ),
+          ),
+        if (moveToFolderItem != null) moveToFolderItem,
+        if (_canWriteDirectory)
+          _buildFolderPreferenceMenuItem(
+            i18n,
+            folder,
+            key: 'chain-folder-preference',
+          ),
+        if (!_remote)
+          MenuFlyoutItem(
+            key: 'chain-show-in-explorer',
+            text: i18n.revealInFileManagerLabel('context.reveal'),
+            pendingText: i18n.t('context.openingLocal'),
+            icon: FluentIcons.folder_open_20_regular,
+            onPressed: () => _revealFolder(folder),
+          ),
+        MenuFlyoutItem(
+          key: 'chain-search-directory',
+          text: i18n.t('local.searchDirectory'),
+          icon: FluentIcons.search_20_regular,
+          onPressed: () => _searchDirectory(folder, i18n),
+        ),
+      ],
+    );
+  }
+
+  Future<MenuFlyoutItem?> _loadFolderAddToMenu(
+    FolderNode folder,
+    Map<int, LibrarySong> songsById,
+    List<MultiSelectCommandBarPlaylist> playlists,
+    LibraryContentData snapshot,
+    SmPlayerI18n i18n,
+  ) async {
     final folderIds = await _folderScopeIds(folder);
-    if (!mounted) return;
-    final addToItem = buildAddToPlaylistMenuFlyoutItem(
+    if (!mounted) return null;
+    if (folderIds.isEmpty) {
+      _showMessage(i18n.t('local.noMusicUnderCurrentFolder'));
+      return null;
+    }
+    return buildAddToPlaylistMenuFlyoutItem(
       i18n: i18n,
       songIds: folderIds,
       playlists: playlists,
@@ -260,57 +298,6 @@ extension _LocalPageContextMenus on _LocalPageState {
         await _addSongsToPlaylist(playlistId, folderIds);
       },
     );
-    final moveToFolderItem = buildLocalMoveToFolderMenuItem(
-      nodes: nodes,
-      songsById: songsById,
-      songIds: const [],
-      folderPaths: [folder.path],
-      i18n: i18n,
-      key: 'chain-move-to-folder',
-      onMoveToFolder: (targetFolder) {
-        _moveLocalItemsToFolder(
-          songIds: const [],
-          folderPaths: [folder.path],
-          targetFolderPath: targetFolder.path,
-        );
-      },
-    );
-
-    showMenuFlyout(
-      context,
-      position: position,
-      items: [
-        MenuFlyoutItem(
-          key: 'chain-shuffle-folder',
-          text: i18n.t('nowPlaying.randomPlay'),
-          useShuffleIcon: true,
-          onPressed: () => _playShuffled(folder),
-        ),
-        if (addToItem != null) addToItem,
-        if (moveToFolderItem != null) moveToFolderItem,
-        if (_canWriteDirectory)
-          _buildFolderPreferenceMenuItem(
-            i18n,
-            folder,
-            preferenceLevel,
-            key: 'chain-folder-preference',
-          ),
-        if (!_remote)
-          MenuFlyoutItem(
-            key: 'chain-show-in-explorer',
-            text: i18n.t('context.reveal'),
-            pendingText: i18n.t('context.openingLocal'),
-            icon: FluentIcons.folder_open_20_regular,
-            onPressed: () => _revealFolder(folder),
-          ),
-        MenuFlyoutItem(
-          key: 'chain-search-directory',
-          text: i18n.t('local.searchDirectory'),
-          icon: FluentIcons.search_20_regular,
-          onPressed: () => _searchDirectory(folder, i18n),
-        ),
-      ],
-    );
   }
 
   Future<void> _showSongMenu({
@@ -325,12 +312,6 @@ extension _LocalPageContextMenus on _LocalPageState {
     bool showDelete = true,
   }) async {
     final mediaState = ref.read(mediaControlControllerProvider).state;
-    final preferenceLevel = await ref
-        .read(libraryRepositoryProvider)
-        .getPreferenceLevel('song', '${song.id}');
-    if (!mounted) {
-      return;
-    }
 
     await showMenuFlyout(
       context,
@@ -378,15 +359,14 @@ extension _LocalPageContextMenus on _LocalPageState {
               .read(libraryRepositoryProvider)
               .addPreferenceItem('song', '${song.id}', song.title, level);
         },
-        preferenceLevel: preferenceLevel,
+        loadPreferenceLevel:
+            () => ref
+                .read(libraryRepositoryProvider)
+                .getPreferenceLevel('song', '${song.id}'),
         onUndoPreference:
-            preferenceLevel == null
-                ? null
-                : () async {
-                  await ref
-                      .read(libraryRepositoryProvider)
-                      .removePreferenceItem('song', '${song.id}');
-                },
+            () => ref
+                .read(libraryRepositoryProvider)
+                .removePreferenceItem('song', '${song.id}'),
         onMoveToFolder: (folderPath) {
           moveSongToFolderWithUndo(
             context: context,
@@ -423,26 +403,18 @@ extension _LocalPageContextMenus on _LocalPageState {
             '/albums?album=${Uri.encodeQueryComponent(displayAlbum(song, i18n))}',
           );
         },
-        onSeeMusicInfo:
-            () =>
-                _openMusicDialog(song, SongDialogMode.properties, queueSongIds),
-        onSeeLyrics:
-            () => _openMusicDialog(song, SongDialogMode.lyrics, queueSongIds),
-        onSeeAlbumArt:
-            () => _openMusicDialog(song, SongDialogMode.albumArt, queueSongIds),
+        onSeeMusicInfo: () => _openMusicDialog(song, SongDialogMode.properties),
+        onSeeLyrics: () => _openMusicDialog(song, SongDialogMode.lyrics),
+        onSeeAlbumArt: () => _openMusicDialog(song, SongDialogMode.albumArt),
         onLocateLocal: () => locateSongInLocal(context, song.id),
         onSeeLocal: () => _revealSong(song),
       ),
     );
   }
 
-  void _openMusicDialog(
-    LibrarySong song,
-    SongDialogMode mode,
-    List<int> queueSongIds,
-  ) {
+  void _openMusicDialog(LibrarySong song, SongDialogMode mode) {
     _updateLocalPageState(() {
-      _musicDialog = (song: song, mode: mode, queueSongIds: queueSongIds);
+      _musicDialog = (song: song, mode: mode);
     });
   }
 
@@ -496,35 +468,32 @@ extension _LocalPageContextMenus on _LocalPageState {
 
   MenuFlyoutItem _buildFolderPreferenceMenuItem(
     SmPlayerI18n i18n,
-    FolderNode folder,
-    String? preferenceLevel, {
+    FolderNode folder, {
     String key = 'folder-folder-preference',
   }) {
+    final source = _source;
+    final itemId = '${folder.id}';
     return buildPreferenceMenuFlyoutItem(
       i18n: i18n,
       key: key,
-      preferenceLevel: preferenceLevel,
+      preferenceLevel: null,
+      loadPreferenceLevel:
+          () => ref
+              .read(libraryRepositoryProvider)
+              .getPreferenceLevel('folder', itemId, source: source),
       onUndoPreference:
-          preferenceLevel == null
-              ? null
-              : () async {
-                await ref
-                    .read(libraryRepositoryProvider)
-                    .removePreferenceItem(
-                      'folder',
-                      '${folder.id}',
-                      source: _source,
-                    );
-              },
+          () => ref
+              .read(libraryRepositoryProvider)
+              .removePreferenceItem('folder', itemId, source: source),
       onSetPreference: (level) async {
         await ref
             .read(libraryRepositoryProvider)
             .addPreferenceItem(
               'folder',
-              '${folder.id}',
+              itemId,
               folder.name,
               level,
-              source: _source,
+              source: source,
             );
       },
     );

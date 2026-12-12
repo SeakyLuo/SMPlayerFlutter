@@ -27,6 +27,17 @@ extension _MusicDialogStateTabBuilders on _MusicDialogState {
           properties: _properties,
           artistControllers: _artistControllers,
           titleController: _titleController,
+          renameFileWithTitle: _renameFileWithTitle,
+          onRenameFileWithTitleChanged: (value) {
+            _renameFileWithTitle = value;
+            ref
+                .read(
+                  musicDialogPropertiesStateProvider(
+                    _dialogSessionKey,
+                  ).notifier,
+                )
+                .refresh(dirty: _propertiesDirty);
+          },
           subtitleController: _subtitleController,
           albumController: _albumController,
           albumArtistController: _albumArtistController,
