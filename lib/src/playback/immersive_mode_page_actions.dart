@@ -30,10 +30,7 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
       final share = ref.read(musicShareProvider);
       final device = song.source.deviceId;
       if (device != share.selectedSource) {
-        await withAppLoadingNotification(
-          i18n.t('nowPlaying.loading'),
-          () => share.selectSource(device),
-        );
+        await share.selectSource(device);
       }
       if (!mounted || _isExiting) return;
       _exitImmersiveMode(shellActions, onExitStarted: () => navigate(location));
@@ -80,9 +77,7 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
       onVolumeChange: mediaController.onVolumeChange,
       onToggleMute: mediaController.onToggleMute,
       isCompact: isCompact,
-      onQuickPlay: () {
-        unawaited(_quickPlay());
-      },
+      onQuickPlay: () => _quickPlay(),
       onToggleFavorite:
           currentSong == null
               ? mediaController.onToggleFavorite
@@ -190,17 +185,16 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
 
   void _playQueueTrack(
     LibrarySong song,
-    List<int> queueSongIds,
-    int queueIndex, {
-    bool forward = true,
-  }) {
-    replaceNowPlayingQueueAndPlayIndex(
+    List<int> visibleSongIds,
+    int visibleIndex,
+  ) {
+    playNowPlayingOccurrence(
       ref: ref,
-      snapshot: ref.read(libraryContentDataProvider).value!,
+      snapshot: ref.read(libraryContentDataProvider).requireValue,
       i18n: context.smPlayerI18n,
-      songIds: queueSongIds,
-      queueIndex: queueIndex,
-      forward: forward,
+      songId: song.id,
+      displayedSongIds: visibleSongIds,
+      displayedIndex: visibleIndex,
     );
   }
 
@@ -577,6 +571,24 @@ extension _ImmersiveModePageActions on _ImmersiveModePageState {
       song: song,
       folderPath: folderPath,
     );
+  }
+
+  void _exitImmersiveMode(
+    SmPlayerShellActions? shellActions, {
+    VoidCallback? onExitStarted,
+  }) {
+    if (_isExiting) return;
+    _playerBarHideTimer?.cancel();
+    _updateImmersiveState(() {
+      _isExiting = true;
+    });
+    unawaited(_animateExit(shellActions));
+    onExitStarted?.call();
+  }
+
+  Future<void> _animateExit(SmPlayerShellActions? shellActions) async {
+    await _entranceController.reverse();
+    shellActions?.onExitImmersiveMode?.call();
   }
 
   void _openMusicDialog(SongDialogMode mode) {

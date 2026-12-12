@@ -308,12 +308,9 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
                         });
                       }
                       : null,
-              onSelectAll: () {
-                unawaited(_selectScope(queueSongIds, reverse: false));
-              },
-              onReverseSelection: () {
-                unawaited(_selectScope(queueSongIds, reverse: true));
-              },
+              onSelectAll: () => _selectScope(queueSongIds, reverse: false),
+              onReverseSelection:
+                  () => _selectScope(queueSongIds, reverse: true),
               onClearSelection: () {
                 _updateState(() {
                   _selection.clearSelection();

@@ -461,7 +461,7 @@ class _AlbumSectionHeading extends StatelessWidget {
   });
 
   final String label;
-  final int count;
+  final int? count;
   final SmPlayerI18n i18n;
 
   @override
@@ -482,16 +482,21 @@ class _AlbumSectionHeading extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  i18n.t('cards.albumCount', {'count': count}),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+              if (count case final albumCount?)
+                Flexible(
+                  child: Text(
+                    i18n.t('cards.albumCount', {'count': albumCount}),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
+                )
+              else
+                const Flexible(
+                  child: SmPlayerSkeletonBlock(width: 64, height: 12),
                 ),
-              ),
             ],
           ),
         ),

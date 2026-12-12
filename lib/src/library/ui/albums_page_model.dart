@@ -1,7 +1,6 @@
 part of 'albums_page.dart';
 
 const _albumTileTrackWidth = 180.0;
-const _albumColumnGap = 30.0;
 const _albumQuickJumpWidth = 30.0;
 const _albumGridShellGap = 4.0;
 const _albumCompactGridShellGap = 10.0;

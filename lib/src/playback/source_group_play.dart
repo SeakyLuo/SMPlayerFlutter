@@ -18,12 +18,6 @@ Future<void> playSourceGroup({
   final container = ProviderScope.containerOf(context, listen: false);
   final names = getSongArtists(song);
   final artists = names.isEmpty ? [song.artist] : names;
-  final dismissLoading =
-      song.source is RemoteLibrarySource
-          ? showAppLoadingNotification(
-            context.smPlayerI18n.t('nowPlaying.loading'),
-          )
-          : null;
   try {
     final adapter = container
         .read(libraryRepositoryProvider)
@@ -55,8 +49,6 @@ Future<void> playSourceGroup({
         ),
       );
     }
-  } finally {
-    dismissLoading?.call();
   }
 }
 
@@ -64,17 +56,10 @@ Future<List<int>> sourceShuffleSongIds(WidgetRef ref, List<int> songIds) async {
   if (songIds.isEmpty) return const [];
   final context = ref.context;
   final container = ProviderScope.containerOf(context, listen: false);
-  VoidCallback? dismissLoading;
   try {
     final repository = container.read(libraryRepositoryProvider);
     final paths = await repository.songReferences(songIds);
     final sources = paths.values.map(LibrarySource.fromPath).toSet();
-    if (context.mounted &&
-        sources.any((source) => source is RemoteLibrarySource)) {
-      dismissLoading = showAppLoadingNotification(
-        context.smPlayerI18n.t('nowPlaying.loading'),
-      );
-    }
     final adapter = repository.dataSource(
       sources.length == 1 ? sources.single : const LocalLibrarySource(),
     );
@@ -100,7 +85,5 @@ Future<List<int>> sourceShuffleSongIds(WidgetRef ref, List<int> songIds) async {
       );
     }
     return const [];
-  } finally {
-    dismissLoading?.call();
   }
 }

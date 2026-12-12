@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../app/undoable_notification.dart';
 import '../library/ui/menu_flyout.dart';
 import '../remote/music_source_selector.dart';
 
@@ -55,23 +54,15 @@ Future<void> showMacosPopupMenu(
   });
   if (selection == null || !context.mounted) return;
   final item = actions[selection];
-  final dismissLoading =
-      item.keepOpen && item.pendingText != null
-          ? showAppLoadingNotification(item.pendingText!)
-          : null;
-  try {
-    await runMusicShareAction(
-      context,
-      failureMessageKey: 'song.updateFailed',
-      () async {
-        if (item.onPressedWithContext case final onPressed?) {
-          await onPressed(context);
-        } else {
-          await item.onPressed?.call();
-        }
-      },
-    );
-  } finally {
-    dismissLoading?.call();
-  }
+  await runMusicShareAction(
+    context,
+    failureMessageKey: 'song.updateFailed',
+    () async {
+      if (item.onPressedWithContext case final onPressed?) {
+        await onPressed(context);
+      } else {
+        await item.onPressed?.call();
+      }
+    },
+  );
 }

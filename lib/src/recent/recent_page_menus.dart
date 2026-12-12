@@ -359,103 +359,85 @@ extension _RecentPageMenus on _RecentPageState {
   }
 
   Future<void> _removeRecentSearchesWithUndo(List<int> entryIds) =>
-      runMusicShareAction(
-        context,
-        showLoading:
-            ref.read(selectedLibraryDataSourceProvider).source.deviceId !=
-            'local',
-        () async {
-          final repository = ref.read(libraryRepositoryProvider);
-          final recentSearches = ref.read(recentSearchesProvider.notifier);
-          final entryIdSet = entryIds.toSet();
-          final entries =
-              ref
-                  .read(recentSearchesProvider)
-                  .value!
-                  .where((entry) => entryIdSet.contains(entry.id))
-                  .toList();
-          await repository.removeRecentSearches(entryIds);
-          await recentSearches.remove(entryIds);
-          if (!mounted) {
-            return;
-          }
-          showUndoableNotification(
-            context: context,
-            i18n: context.smPlayerI18n,
-            message: context.smPlayerI18n.t('notification.operationDone'),
-            onUndo:
-                () => runMusicShareAction(context, () async {
-                  await repository.restoreRecentSearches(entries);
-                  await recentSearches.restore(entries);
-                }),
-          );
-        },
-      );
+      runMusicShareAction(context, () async {
+        final repository = ref.read(libraryRepositoryProvider);
+        final recentSearches = ref.read(recentSearchesProvider.notifier);
+        final entryIdSet = entryIds.toSet();
+        final entries =
+            ref
+                .read(recentSearchesProvider)
+                .value!
+                .where((entry) => entryIdSet.contains(entry.id))
+                .toList();
+        await repository.removeRecentSearches(entryIds);
+        await recentSearches.remove(entryIds);
+        if (!mounted) {
+          return;
+        }
+        showUndoableNotification(
+          context: context,
+          i18n: context.smPlayerI18n,
+          message: context.smPlayerI18n.t('notification.operationDone'),
+          onUndo:
+              () => runMusicShareAction(context, () async {
+                await repository.restoreRecentSearches(entries);
+                await recentSearches.restore(entries);
+              }),
+        );
+      });
 
   Future<void> _removeRecentBrowsesWithUndo(List<int> entryIds) =>
-      runMusicShareAction(
-        context,
-        showLoading:
-            ref.read(selectedLibraryDataSourceProvider).source.deviceId !=
-            'local',
-        () async {
-          final repository = ref.read(libraryRepositoryProvider);
-          final recentBrowses = ref.read(recentBrowsesProvider.notifier);
-          final entryIdSet = entryIds.toSet();
-          final entries =
-              ref
-                  .read(recentBrowsesProvider)
-                  .value!
-                  .where((entry) => entryIdSet.contains(entry.id))
-                  .toList();
-          await repository.removeRecentBrowses(entryIds);
-          await recentBrowses.remove(entryIds);
-          if (!mounted) {
-            return;
-          }
-          showUndoableNotification(
-            context: context,
-            i18n: context.smPlayerI18n,
-            message: context.smPlayerI18n.t('notification.operationDone'),
-            onUndo:
-                () => runMusicShareAction(context, () async {
-                  await repository.restoreRecentBrowses(entryIds);
-                  await recentBrowses.restore(entries);
-                }),
-          );
-        },
-      );
+      runMusicShareAction(context, () async {
+        final repository = ref.read(libraryRepositoryProvider);
+        final recentBrowses = ref.read(recentBrowsesProvider.notifier);
+        final entryIdSet = entryIds.toSet();
+        final entries =
+            ref
+                .read(recentBrowsesProvider)
+                .value!
+                .where((entry) => entryIdSet.contains(entry.id))
+                .toList();
+        await repository.removeRecentBrowses(entryIds);
+        await recentBrowses.remove(entryIds);
+        if (!mounted) {
+          return;
+        }
+        showUndoableNotification(
+          context: context,
+          i18n: context.smPlayerI18n,
+          message: context.smPlayerI18n.t('notification.operationDone'),
+          onUndo:
+              () => runMusicShareAction(context, () async {
+                await repository.restoreRecentBrowses(entryIds);
+                await recentBrowses.restore(entries);
+              }),
+        );
+      });
 
   Future<void> _removeRecentPlayedWithUndo(List<int> songIds) =>
-      runMusicShareAction(
-        context,
-        showLoading:
-            ref.read(selectedLibraryDataSourceProvider).source.deviceId !=
-            'local',
-        () async {
-          final repository = ref.read(libraryRepositoryProvider);
-          final recentSongs = ref.read(recentSongsProvider.notifier);
-          final songIdSet = songIds.toSet();
-          final removedSongs =
-              ref
-                  .read(recentSongsProvider)
-                  .where((song) => songIdSet.contains(song.id))
-                  .toList();
-          await repository.removeRecentPlayed(songIds);
-          recentSongs.remove(songIds);
-          if (!mounted) {
-            return;
-          }
-          showUndoableNotification(
-            context: context,
-            i18n: context.smPlayerI18n,
-            message: context.smPlayerI18n.t('notification.operationDone'),
-            onUndo:
-                () => runMusicShareAction(context, () async {
-                  await repository.restoreRecentPlayed(songIds);
-                  recentSongs.restore(removedSongs);
-                }),
-          );
-        },
-      );
+      runMusicShareAction(context, () async {
+        final repository = ref.read(libraryRepositoryProvider);
+        final recentSongs = ref.read(recentSongsProvider.notifier);
+        final songIdSet = songIds.toSet();
+        final removedSongs =
+            ref
+                .read(recentSongsProvider)
+                .where((song) => songIdSet.contains(song.id))
+                .toList();
+        await repository.removeRecentPlayed(songIds);
+        recentSongs.remove(songIds);
+        if (!mounted) {
+          return;
+        }
+        showUndoableNotification(
+          context: context,
+          i18n: context.smPlayerI18n,
+          message: context.smPlayerI18n.t('notification.operationDone'),
+          onUndo:
+              () => runMusicShareAction(context, () async {
+                await repository.restoreRecentPlayed(songIds);
+                recentSongs.restore(removedSongs);
+              }),
+        );
+      });
 }

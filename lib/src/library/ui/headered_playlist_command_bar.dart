@@ -81,26 +81,20 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
             CommandBarButton(
               icon: FluentIcons.edit_20_regular,
               label: captionForHeaderedPlaylist(i18n, 'rename'),
-              onPressed: () {
-                unawaited(_requestRename(i18n));
-              },
+              onPressed: () => _requestRename(i18n),
             ),
           if (widget.canClear)
             CommandBarButton(
               icon: FluentIcons.broom_20_regular,
               label: captionForHeaderedPlaylist(i18n, 'clear'),
               disabled: !hasSongs,
-              onPressed: () {
-                unawaited(_requestClear(i18n));
-              },
+              onPressed: () => _requestClear(i18n),
             ),
           if (widget.canDelete)
             CommandBarButton(
               icon: FluentIcons.delete_20_regular,
               label: captionForHeaderedPlaylist(i18n, 'delete'),
-              onPressed: () {
-                unawaited(_requestDelete(i18n));
-              },
+              onPressed: () => _requestDelete(i18n),
             ),
           if (widget.canEditArtwork && widget.onEditArtwork != null)
             CommandBarButton(
@@ -158,9 +152,7 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
             key: 'rename',
             text: captionForHeaderedPlaylist(i18n, 'rename'),
             icon: FluentIcons.edit_20_regular,
-            onPressed: () {
-              unawaited(_requestRename(i18n));
-            },
+            onPressed: () => _requestRename(i18n),
           ),
         if (widget.canClear)
           MenuFlyoutItem(
@@ -168,18 +160,14 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
             text: captionForHeaderedPlaylist(i18n, 'clear'),
             icon: FluentIcons.broom_20_regular,
             disabled: !hasSongs,
-            onPressed: () {
-              unawaited(_requestClear(i18n));
-            },
+            onPressed: () => _requestClear(i18n),
           ),
         if (widget.canDelete)
           MenuFlyoutItem(
             key: 'delete',
             text: captionForHeaderedPlaylist(i18n, 'delete'),
             icon: FluentIcons.delete_20_regular,
-            onPressed: () {
-              unawaited(_requestDelete(i18n));
-            },
+            onPressed: () => _requestDelete(i18n),
           ),
         if (widget.canEditArtwork && widget.onEditArtwork != null)
           MenuFlyoutItem(

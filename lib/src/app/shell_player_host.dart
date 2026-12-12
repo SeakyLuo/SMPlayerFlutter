@@ -5,6 +5,7 @@ import '../library/ui/local_song_location.dart';
 import '../playback/source_group_play.dart';
 import '../remote/music_source_providers.dart';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smplayer_flutter/src/app/shell_layout_state.dart';
@@ -37,6 +38,8 @@ class ShellPlayerHost extends StatelessWidget {
   const ShellPlayerHost({
     super.key,
     required this.layout,
+    required this.immersiveOverlayVisible,
+    required this.immersiveTransitionProgress,
     this.duoNavigation,
     required this.mediaControlController,
     required this.settingsController,
@@ -50,6 +53,7 @@ class ShellPlayerHost extends StatelessWidget {
     required this.syncDesktopFeatures,
     required this.desktopLyricsForSong,
     required this.onTogglePlayPause,
+    required this.onPlayWithoutTrack,
     required this.onPrevious,
     required this.onForcePrevious,
     required this.onNext,
@@ -70,6 +74,8 @@ class ShellPlayerHost extends StatelessWidget {
   });
 
   final ShellLayoutState layout;
+  final bool immersiveOverlayVisible;
+  final ValueListenable<double> immersiveTransitionProgress;
   final Widget? duoNavigation;
   final MediaControlController mediaControlController;
   final SettingsController settingsController;
@@ -89,13 +95,14 @@ class ShellPlayerHost extends StatelessWidget {
   final ShellDesktopSync syncDesktopFeatures;
   final LyricsSnapshot? Function(LibrarySong? song) desktopLyricsForSong;
   final bool Function() onTogglePlayPause;
-  final bool Function({bool forcePrevious}) onPrevious;
+  final Future<void> Function() onPlayWithoutTrack;
+  final Future<void> Function() onPrevious;
   final VoidCallback onForcePrevious;
-  final bool Function() onNext;
+  final Future<void> Function() onNext;
   final VoidCallback onToggleShuffle;
   final VoidCallback onToggleDesktopLyrics;
   final void Function(WidgetRef ref, LibrarySong song) onToggleFavorite;
-  final void Function(WidgetRef ref) onQuickPlay;
+  final Future<void> Function(WidgetRef ref) onQuickPlay;
   final VoidCallback onOpenNowPlaying;
   final void Function(LibrarySong song, WidgetRef ref) onArtworkError;
   final VoidCallback onToggleWindowFullScreen;
@@ -120,317 +127,338 @@ class ShellPlayerHost extends StatelessWidget {
       height: duoNavigation == null ? layout.playerHeight : null,
       child: SizedBox.expand(
         key: SmPlayerShellKeys.reservedPlayer,
-        child: Consumer(
-          builder: (context, ref, _) {
-            ref.watch(
-              mediaControlControllerProvider.select(
-                (controller) => (
-                  track: controller.state.track,
-                  selectedQueueIndex: controller.state.selectedQueueIndex,
-                  disabled: controller.state.disabled,
-                  isPlaying: controller.state.isPlaying,
-                  playbackStatus: controller.state.playbackStatus,
-                  volume: controller.state.volume,
-                  isMuted: controller.state.isMuted,
-                  mode: controller.state.mode,
-                  durationSeconds: controller.state.durationSeconds,
-                  isProgressSeeking: controller.state.isProgressSeeking,
-                  playbackNoticeKey: controller.state.playbackNoticeKey,
-                  restartThresholdReached:
-                      controller.state.progressSeconds >
-                      previousTrackRestartThresholdSeconds,
+        child: ValueListenableBuilder<double>(
+          valueListenable: immersiveTransitionProgress,
+          builder:
+              (context, progress, child) => IgnorePointer(
+                ignoring: immersiveOverlayVisible,
+                child: ExcludeFocus(
+                  excluding: immersiveOverlayVisible,
+                  child: ExcludeSemantics(
+                    excluding: immersiveOverlayVisible,
+                    child: Opacity(
+                      // The normal player still covers the workspace edge
+                      // while the immersive backdrop is fading.
+                      opacity:
+                          immersiveOverlayVisible
+                              ? 1 - const Interval(0.65, 1).transform(progress)
+                              : 1,
+                      child: child,
+                    ),
+                  ),
                 ),
               ),
-            );
-            final mediaControlState = mediaControlController.state;
-            final snapshot = ref.watch(libraryContentDataProvider).valueOrNull;
-            scheduleRestorePlaybackTrack(snapshot);
-            final currentSong =
-                ref.watch(
-                  librarySongOverridesProvider.select(
-                    (songs) => songs[mediaControlState.track.id],
+          child: Consumer(
+            builder: (context, ref, _) {
+              ref.watch(
+                mediaControlControllerProvider.select(
+                  (controller) => (
+                    track: controller.state.track,
+                    selectedQueueIndex: controller.state.selectedQueueIndex,
+                    disabled: controller.state.disabled,
+                    isPlaying: controller.state.isPlaying,
+                    playbackStatus: controller.state.playbackStatus,
+                    volume: controller.state.volume,
+                    isMuted: controller.state.isMuted,
+                    mode: controller.state.mode,
+                    durationSeconds: controller.state.durationSeconds,
+                    isProgressSeeking: controller.state.isProgressSeeking,
+                    playbackNoticeKey: controller.state.playbackNoticeKey,
+                    restartThresholdReached:
+                        controller.state.progressSeconds >
+                        previousTrackRestartThresholdSeconds,
                   ),
-                ) ??
-                resolvePlayerSong(mediaControlState, snapshot);
-            ref.watch(nowPlayingQueueOverrideProvider);
-            final playbackIds =
-                snapshot == null ? const <int>[] : playbackSongIds(snapshot);
-            final previousButtonRestartsTrack =
-                playbackIds.isNotEmpty &&
-                shouldRestartCurrentTrackForPrevious(
-                  progressSeconds: mediaControlState.progressSeconds,
-                  queueLength: playbackIds.length,
-                  restartAfterThresholdEnabled:
-                      settingsController.snapshot.previousButtonRestartsTrack,
-                );
-            ensurePlayerArtworkResolved(currentSong, ref);
-            final i18n =
-                ref.watch(smPlayerI18nProvider).valueOrNull ??
-                const SmPlayerI18n(
-                  locale: smPlayerFallbackLocale,
-                  messages: {},
-                );
-            final recentSongs = ref.watch(recentSongsProvider);
-            final librarySongs = snapshot?.songs ?? const <LibrarySong>[];
-            final ValueChanged<List<int>>? playSongs =
-                snapshot == null
-                    ? null
-                    : (songIds) {
-                      if (songIds.isEmpty) {
-                        return;
-                      }
-                      replaceNowPlayingQueueAndPlayIndex(
-                        ref: ref,
-                        snapshot: snapshot,
-                        i18n: i18n,
-                        songIds: songIds,
-                        queueIndex: 0,
-                        mediaController: mediaControlController,
-                      );
-                    };
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                MediaControl(
-                  mobileBottomBar: layout.mobileBottomBar,
-                  duoBar: layout.hasDuoRail ? layout.duoBar : null,
-                  duoNavigation: duoNavigation,
-                  track: mediaControlState.track,
-                  currentSong: currentSong,
-                  nowPlayingSongIds: snapshot?.nowPlaying.songIds ?? const [],
-                  librarySongs: librarySongs,
-                  libraryHasSongs:
-                      (ref.watch(librarySongCountProvider).valueOrNull ?? 0) >
-                      0,
-                  recentSongs: recentSongs,
-                  playlists: ref.watch(currentLibraryPlaylistsProvider),
-                  folders: snapshot?.folders ?? const [],
-                  onPlaySongs: playSongs,
-                  onPlayArtist:
-                      currentSong == null || playSongs == null
-                          ? null
-                          : () {
-                            unawaited(
-                              playSourceGroup(
-                                context: context,
-                                ref: ref,
-                                song: currentSong,
-                                artist: true,
-                                onPlaySongs: playSongs,
-                              ),
-                            );
-                          },
-                  onPlayAlbum:
-                      currentSong == null || playSongs == null
-                          ? null
-                          : () {
-                            unawaited(
-                              playSourceGroup(
-                                context: context,
-                                ref: ref,
-                                song: currentSong,
-                                artist: false,
-                                onPlaySongs: playSongs,
-                              ),
-                            );
-                          },
-                  disabled: isPlaybackQueueEmpty(snapshot),
-                  isPlaying: mediaControlState.isPlaying,
-                  volume: mediaControlState.volume,
-                  isMuted: mediaControlState.isMuted,
-                  mode: mediaControlState.mode,
-                  progressSeconds: mediaControlState.progressSeconds,
-                  durationSeconds: mediaControlState.durationSeconds,
-                  previousButtonRestartsTrack: previousButtonRestartsTrack,
-                  playbackNoticeKey: mediaControlState.playbackNoticeKey,
-                  leadingBuilder:
-                      (context, compact) => _ShellPlayerTrackInfo(
-                        currentSong: currentSong,
-                        compact: compact,
-                        desktopLyricsForSong: desktopLyricsForSong,
-                        onArtworkError:
-                            currentSong == null
-                                ? null
-                                : () {
-                                  onArtworkError(currentSong, ref);
-                                },
-                        onPressed: onOpenNowPlaying,
-                      ),
-                  onTogglePlayPause: onTogglePlayPause,
-                  onPrevious: onPrevious,
-                  onForcePrevious: onForcePrevious,
-                  onNext: onNext,
-                  onSeek: mediaControlController.onSeek,
-                  onBeginSeek: mediaControlController.onBeginSeek,
-                  onEndSeek: mediaControlController.onEndSeek,
-                  onVolumeChange: mediaControlController.onVolumeChange,
-                  onToggleMute: mediaControlController.onToggleMute,
-                  onToggleShuffle: onToggleShuffle,
-                  onToggleRepeat: mediaControlController.onToggleRepeat,
-                  onToggleRepeatOne: mediaControlController.onToggleRepeatOne,
-                  desktopLyricsEnabled:
-                      settingsController.snapshot.desktopLyricsEnabled,
-                  onToggleDesktopLyrics:
-                      Platform.isAndroid || Platform.isIOS
-                          ? null
-                          : onToggleDesktopLyrics,
-                  onToggleFavorite:
-                      currentSong == null
-                          ? mediaControlController.onToggleFavorite
-                          : () {
-                            onToggleFavorite(ref, currentSong);
-                          },
-                  onPlayWithoutTrack: onTogglePlayPause,
-                  onQuickPlay: () {
-                    onQuickPlay(ref);
-                  },
-                  onOpenNowPlaying: onOpenNowPlaying,
-                  onOpenQueue: () {
-                    unawaited(showImmersiveModeQueueSheet(context));
-                  },
-                  onArtworkError:
-                      currentSong == null
-                          ? null
-                          : () {
-                            onArtworkError(currentSong, ref);
-                          },
-                  onToggleWindowFullScreen: onToggleWindowFullScreen,
-                  isWindowFullScreen: isWindowFullScreen,
-                  onEnterMiniMode: onEnterMiniMode,
-                  onOpenVoiceAssistant:
-                      onOpenVoiceAssistant == null
-                          ? null
-                          : () {
-                            onOpenVoiceAssistant!(snapshot, i18n);
-                          },
-                  onAddToNowPlaying:
-                      currentSong == null
-                          ? null
-                          : () {
-                            onAddToNowPlaying(ref, currentSong);
-                          },
-                  onCreatePlaylist:
-                      currentSong == null
-                          ? null
-                          : (name) {
-                            onCreatePlaylist(ref, currentSong, name);
-                          },
-                  onAddToPlaylist:
-                      currentSong == null
-                          ? null
-                          : (playlistId) {
-                            onAddToPlaylist(ref, currentSong, playlistId);
-                          },
-                  onResolvePreferenceLevel:
-                      currentSong == null
-                          ? null
-                          : () {
-                            return ref
+                ),
+              );
+              final mediaControlState = mediaControlController.state;
+              final snapshot =
+                  ref.watch(libraryContentDataProvider).valueOrNull;
+              scheduleRestorePlaybackTrack(snapshot);
+              final currentSong =
+                  ref.watch(
+                    librarySongOverridesProvider.select(
+                      (songs) => songs[mediaControlState.track.id],
+                    ),
+                  ) ??
+                  resolvePlayerSong(mediaControlState, snapshot);
+              ref.watch(nowPlayingQueueOverrideProvider);
+              final playbackIds =
+                  snapshot == null ? const <int>[] : playbackSongIds(snapshot);
+              final previousButtonRestartsTrack =
+                  playbackIds.isNotEmpty &&
+                  shouldRestartCurrentTrackForPrevious(
+                    progressSeconds: mediaControlState.progressSeconds,
+                    queueLength: playbackIds.length,
+                    restartAfterThresholdEnabled:
+                        settingsController.snapshot.previousButtonRestartsTrack,
+                  );
+              ensurePlayerArtworkResolved(currentSong, ref);
+              final i18n =
+                  ref.watch(smPlayerI18nProvider).valueOrNull ??
+                  const SmPlayerI18n(
+                    locale: smPlayerFallbackLocale,
+                    messages: {},
+                  );
+              final recentSongs = ref.watch(recentSongsProvider);
+              final librarySongs = snapshot?.songs ?? const <LibrarySong>[];
+              final ValueChanged<List<int>>? playSongs =
+                  snapshot == null
+                      ? null
+                      : (songIds) {
+                        if (songIds.isEmpty) {
+                          return;
+                        }
+                        replaceNowPlayingQueueAndPlayIndex(
+                          ref: ref,
+                          snapshot: snapshot,
+                          i18n: i18n,
+                          songIds: songIds,
+                          queueIndex: 0,
+                          mediaController: mediaControlController,
+                        );
+                      };
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  MediaControl(
+                    mobileBottomBar: layout.mobileBottomBar,
+                    duoBar: layout.hasDuoRail ? layout.duoBar : null,
+                    duoNavigation: duoNavigation,
+                    track: mediaControlState.track,
+                    currentSong: currentSong,
+                    nowPlayingSongIds: snapshot?.nowPlaying.songIds ?? const [],
+                    librarySongs: librarySongs,
+                    libraryHasSongs:
+                        (ref.watch(librarySongCountProvider).valueOrNull ?? 0) >
+                        0,
+                    recentSongs: recentSongs,
+                    playlists: ref.watch(currentLibraryPlaylistsProvider),
+                    folders: snapshot?.folders ?? const [],
+                    onPlaySongs: playSongs,
+                    onPlayArtist:
+                        currentSong == null || playSongs == null
+                            ? null
+                            : () {
+                              unawaited(
+                                playSourceGroup(
+                                  context: context,
+                                  ref: ref,
+                                  song: currentSong,
+                                  artist: true,
+                                  onPlaySongs: playSongs,
+                                ),
+                              );
+                            },
+                    onPlayAlbum:
+                        currentSong == null || playSongs == null
+                            ? null
+                            : () {
+                              unawaited(
+                                playSourceGroup(
+                                  context: context,
+                                  ref: ref,
+                                  song: currentSong,
+                                  artist: false,
+                                  onPlaySongs: playSongs,
+                                ),
+                              );
+                            },
+                    disabled: isPlaybackQueueEmpty(snapshot),
+                    isPlaying: mediaControlState.isPlaying,
+                    volume: mediaControlState.volume,
+                    isMuted: mediaControlState.isMuted,
+                    mode: mediaControlState.mode,
+                    progressSeconds: mediaControlState.progressSeconds,
+                    durationSeconds: mediaControlState.durationSeconds,
+                    previousButtonRestartsTrack: previousButtonRestartsTrack,
+                    playbackNoticeKey: mediaControlState.playbackNoticeKey,
+                    leadingBuilder:
+                        (context, compact) => _ShellPlayerTrackInfo(
+                          currentSong: currentSong,
+                          compact: compact,
+                          desktopLyricsForSong: desktopLyricsForSong,
+                          onArtworkError:
+                              currentSong == null
+                                  ? null
+                                  : () {
+                                    onArtworkError(currentSong, ref);
+                                  },
+                          onPressed: onOpenNowPlaying,
+                        ),
+                    onTogglePlayPause: onTogglePlayPause,
+                    onPrevious: onPrevious,
+                    onForcePrevious: onForcePrevious,
+                    onNext: onNext,
+                    onSeek: mediaControlController.onSeek,
+                    onBeginSeek: mediaControlController.onBeginSeek,
+                    onEndSeek: mediaControlController.onEndSeek,
+                    onVolumeChange: mediaControlController.onVolumeChange,
+                    onToggleMute: mediaControlController.onToggleMute,
+                    onToggleShuffle: onToggleShuffle,
+                    onToggleRepeat: mediaControlController.onToggleRepeat,
+                    onToggleRepeatOne: mediaControlController.onToggleRepeatOne,
+                    desktopLyricsEnabled:
+                        settingsController.snapshot.desktopLyricsEnabled,
+                    onToggleDesktopLyrics:
+                        Platform.isAndroid || Platform.isIOS
+                            ? null
+                            : onToggleDesktopLyrics,
+                    onToggleFavorite:
+                        currentSong == null
+                            ? mediaControlController.onToggleFavorite
+                            : () {
+                              onToggleFavorite(ref, currentSong);
+                            },
+                    onPlayWithoutTrack: onPlayWithoutTrack,
+                    onQuickPlay: () => onQuickPlay(ref),
+                    onOpenNowPlaying: onOpenNowPlaying,
+                    onOpenQueue: () {
+                      unawaited(showImmersiveModeQueueSheet(context));
+                    },
+                    onArtworkError:
+                        currentSong == null
+                            ? null
+                            : () {
+                              onArtworkError(currentSong, ref);
+                            },
+                    onToggleWindowFullScreen: onToggleWindowFullScreen,
+                    isWindowFullScreen: isWindowFullScreen,
+                    onEnterMiniMode: onEnterMiniMode,
+                    onOpenVoiceAssistant:
+                        onOpenVoiceAssistant == null
+                            ? null
+                            : () {
+                              onOpenVoiceAssistant!(snapshot, i18n);
+                            },
+                    onAddToNowPlaying:
+                        currentSong == null
+                            ? null
+                            : () {
+                              onAddToNowPlaying(ref, currentSong);
+                            },
+                    onCreatePlaylist:
+                        currentSong == null
+                            ? null
+                            : (name) {
+                              onCreatePlaylist(ref, currentSong, name);
+                            },
+                    onAddToPlaylist:
+                        currentSong == null
+                            ? null
+                            : (playlistId) {
+                              onAddToPlaylist(ref, currentSong, playlistId);
+                            },
+                    onResolvePreferenceLevel:
+                        currentSong == null
+                            ? null
+                            : () {
+                              return ref
+                                  .read(libraryRepositoryProvider)
+                                  .getPreferenceLevel(
+                                    'song',
+                                    '${currentSong.id}',
+                                  );
+                            },
+                    onUndoPreference:
+                        currentSong == null
+                            ? null
+                            : () => ref
                                 .read(libraryRepositoryProvider)
-                                .getPreferenceLevel(
+                                .removePreferenceItem(
                                   'song',
                                   '${currentSong.id}',
-                                );
-                          },
-                  onUndoPreference:
-                      currentSong == null
-                          ? null
-                          : () => ref
-                              .read(libraryRepositoryProvider)
-                              .removePreferenceItem(
-                                'song',
-                                '${currentSong.id}',
-                              ),
-                  onSetPreference:
-                      currentSong == null
-                          ? null
-                          : (level) => ref
-                              .read(libraryRepositoryProvider)
-                              .addPreferenceItem(
-                                'song',
-                                '${currentSong.id}',
-                                currentSong.title,
-                                level,
-                              ),
-                  onSeeArtist:
-                      currentSong == null
-                          ? null
-                          : () {
-                            final artist = resolvePlayerArtistRouteName(
-                              currentSong,
-                              context.smPlayerI18n,
-                            );
-                            onNavigate(
-                              '/artists?artist=${Uri.encodeQueryComponent(artist)}',
-                            );
-                          },
-                  onSeeAlbum:
-                      currentSong == null
-                          ? null
-                          : () {
-                            final album =
-                                currentSong.album.isEmpty
-                                    ? context.smPlayerI18n.t(
-                                      'common.albumUnknown',
-                                    )
-                                    : currentSong.album;
-                            onNavigate(
-                              '/albums?album=${Uri.encodeQueryComponent(album)}',
-                            );
-                          },
-                  onSeeMusicInfo:
-                      currentSong == null
-                          ? null
-                          : () {
-                            playerDialogNotifier.value = (
-                              song: currentSong,
-                              mode: SongDialogMode.properties,
-                            );
-                          },
-                  onSeeLyrics:
-                      currentSong == null
-                          ? null
-                          : () {
-                            playerDialogNotifier.value = (
-                              song: currentSong,
-                              mode: SongDialogMode.lyrics,
-                            );
-                          },
-                  onSeeAlbumArt:
-                      currentSong == null
-                          ? null
-                          : () {
-                            playerDialogNotifier.value = (
-                              song: currentSong,
-                              mode: SongDialogMode.albumArt,
-                            );
-                          },
-                  onLocateLocal:
-                      currentSong == null
-                          ? null
-                          : () => locateSongInLocal(
-                            context,
-                            currentSong.id,
-                            onNavigate: onNavigate,
-                          ),
-                  onSeeLocal:
-                      currentSong == null
-                          ? null
-                          : () {
-                            onRevealPath(currentSong.path);
-                          },
-                ),
-                _ShellPlayerDesktopSync(
-                  mediaControlController: mediaControlController,
-                  i18n: i18n,
-                  snapshot: snapshot,
-                  recentSongs: recentSongs,
-                  currentSong: currentSong,
-                  syncDesktopFeatures: syncDesktopFeatures,
-                ),
-              ],
-            );
-          },
+                                ),
+                    onSetPreference:
+                        currentSong == null
+                            ? null
+                            : (level) => ref
+                                .read(libraryRepositoryProvider)
+                                .addPreferenceItem(
+                                  'song',
+                                  '${currentSong.id}',
+                                  currentSong.title,
+                                  level,
+                                ),
+                    onSeeArtist:
+                        currentSong == null
+                            ? null
+                            : () {
+                              final artist = resolvePlayerArtistRouteName(
+                                currentSong,
+                                context.smPlayerI18n,
+                              );
+                              onNavigate(
+                                '/artists?artist=${Uri.encodeQueryComponent(artist)}',
+                              );
+                            },
+                    onSeeAlbum:
+                        currentSong == null
+                            ? null
+                            : () {
+                              final album =
+                                  currentSong.album.isEmpty
+                                      ? context.smPlayerI18n.t(
+                                        'common.albumUnknown',
+                                      )
+                                      : currentSong.album;
+                              onNavigate(
+                                '/albums?album=${Uri.encodeQueryComponent(album)}',
+                              );
+                            },
+                    onSeeMusicInfo:
+                        currentSong == null
+                            ? null
+                            : () {
+                              playerDialogNotifier.value = (
+                                song: currentSong,
+                                mode: SongDialogMode.properties,
+                              );
+                            },
+                    onSeeLyrics:
+                        currentSong == null
+                            ? null
+                            : () {
+                              playerDialogNotifier.value = (
+                                song: currentSong,
+                                mode: SongDialogMode.lyrics,
+                              );
+                            },
+                    onSeeAlbumArt:
+                        currentSong == null
+                            ? null
+                            : () {
+                              playerDialogNotifier.value = (
+                                song: currentSong,
+                                mode: SongDialogMode.albumArt,
+                              );
+                            },
+                    onLocateLocal:
+                        currentSong == null
+                            ? null
+                            : () => locateSongInLocal(
+                              context,
+                              currentSong.id,
+                              onNavigate: onNavigate,
+                            ),
+                    onSeeLocal:
+                        currentSong == null
+                            ? null
+                            : () {
+                              onRevealPath(currentSong.path);
+                            },
+                  ),
+                  _ShellPlayerDesktopSync(
+                    mediaControlController: mediaControlController,
+                    i18n: i18n,
+                    snapshot: snapshot,
+                    recentSongs: recentSongs,
+                    currentSong: currentSong,
+                    syncDesktopFeatures: syncDesktopFeatures,
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

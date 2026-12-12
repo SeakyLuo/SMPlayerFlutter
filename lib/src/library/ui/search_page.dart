@@ -557,33 +557,29 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Future<void> _playCard(SearchResultType type, SearchResult card) {
     final source = ref.read(selectedLibraryDataSourceProvider).source;
-    return runMusicShareAction(
-      context,
-      showLoading: source.deviceId != 'local',
-      () async {
-        final ids = await _cardIds(card);
-        if (!mounted ||
-            ref.read(selectedLibraryDataSourceProvider).source != source) {
-          return;
-        }
-        if (ids.isEmpty) {
-          showAppNotification(
-            context: context,
-            message: context.smPlayerI18n.t('random.noPlayableSongs'),
-          );
-          return;
-        }
-        if (type == SearchResultType.artists) {
-          await recordRecentArtistPlayback(ref, card.title);
-        }
-        if (!mounted) return;
-        final shuffled = await sourceShuffleSongIds(ref, ids);
-        if (mounted &&
-            ref.read(selectedLibraryDataSourceProvider).source == source) {
-          _playSongIds(shuffled);
-        }
-      },
-    );
+    return runMusicShareAction(context, () async {
+      final ids = await _cardIds(card);
+      if (!mounted ||
+          ref.read(selectedLibraryDataSourceProvider).source != source) {
+        return;
+      }
+      if (ids.isEmpty) {
+        showAppNotification(
+          context: context,
+          message: context.smPlayerI18n.t('random.noPlayableSongs'),
+        );
+        return;
+      }
+      if (type == SearchResultType.artists) {
+        await recordRecentArtistPlayback(ref, card.title);
+      }
+      if (!mounted) return;
+      final shuffled = await sourceShuffleSongIds(ref, ids);
+      if (mounted &&
+          ref.read(selectedLibraryDataSourceProvider).source == source) {
+        _playSongIds(shuffled);
+      }
+    });
   }
 
   void _playTrack(LibrarySong song, int index, List<int> songIds) {
@@ -650,29 +646,25 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Future<void> _showAlbumArtPreview(SearchResult card) {
     final source = ref.read(selectedLibraryDataSourceProvider).source;
-    return runMusicShareAction(
-      context,
-      showLoading: card.scope != null && source.deviceId != 'local',
-      () async {
-        final ids = await _cardIds(card);
-        if (!mounted ||
-            ref.read(selectedLibraryDataSourceProvider).source != source) {
-          return;
-        }
-        if (ids.isEmpty) {
-          showAppNotification(
-            context: context,
-            message: context.smPlayerI18n.t('random.noPlayableSongs'),
-          );
-          return;
-        }
-        setState(() {
-          _albumArtPreview = card.withIds(ids);
-          _musicDialog = null;
-          _musicDialogLyricsMatch = null;
-        });
-      },
-    );
+    return runMusicShareAction(context, () async {
+      final ids = await _cardIds(card);
+      if (!mounted ||
+          ref.read(selectedLibraryDataSourceProvider).source != source) {
+        return;
+      }
+      if (ids.isEmpty) {
+        showAppNotification(
+          context: context,
+          message: context.smPlayerI18n.t('random.noPlayableSongs'),
+        );
+        return;
+      }
+      setState(() {
+        _albumArtPreview = card.withIds(ids);
+        _musicDialog = null;
+        _musicDialogLyricsMatch = null;
+      });
+    });
   }
 
   Future<void> _searchDirectory(SearchResult card) async {

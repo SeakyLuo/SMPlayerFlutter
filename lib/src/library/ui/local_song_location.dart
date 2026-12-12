@@ -31,10 +31,6 @@ Future<bool> locateSongInLocal(
   final repository = container.read(libraryRepositoryProvider);
   final i18n = context.smPlayerI18n;
   final share = container.read(musicShareProvider);
-  final dismissLoading = showAppLoadingNotification(
-    i18n.t('context.openingLocal'),
-    delay: const Duration(milliseconds: 150),
-  );
   late final String folderPath;
   try {
     final cachedSong =
@@ -81,8 +77,6 @@ Future<bool> locateSongInLocal(
       );
     }
     return false;
-  } finally {
-    dismissLoading();
   }
   if (!context.mounted) return false;
   container.read(localSongLocationProvider.notifier).state = LocalSongLocation(

@@ -1,17 +1,18 @@
 part of 'now_playing_page.dart';
 
 extension _NowPlayingPageActions on _NowPlayingPageState {
-  void _playQueueTrack(
+  Future<void> _playQueueTrack(
     LibrarySong song,
     List<int> queueSongIds,
     int queueIndex,
   ) {
-    replaceNowPlayingQueueAndPlayIndex(
+    return playNowPlayingOccurrence(
       ref: ref,
-      snapshot: ref.read(libraryContentDataProvider).value!,
+      snapshot: ref.read(libraryContentDataProvider).requireValue,
       i18n: context.smPlayerI18n,
-      songIds: queueSongIds,
-      queueIndex: queueIndex,
+      songId: song.id,
+      displayedSongIds: queueSongIds,
+      displayedIndex: queueIndex,
     );
   }
 

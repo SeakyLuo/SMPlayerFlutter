@@ -144,24 +144,20 @@ final _albumSearchSuggestionsProvider = Provider.autoDispose
 extension _AlbumSummaryActions on _AlbumsPageState {
   Future<void> _playAlbumSummary(AlbumView album, {bool shuffle = false}) {
     final source = ref.read(selectedLibraryDataSourceProvider);
-    return runMusicShareAction(
-      context,
-      showLoading: source.source.deviceId != 'local',
-      () async {
-        final ids = await source.resolveSongIds(album.collectionQuery);
-        if (!mounted ||
-            ref.read(selectedLibraryDataSourceProvider).source != source.source)
-          return;
-        if (ids.isEmpty) {
-          showAppNotification(
-            context: context,
-            message: context.smPlayerI18n.t('random.noPlayableSongs'),
-          );
-          return;
-        }
-        await recordRecentAlbumPlayback(ref, album.name);
-        if (mounted) await _playSongIds(ids, shuffle: shuffle);
-      },
-    );
+    return runMusicShareAction(context, () async {
+      final ids = await source.resolveSongIds(album.collectionQuery);
+      if (!mounted ||
+          ref.read(selectedLibraryDataSourceProvider).source != source.source)
+        return;
+      if (ids.isEmpty) {
+        showAppNotification(
+          context: context,
+          message: context.smPlayerI18n.t('random.noPlayableSongs'),
+        );
+        return;
+      }
+      await recordRecentAlbumPlayback(ref, album.name);
+      if (mounted) await _playSongIds(ids, shuffle: shuffle);
+    });
   }
 }

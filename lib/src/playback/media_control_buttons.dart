@@ -27,7 +27,7 @@ class _PlayerIconButton extends StatefulWidget {
 
   final String tooltip;
   final IconData icon;
-  final VoidCallback onPressed;
+  final FutureOr<void> Function() onPressed;
   final VoidCallback? onLongPress;
   final VoidCallback? onSecondaryTap;
   final String? longPressTooltip;
@@ -50,7 +50,8 @@ class _PlayerIconButton extends StatefulWidget {
   State<_PlayerIconButton> createState() => _PlayerIconButtonState();
 }
 
-class _PlayerIconButtonState extends State<_PlayerIconButton> {
+class _PlayerIconButtonState extends State<_PlayerIconButton>
+    with ButtonActionProgress<_PlayerIconButton> {
   var _hovered = false;
   var _pressed = false;
 
@@ -131,7 +132,7 @@ class _PlayerIconButtonState extends State<_PlayerIconButton> {
       tooltip: widget.tooltip,
       holdTooltip: widget.longPressTooltip,
       disabled: widget.disabled,
-      onPressed: widget.onPressed,
+      onPressed: () => runButtonAction(widget.onPressed),
       onHoldRelease: widget.onLongPress,
       onSecondaryTap: widget.onSecondaryTap,
       holdDuration: widget.holdDuration ?? const Duration(milliseconds: 200),
@@ -187,7 +188,7 @@ class _PlayerIconButtonState extends State<_PlayerIconButton> {
                           ),
                         ),
                       ),
-                    widget.loading
+                    (widget.loading || actionPending)
                         ? const _PlayerLoadingSpinner()
                         : Padding(
                           padding: EdgeInsets.all(padding),

@@ -1,3 +1,5 @@
+import '../app/button_action_progress.dart';
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -38,11 +40,11 @@ class DesktopLyricsOverlay extends StatefulWidget {
   final SmPlayerI18n i18n;
   final double progressSeconds;
   final bool isPlaying;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
+  final Future<void> Function() onPrevious;
+  final Future<void> Function() onNext;
   final VoidCallback onTogglePlayPause;
-  final ValueChanged<int> onSeekOffset;
-  final VoidCallback onResetOffset;
+  final Future<void> Function(int) onSeekOffset;
+  final Future<void> Function() onResetOffset;
   final VoidCallback onToggleLock;
   final VoidCallback onClose;
   final VoidCallback onOpenSettings;
@@ -408,7 +410,7 @@ class _ScrollingStrokeTextState extends State<_ScrollingStrokeText>
   }
 }
 
-class _DesktopLyricsIconButton extends StatelessWidget {
+class _DesktopLyricsIconButton extends StatefulWidget {
   const _DesktopLyricsIconButton({
     required this.tooltip,
     required this.icon,
@@ -417,12 +419,19 @@ class _DesktopLyricsIconButton extends StatelessWidget {
 
   final String tooltip;
   final IconData icon;
-  final VoidCallback onPressed;
+  final FutureOr<void> Function() onPressed;
 
+  @override
+  State<_DesktopLyricsIconButton> createState() =>
+      _DesktopLyricsIconButtonState();
+}
+
+class _DesktopLyricsIconButtonState extends State<_DesktopLyricsIconButton>
+    with ButtonActionProgress<_DesktopLyricsIconButton> {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: tooltip,
+      tooltip: widget.tooltip,
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
         foregroundColor: Colors.white,
@@ -437,16 +446,18 @@ class _DesktopLyricsIconButton extends StatelessWidget {
           return Colors.transparent;
         }),
       ),
-      onPressed: onPressed,
+      onPressed: actionPending ? null : () => runButtonAction(widget.onPressed),
       icon:
-          icon == Icons.play_arrow_rounded
+          actionPending
+              ? const _DesktopLyricsButtonSpinner()
+              : widget.icon == Icons.play_arrow_rounded
               ? const SmPlayerPlayIcon(size: 20, color: Colors.white)
-              : Icon(icon, size: 20),
+              : Icon(widget.icon, size: 20),
     );
   }
 }
 
-class _DesktopLyricsTextButton extends StatelessWidget {
+class _DesktopLyricsTextButton extends StatefulWidget {
   const _DesktopLyricsTextButton({
     required this.label,
     required this.tooltip,
@@ -455,12 +466,19 @@ class _DesktopLyricsTextButton extends StatelessWidget {
 
   final String label;
   final String tooltip;
-  final VoidCallback onPressed;
+  final FutureOr<void> Function() onPressed;
 
+  @override
+  State<_DesktopLyricsTextButton> createState() =>
+      _DesktopLyricsTextButtonState();
+}
+
+class _DesktopLyricsTextButtonState extends State<_DesktopLyricsTextButton>
+    with ButtonActionProgress<_DesktopLyricsTextButton> {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: tooltip,
+      message: widget.tooltip,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: TextButton(
@@ -481,12 +499,26 @@ class _DesktopLyricsTextButton extends StatelessWidget {
               return Colors.transparent;
             }),
           ),
-          onPressed: onPressed,
-          child: Text(label),
+          onPressed:
+              actionPending ? null : () => runButtonAction(widget.onPressed),
+          child:
+              actionPending
+                  ? const _DesktopLyricsButtonSpinner()
+                  : Text(widget.label),
         ),
       ),
     );
   }
+}
+
+class _DesktopLyricsButtonSpinner extends StatelessWidget {
+  const _DesktopLyricsButtonSpinner();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: 14,
+    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+  );
 }
 
 String _resolveDesktopLyricText({

@@ -31,6 +31,7 @@ class ImmersiveModeStage extends StatelessWidget {
     required this.onSeekAndPlay,
     required this.onOpenArtist,
     required this.onOpenAlbum,
+    required this.onOpenArtwork,
     required this.compact,
     required this.entranceAnimation,
   });
@@ -48,6 +49,7 @@ class ImmersiveModeStage extends StatelessWidget {
   final ValueChanged<double> onSeekAndPlay;
   final VoidCallback? onOpenArtist;
   final VoidCallback? onOpenAlbum;
+  final VoidCallback? onOpenArtwork;
   final bool compact;
   final Animation<double> entranceAnimation;
 
@@ -71,6 +73,7 @@ class ImmersiveModeStage extends StatelessWidget {
         onSeekAndPlay: onSeekAndPlay,
         onOpenArtist: onOpenArtist,
         onOpenAlbum: onOpenAlbum,
+        onOpenArtwork: onOpenArtwork,
         entranceAnimation: entranceAnimation,
       );
     }
@@ -88,6 +91,7 @@ class ImmersiveModeStage extends StatelessWidget {
       onSeekAndPlay: onSeekAndPlay,
       onOpenArtist: onOpenArtist,
       onOpenAlbum: onOpenAlbum,
+      onOpenArtwork: onOpenArtwork,
       entranceAnimation: entranceAnimation,
     );
   }
@@ -162,6 +166,7 @@ class _WideImmersiveModeStage extends StatelessWidget {
     required this.onSeekAndPlay,
     required this.onOpenArtist,
     required this.onOpenAlbum,
+    required this.onOpenArtwork,
     required this.entranceAnimation,
   });
 
@@ -178,6 +183,7 @@ class _WideImmersiveModeStage extends StatelessWidget {
   final ValueChanged<double> onSeekAndPlay;
   final VoidCallback? onOpenArtist;
   final VoidCallback? onOpenAlbum;
+  final VoidCallback? onOpenArtwork;
   final Animation<double> entranceAnimation;
 
   @override
@@ -247,6 +253,7 @@ class _WideImmersiveModeStage extends StatelessWidget {
                                 song: song,
                                 onOpenArtist: onOpenArtist,
                                 onOpenAlbum: onOpenAlbum,
+                                onOpenArtwork: onOpenArtwork,
                                 artworkPath: artworkPath,
                                 coverColor: coverColor,
                                 artworkSize: artworkSize,
@@ -321,6 +328,7 @@ class _CompactImmersiveModeStage extends StatelessWidget {
     required this.onSeekAndPlay,
     required this.onOpenArtist,
     required this.onOpenAlbum,
+    required this.onOpenArtwork,
     required this.entranceAnimation,
   });
 
@@ -337,6 +345,7 @@ class _CompactImmersiveModeStage extends StatelessWidget {
   final ValueChanged<double> onSeekAndPlay;
   final VoidCallback? onOpenArtist;
   final VoidCallback? onOpenAlbum;
+  final VoidCallback? onOpenArtwork;
   final Animation<double> entranceAnimation;
 
   @override
@@ -376,6 +385,7 @@ class _CompactImmersiveModeStage extends StatelessWidget {
                         song: song,
                         onOpenArtist: onOpenArtist,
                         onOpenAlbum: onOpenAlbum,
+                        onOpenArtwork: onOpenArtwork,
                         artworkPath: artworkPath,
                         coverColor: coverColor,
                         artworkSize: artworkSize,

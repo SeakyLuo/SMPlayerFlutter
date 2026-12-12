@@ -42,32 +42,28 @@ extension _AlbumsPageMenuActions on _AlbumsPageState {
           icon: FluentIcons.image_20_regular,
           onPressed: () {
             final source = ref.read(selectedLibraryDataSourceProvider);
-            return runMusicShareAction(
-              context,
-              showLoading: source.source.deviceId != 'local',
-              () async {
-                final page = await source.query(
-                  album.collectionQuery.withPage(limit: 1),
+            return runMusicShareAction(context, () async {
+              final page = await source.query(
+                album.collectionQuery.withPage(limit: 1),
+              );
+              if (!mounted ||
+                  ref.read(selectedLibraryDataSourceProvider).source !=
+                      source.source)
+                return;
+              if (page.songs.isEmpty) {
+                showAppNotification(
+                  context: context,
+                  message: i18n.t('random.noPlayableSongs'),
                 );
-                if (!mounted ||
-                    ref.read(selectedLibraryDataSourceProvider).source !=
-                        source.source)
-                  return;
-                if (page.songs.isEmpty) {
-                  showAppNotification(
-                    context: context,
-                    message: i18n.t('random.noPlayableSongs'),
-                  );
-                  return;
-                }
-                _updateState(() {
-                  _albumArtPreview = album.withSongs(
-                    page.songs,
-                    ids: album.songIds,
-                  );
-                });
-              },
-            );
+                return;
+              }
+              _updateState(() {
+                _albumArtPreview = album.withSongs(
+                  page.songs,
+                  ids: album.songIds,
+                );
+              });
+            });
           },
         ),
       ],

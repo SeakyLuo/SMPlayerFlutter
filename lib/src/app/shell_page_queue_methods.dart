@@ -17,7 +17,31 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     return _playQueueDirection(forward: true, automatic: automatic);
   }
 
-  bool _playPreviousFromCurrentQueue({bool forcePrevious = false}) {
+  Future<void> _playFromTransport({
+    required bool forward,
+    bool forcePrevious = false,
+  }) async {
+    Future<void>? pending;
+    void onResolving(Future<void> task) => pending = task;
+    if (forward) {
+      _playQueueDirection(
+        forward: true,
+        automatic: false,
+        onResolving: onResolving,
+      );
+    } else {
+      _playPreviousFromCurrentQueue(
+        forcePrevious: forcePrevious,
+        onResolving: onResolving,
+      );
+    }
+    await pending;
+  }
+
+  bool _playPreviousFromCurrentQueue({
+    bool forcePrevious = false,
+    ValueChanged<Future<void>>? onResolving,
+  }) {
     final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
     if (snapshot == null) {
       return false;
@@ -53,10 +77,18 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
       );
       return true;
     }
-    return _playQueueDirection(forward: false, automatic: false);
+    return _playQueueDirection(
+      forward: false,
+      automatic: false,
+      onResolving: onResolving,
+    );
   }
 
-  bool _playQueueDirection({required bool forward, required bool automatic}) {
+  bool _playQueueDirection({
+    required bool forward,
+    required bool automatic,
+    ValueChanged<Future<void>>? onResolving,
+  }) {
     final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
     if (snapshot == null) {
       return false;
@@ -116,6 +148,7 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
       playbackSongIds,
       nextIndex,
       forward: forward,
+      onResolving: onResolving,
     );
   }
 
@@ -160,12 +193,14 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     List<int> playbackSongIds,
     int queueIndex, {
     bool forward = true,
+    ValueChanged<Future<void>>? onResolving,
   }) {
     final played = _playQueueSong(
       snapshot,
       playbackSongIds,
       queueIndex,
       forward: forward,
+      onResolving: onResolving,
     );
     if (!played) {
       return false;
@@ -178,12 +213,19 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     List<int> songIds,
     int queueIndex, {
     bool forward = true,
+    ValueChanged<Future<void>>? onResolving,
   }) {
     _playbackTrackRestored = true;
     final revision = ++_queueLoadRevision;
-    unawaited(
-      _resolveQueueTrack(snapshot, songIds, queueIndex, revision, forward),
+    final task = _resolveQueueTrack(
+      snapshot,
+      songIds,
+      queueIndex,
+      revision,
+      forward,
     );
+    onResolving?.call(task);
+    unawaited(task);
     return true;
   }
 
@@ -195,10 +237,6 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     bool forward,
   ) async {
     final i18n = context.smPlayerI18n;
-    final dismissLoading = showAppLoadingNotification(
-      i18n.t('nowPlaying.loading'),
-      delay: const Duration(milliseconds: 150),
-    );
     try {
       final available = await ref
           .read(libraryRepositoryProvider)
@@ -230,7 +268,7 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
         );
         return;
       }
-      dismissLoading();
+
       final startSeconds = resolveQueuePlaybackStartSeconds(
         currentTrackId: _mediaControlController.state.track.id,
         nextTrackId: songIds[index],
@@ -268,8 +306,6 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
                 : 'song.updateFailed',
           ),
         );
-    } finally {
-      dismissLoading();
     }
   }
 
@@ -281,35 +317,31 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     final adapter = ref
         .read(libraryRepositoryProvider)
         .dataSource(playlist.source);
-    await runMusicShareAction(
-      context,
-      showLoading: playlist.source.deviceId != 'local',
-      () async {
-        final songs = await adapter.selectSongIds(
-          LibrarySelectionRequest(
-            LibrarySelectionKind.savedPlaylist,
-            playlistId: playlistId,
-          ),
+    await runMusicShareAction(context, () async {
+      final songs = await adapter.selectSongIds(
+        LibrarySelectionRequest(
+          LibrarySelectionKind.savedPlaylist,
+          playlistId: playlistId,
+        ),
+      );
+      if (!mounted) return;
+      if (songs.isEmpty) {
+        showAppNotification(
+          context: context,
+          message: i18n.t('random.noPlayableSongs'),
         );
-        if (!mounted) return;
-        if (songs.isEmpty) {
-          showAppNotification(
-            context: context,
-            message: i18n.t('random.noPlayableSongs'),
-          );
-          return;
-        }
-        await recordRecentPlaylistPlayback(ref, playlistId);
-        if (!mounted) return;
-        await replaceNowPlayingQueueAndPlayIndex(
-          ref: ref,
-          snapshot: ref.read(libraryContentDataProvider).requireValue,
-          i18n: i18n,
-          songIds: songs,
-          queueIndex: 0,
-          mediaController: _mediaControlController,
-        );
-      },
-    );
+        return;
+      }
+      await recordRecentPlaylistPlayback(ref, playlistId);
+      if (!mounted) return;
+      await replaceNowPlayingQueueAndPlayIndex(
+        ref: ref,
+        snapshot: ref.read(libraryContentDataProvider).requireValue,
+        i18n: i18n,
+        songIds: songs,
+        queueIndex: 0,
+        mediaController: _mediaControlController,
+      );
+    });
   }
 }

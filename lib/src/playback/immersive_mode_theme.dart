@@ -42,6 +42,13 @@ class ImmersiveModeThemeColors
   final double artworkBackdropOpacity;
   final double artworkShadowOpacity;
 
+  static const dayArtworkOverlay = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xb8f6f9fc), Color(0xcff6f9fc), Color(0xebf6f9fc)],
+    stops: [0, 0.56, 1],
+  );
+
   static const light = ImmersiveModeThemeColors(
     pageBackground: Color(0xfaf6f9fc),
     fallbackBackdrop: BoxDecoration(

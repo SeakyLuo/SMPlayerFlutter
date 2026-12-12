@@ -14,15 +14,8 @@ import 'music_source_providers.dart';
 Future<void> runMusicShareAction(
   BuildContext context,
   Future<void> Function() action, {
-  bool showLoading = false,
   String failureMessageKey = 'share.connectionFailed',
 }) async {
-  final dismissLoading =
-      showLoading
-          ? showAppLoadingNotification(
-            context.smPlayerI18n.t('nowPlaying.loading'),
-          )
-          : null;
   try {
     await action();
   } catch (error, stack) {
@@ -34,8 +27,6 @@ Future<void> runMusicShareAction(
         error is MusicShareException ? error.messageKey : failureMessageKey,
       ),
     );
-  } finally {
-    dismissLoading?.call();
   }
 }
 
@@ -55,7 +46,6 @@ MenuFlyoutItem? buildMusicSourceMenuItem(
 
   Future<void> selectSource(String source) => runMusicShareAction(
     context,
-    showLoading: source != share.selectedSource,
     () =>
         onSelectSource != null
             ? onSelectSource(source)
@@ -69,6 +59,7 @@ MenuFlyoutItem? buildMusicSourceMenuItem(
     submenu: [
       MenuFlyoutItem(
         key: 'local',
+        pendingText: i18n.t('nowPlaying.loading'),
         text: i18n.t('share.localSource'),
         icon: FluentIcons.hard_drive_24_regular,
         checked: share.selectedSource == 'local',
@@ -79,6 +70,7 @@ MenuFlyoutItem? buildMusicSourceMenuItem(
       ))
         MenuFlyoutItem(
           key: device.id,
+          pendingText: i18n.t('nowPlaying.loading'),
           text: device.name,
           checked: share.selectedSource == device.id,
           icon: FluentIcons.desktop_24_regular,
@@ -93,17 +85,13 @@ MenuFlyoutItem? buildMusicSourceMenuItem(
       ),
       MenuFlyoutItem(
         key: 'manage',
+        pendingText: i18n.t('nowPlaying.loading'),
         text: i18n.t('share.manageSharing'),
         icon: FluentIcons.share_screen_start_24_regular,
         onPressed:
             () => runMusicShareAction(context, () async {
-              await withAppLoadingNotification(
-                i18n.t('nowPlaying.loading'),
-                () async {
-                  await share.startup;
-                  if (!share.server.running) await share.setSharing(true);
-                },
-              );
+              await share.startup;
+              if (!share.server.running) await share.setSharing(true);
               if (context.mounted) await showMusicShareConnectionInfo(context);
             }),
       ),

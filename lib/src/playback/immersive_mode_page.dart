@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/shell_actions.dart';
-import 'package:smplayer_flutter/src/app/undoable_notification.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/data/library_providers.dart';
@@ -47,7 +46,7 @@ part 'immersive_mode_page_actions.dart';
 part 'immersive_mode_queue_sheet.dart';
 
 class ImmersiveModePage extends ConsumerStatefulWidget {
-  const ImmersiveModePage({super.key, this.duoBar})
+  const ImmersiveModePage({super.key, this.duoBar, this.onTransitionProgress})
     : onCloseQueueSheet = null,
       onLeaveImmersiveMode = null;
 
@@ -55,10 +54,12 @@ class ImmersiveModePage extends ConsumerStatefulWidget {
     super.key,
     required VoidCallback onClose,
     this.onLeaveImmersiveMode,
-  }) : onCloseQueueSheet = onClose,
+  }) : onTransitionProgress = null,
+       onCloseQueueSheet = onClose,
        duoBar = null;
 
   final DuoTrailingBar? duoBar;
+  final ValueChanged<double>? onTransitionProgress;
   final VoidCallback? onCloseQueueSheet;
   final VoidCallback? onLeaveImmersiveMode;
 
@@ -93,6 +94,9 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
   var _playerBarVisible = true;
   var _playerMenuOpen = false;
   late final AnimationController _entranceController;
+  late final _controlsEntrance = _entranceController.drive(
+    CurveTween(curve: const Interval(0.5, 1, curve: Curves.easeOut)),
+  );
   var _tickerModeEnabled = false;
 
   @override
@@ -102,6 +106,8 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
       vsync: this,
       duration: const Duration(milliseconds: 400),
       reverseDuration: const Duration(milliseconds: 400),
+    )..addListener(
+      () => widget.onTransitionProgress?.call(_entranceController.value),
     );
     _currentClockMinute = getCurrentClockMinute();
     _clockMinuteTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -138,9 +144,10 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
     if (widget.onCloseQueueSheet == null && becameActive) {
       _playerBarVisible = true;
       _schedulePlayerBarHide();
-      _entranceController.value = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _entranceController.forward();
+        if (mounted && _tickerModeEnabled && !_isExiting) {
+          _entranceController.forward(from: 0);
+        }
       });
     }
   }
@@ -172,24 +179,6 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
   void _endPlayerInteraction(PointerEvent event) {
     _activePointers.remove(event.pointer);
     _schedulePlayerBarHide();
-  }
-
-  void _exitImmersiveMode(
-    SmPlayerShellActions? shellActions, {
-    VoidCallback? onExitStarted,
-  }) {
-    if (_isExiting) return;
-    _playerBarHideTimer?.cancel();
-    setState(() {
-      _isExiting = true;
-    });
-    unawaited(_animateExit(shellActions));
-    onExitStarted?.call();
-  }
-
-  Future<void> _animateExit(SmPlayerShellActions? shellActions) async {
-    await _entranceController.reverse();
-    shellActions?.onExitImmersiveMode?.call();
   }
 
   @override
@@ -269,6 +258,21 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                 .whereType<LibrarySong>()
                 .toList();
         final queueSongIds = queueSongs.map((song) => song.id).toList();
+        final currentTrackId = mediaState.track.id;
+        final selectedQueueIndex = currentPlaybackQueueIndex(
+          sourceQueueSongIds,
+          currentTrackId,
+          mediaState.selectedQueueIndex ?? -1,
+        );
+        final visibleQueueIndex =
+            currentTrackId == null || selectedQueueIndex < 0
+                ? null
+                : matchingQueueIndexByOccurrence(
+                  currentTrackId,
+                  sourceQueueSongIds,
+                  selectedQueueIndex,
+                  queueSongIds,
+                );
         final currentSong = _resolveCurrentSong(
           mediaState.track,
           mediaState.durationSeconds,
@@ -300,8 +304,8 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             i18n: i18n,
             songs: queueSongs,
             songIds: queueSongIds,
-            currentTrackId: mediaState.track.id,
-            selectedQueueIndex: mediaState.selectedQueueIndex,
+            currentTrackId: currentTrackId,
+            selectedQueueIndex: visibleQueueIndex,
             isPlaying: mediaState.isPlaying,
             loading: mediaState.track.isLoading,
             selection: _selection,
@@ -335,9 +339,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             onAddToPlaylist: _addSongsToPlaylist,
             onToggleFavorite: _toggleSongsFavorite,
             onCreatePlaylist: _createPlaylist,
-            onQuickPlay: () {
-              unawaited(_quickPlay());
-            },
+            onQuickPlay: () => _quickPlay(),
             onRandomPlay: () {
               _playSongIds(snapshot.songs.map((song) => song.id).toList());
             },
@@ -444,9 +446,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             onTogglePlayPause: () {
               _togglePlayPauseFromQueue(sourceQueueSongIds);
             },
-            onQuickPlay: () {
-              unawaited(_quickPlay());
-            },
+            onQuickPlay: () => _quickPlay(),
             onToggleShuffle: _toggleShufflePlayback,
             onToggleFavorite:
                 currentSong == null
@@ -493,13 +493,16 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             left: 0,
             height: immersiveModePlayerHeight,
             child: IgnorePointer(
-              ignoring: !_playerBarVisible,
+              ignoring: _isExiting || !_playerBarVisible,
               child: ExcludeFocus(
-                excluding: !_playerBarVisible,
+                excluding: _isExiting || !_playerBarVisible,
                 child: AnimatedOpacity(
                   opacity: _playerBarVisible ? 1 : 0,
                   duration: const Duration(milliseconds: 200),
-                  child: panel,
+                  child: FadeTransition(
+                    opacity: _controlsEntrance,
+                    child: panel,
+                  ),
                 ),
               ),
             ),
@@ -562,6 +565,12 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                                   shellActions,
                                   artist: false,
                                 ),
+                                onOpenArtwork:
+                                    currentSong == null || _isExiting
+                                        ? null
+                                        : () => _openMusicDialog(
+                                          SongDialogMode.albumArt,
+                                        ),
                                 onSeekAndPlay:
                                     ref
                                         .read(mediaControlControllerProvider)
@@ -575,34 +584,35 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                       ),
                     ),
                   ),
-                  if (!_isExiting)
-                    ImmersiveModeAppBar(
-                      i18n: i18n,
-                      playlistOpen: !useQueueSheet && _isPlaylistOpen,
-                      duoBar: widget.duoBar,
-                      onClose: () {
-                        _exitImmersiveMode(shellActions);
-                      },
-                      onTogglePlaylist: () {
-                        if (useQueueSheet) {
-                          unawaited(
-                            showImmersiveModeQueueSheet(
-                              context,
-                              onLeaveImmersiveMode:
-                                  shellActions?.onExitImmersiveMode,
-                            ),
-                          );
-                          return;
+                  ImmersiveModeAppBar(
+                    i18n: i18n,
+                    opacity: _controlsEntrance,
+                    enabled: !_isExiting,
+                    playlistOpen: !useQueueSheet && _isPlaylistOpen,
+                    duoBar: widget.duoBar,
+                    onClose: () {
+                      _exitImmersiveMode(shellActions);
+                    },
+                    onTogglePlaylist: () {
+                      if (useQueueSheet) {
+                        unawaited(
+                          showImmersiveModeQueueSheet(
+                            context,
+                            onLeaveImmersiveMode:
+                                shellActions?.onExitImmersiveMode,
+                          ),
+                        );
+                        return;
+                      }
+                      setState(() {
+                        _dialogMode = null;
+                        if (_isPlaylistOpen) {
+                          _selection.cancel();
                         }
-                        setState(() {
-                          _dialogMode = null;
-                          if (_isPlaylistOpen) {
-                            _selection.cancel();
-                          }
-                          _isPlaylistOpen = !_isPlaylistOpen;
-                        });
-                      },
-                    ),
+                        _isPlaylistOpen = !_isPlaylistOpen;
+                      });
+                    },
+                  ),
                   playerBarLayer,
                   if (!useQueueSheet) buildQueueLayer(viewportWidth),
                   if (noticeText != null)

@@ -269,6 +269,23 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       ),
     );
     if (!mounted || code == null) return;
+    setState(() {
+      _connecting = true;
+      _connectingFromScan = true;
+    });
+    try {
+      await _connectScannedCode(code);
+    } finally {
+      if (mounted && _connectingFromScan) {
+        setState(() {
+          _connecting = false;
+          _connectingFromScan = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _connectScannedCode(MusicSharePairCode code) async {
     final invite = code.invite;
     if (invite == null) {
       await _connect(
@@ -282,10 +299,7 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       final probe = MusicShareTransport(local, fingerprint: code.fingerprint);
       var reachable = false;
       try {
-        await withAppLoadingNotification(
-          context.smPlayerI18n.t('share.connecting'),
-          () => probe.json('/hello').timeout(const Duration(seconds: 2)),
-        );
+        await probe.json('/hello').timeout(const Duration(seconds: 2));
         reachable = true;
       } catch (_) {
         // One QR also carries an invitation when the LAN is unreachable.
@@ -308,12 +322,9 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
     }
     final deviceId = Uri.parse(code.address).host;
     await runMusicShareAction(context, () async {
-      await withAppLoadingNotification(
-        context.smPlayerI18n.t('share.connecting'),
-        () => ref
-            .read(accountSessionProvider.notifier)
-            .redeemRemoteInvite(deviceId, invite),
-      );
+      await ref
+          .read(accountSessionProvider.notifier)
+          .redeemRemoteInvite(deviceId, invite);
       if (!mounted) return;
       await _connect(
         code.address,

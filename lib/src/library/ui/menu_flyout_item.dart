@@ -70,6 +70,7 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
 
   @override
   void dispose() {
+    _loadingHint?.cancel();
     widget.activeItemIndexListenable.removeListener(_handleActiveItemChanged);
     super.dispose();
   }
@@ -156,7 +157,7 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                     _openSubmenu(item);
                     return;
                   }
-                  if (!item.keepOpen) {
+                  if (!item.keepOpen && item.pendingText == null) {
                     final anchor = widget.anchorContext;
                     _closeOpenMenuFlyouts();
                     await _invoke(item, anchor);
@@ -167,7 +168,11 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                     await _invoke(item, widget.anchorContext);
                   } finally {
                     if (mounted) {
-                      setState(() => _busy = false);
+                      if (item.keepOpen) {
+                        setState(() => _busy = false);
+                      } else {
+                        _closeOpenMenuFlyouts();
+                      }
                     }
                   }
                 },
@@ -205,7 +210,13 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                     ),
                   ),
                 ),
-                if (checkedTrailing) ...[
+                if (_busy) ...[
+                  SizedBox(width: widget.metrics.contentGap),
+                  SizedBox.square(
+                    dimension: widget.metrics.trailingIconSize,
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ] else if (checkedTrailing) ...[
                   SizedBox(width: widget.metrics.contentGap),
                   Icon(
                     FluentIcons.checkmark_20_regular,
@@ -214,17 +225,11 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                   ),
                 ] else if (hasSubmenu) ...[
                   SizedBox(width: widget.metrics.contentGap),
-                  if (_loadingSubmenu)
-                    SizedBox.square(
-                      dimension: widget.metrics.trailingIconSize,
-                      child: const CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else
-                    Icon(
-                      FluentIcons.chevron_right_20_regular,
-                      size: widget.metrics.trailingIconSize,
-                      color: foreground,
-                    ),
+                  Icon(
+                    FluentIcons.chevron_right_20_regular,
+                    size: widget.metrics.trailingIconSize,
+                    color: foreground,
+                  ),
                 ],
               ],
             ),
@@ -346,6 +351,7 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
     return Icon(item.icon, size: iconSize, color: color);
   }
 
+  Timer? _loadingHint;
   bool _loadingSubmenu = false;
   List<MenuFlyoutItem>? _loadedSubmenu;
 
@@ -363,26 +369,46 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
       );
 
   void _openSubmenu(MenuFlyoutItem item) {
-    if (item.loadSubmenu != null && _loadedSubmenu == null) {
-      if (!_loadingSubmenu) unawaited(_loadSubmenu(item));
+    final items = _loadedSubmenu ?? item.submenu;
+    if (items.isNotEmpty) {
+      _showSubmenuItems(items);
       return;
     }
-    _showSubmenuItems(_loadedSubmenu ?? item.submenu);
+    if (_active && _loadingSubmenu) return;
+    widget.onItemEntered(widget.itemIndex);
+    if (_loadedSubmenu != null) return;
+
+    _loadingHint?.cancel();
+    _loadingHint = Timer(const Duration(milliseconds: 150), () {
+      if (_active) {
+        _showSubmenuItems([
+          MenuFlyoutItem(
+            key: 'submenu-loading',
+            text: context.smPlayerI18n.t('nowPlaying.loading'),
+            disabled: true,
+          ),
+        ]);
+      }
+    });
+    if (!_loadingSubmenu) unawaited(_loadSubmenu(item));
   }
 
   Future<void> _loadSubmenu(MenuFlyoutItem item) async {
-    setState(() => _loadingSubmenu = true);
-    widget.onItemEntered(widget.itemIndex);
+    _loadingSubmenu = true;
     try {
       final items = await item.loadSubmenu!(context);
       if (!mounted) return;
       _loadedSubmenu = items;
-      if (widget.activeItemIndexListenable.value == widget.itemIndex &&
-          items.isNotEmpty) {
-        _showSubmenuItems(items);
+      if (_active) {
+        if (items.isEmpty) {
+          widget.onItemEntered(widget.itemIndex);
+        } else {
+          _showSubmenuItems(items);
+        }
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && _active) {
+        widget.onItemEntered(widget.itemIndex);
         showAppNotification(
           context: context,
           message: context.smPlayerI18n.t(
@@ -393,7 +419,8 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
         );
       }
     } finally {
-      if (mounted) setState(() => _loadingSubmenu = false);
+      _loadingHint?.cancel();
+      _loadingSubmenu = false;
     }
   }
 

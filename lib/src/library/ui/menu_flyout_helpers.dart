@@ -67,16 +67,15 @@ MenuFlyoutItem buildPreferenceMenuFlyoutItem({
         key: '$key-undo',
         text: i18n.t('preferences.undoPrefer'),
         onPressedWithContext:
-            (context) =>
-                runMusicShareAction(context, showLoading: true, () async {
-                  await onUndoPreference();
-                  if (context.mounted) {
-                    showAppNotification(
-                      context: context,
-                      message: i18n.t('notification.operationDone'),
-                    );
-                  }
-                }),
+            (context) => runMusicShareAction(context, () async {
+              await onUndoPreference();
+              if (context.mounted) {
+                showAppNotification(
+                  context: context,
+                  message: i18n.t('notification.operationDone'),
+                );
+              }
+            }),
       ),
       MenuFlyoutItem.separator(key: '$key-undo-separator'),
     ],
@@ -87,16 +86,15 @@ MenuFlyoutItem buildPreferenceMenuFlyoutItem({
         icon:
             preferenceLevel == level ? FluentIcons.checkmark_20_regular : null,
         onPressedWithContext:
-            (context) =>
-                runMusicShareAction(context, showLoading: true, () async {
-                  await onSetPreference(level);
-                  if (context.mounted) {
-                    showAppNotification(
-                      context: context,
-                      message: i18n.t('notification.operationDone'),
-                    );
-                  }
-                }),
+            (context) => runMusicShareAction(context, () async {
+              await onSetPreference(level);
+              if (context.mounted) {
+                showAppNotification(
+                  context: context,
+                  message: i18n.t('notification.operationDone'),
+                );
+              }
+            }),
       ),
   ];
   return MenuFlyoutItem(

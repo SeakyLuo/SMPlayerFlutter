@@ -45,10 +45,9 @@ Future<Map<int, LibrarySong>> _notificationSongMap(
       ref.read(librarySongOverridesProvider)[songId] ??
       snapshot.songs.where((song) => song.id == songId).firstOrNull;
   if (cached != null) return {songId: cached};
-  final songs = await withAppLoadingNotification(
-    ref.context.smPlayerI18n.t('nowPlaying.loading'),
-    () => ref.read(libraryRepositoryProvider).getLibrarySongs(songIds: songIds),
-  );
+  final songs = await ref
+      .read(libraryRepositoryProvider)
+      .getLibrarySongs(songIds: songIds);
   return {for (final song in songs) song.id: song};
 }
 
@@ -68,12 +67,9 @@ Future<void> addSongsToPlaylist(
     return;
   }
   final playlist = _playlistForMutation(ref, snapshot, playlistId);
-  await withAppLoadingNotification(
-    ref.context.smPlayerI18n.t('nowPlaying.loading'),
-    () => ref
-        .read(libraryRepositoryProvider)
-        .addSongsToPlaylist(playlistId, songIds),
-  );
+  await ref
+      .read(libraryRepositoryProvider)
+      .addSongsToPlaylist(playlistId, songIds);
   _patchPlaylistSongsAdded(ref, playlist, songIds);
 }
 
@@ -116,12 +112,9 @@ Future<void> addSongsToPlaylistWithUndo({
       if (playlistId == snapshot.favoritePlaylistId) {
         await setSongsFavorite(ref, addedSongIds, true);
       } else {
-        await withAppLoadingNotification(
-          i18n.t('nowPlaying.loading'),
-          () => ref
-              .read(libraryRepositoryProvider)
-              .addSongToPlaylist(playlistId, addedSongIds.first),
-        );
+        await ref
+            .read(libraryRepositoryProvider)
+            .addSongToPlaylist(playlistId, addedSongIds.first);
         _patchPlaylistSongsAdded(ref, playlist, addedSongIds);
       }
     } else {
@@ -235,48 +228,42 @@ Future<List<int>> setSongsFavorite(
   WidgetRef ref,
   List<int> songIds,
   bool favorite,
-) => withAppLoadingNotification(
-  ref.context.smPlayerI18n.t('nowPlaying.loading'),
-  () async {
-    final snapshot = await _readLibraryContentData(ref);
-    final changed = await ref
+) async {
+  final snapshot = await _readLibraryContentData(ref);
+  final changed = await ref
+      .read(libraryRepositoryProvider)
+      .setSongsFavorite(songIds, favorite);
+  final changedIds = songIds.toSet();
+  final overrides = ref.read(librarySongOverridesProvider);
+  patchLibrarySongOverrides(
+    ref,
+    snapshot.songs
+        .where((song) => changedIds.contains(song.id))
+        .map(
+          (song) => (overrides[song.id] ?? song).copyWith(favorite: favorite),
+        ),
+  );
+  patchLibraryFavoriteOverrides(ref, songIds, favorite);
+  if (changed.isNotEmpty) {
+    final paths = await ref
         .read(libraryRepositoryProvider)
-        .setSongsFavorite(songIds, favorite);
-    final changedIds = songIds.toSet();
-    final overrides = ref.read(librarySongOverridesProvider);
-    patchLibrarySongOverrides(
-      ref,
-      snapshot.songs
-          .where((song) => changedIds.contains(song.id))
-          .map(
-            (song) => (overrides[song.id] ?? song).copyWith(favorite: favorite),
-          ),
-    );
-    patchLibraryFavoriteOverrides(ref, songIds, favorite);
-    if (changed.isNotEmpty) {
-      final paths = await ref
-          .read(libraryRepositoryProvider)
-          .songReferences(changed);
-      final sources =
-          paths.values
-              .map((path) => LibrarySource.fromPath(path).deviceId)
-              .toSet();
-      for (final source in sources)
-        ref.invalidate(
-          libraryQueryInvalidationProvider((
-            LibraryQueryKind.favorites,
-            source,
-          )),
-        );
-    }
-    final mediaController = ref.read(mediaControlControllerProvider);
-    if (songIds.contains(mediaController.state.track.id) &&
-        mediaController.state.track.favorite != favorite) {
-      mediaController.onToggleFavorite();
-    }
-    return changed;
-  },
-);
+        .songReferences(changed);
+    final sources =
+        paths.values
+            .map((path) => LibrarySource.fromPath(path).deviceId)
+            .toSet();
+    for (final source in sources)
+      ref.invalidate(
+        libraryQueryInvalidationProvider((LibraryQueryKind.favorites, source)),
+      );
+  }
+  final mediaController = ref.read(mediaControlControllerProvider);
+  if (songIds.contains(mediaController.state.track.id) &&
+      mediaController.state.track.favorite != favorite) {
+    mediaController.onToggleFavorite();
+  }
+  return changed;
+}
 
 Future<void> setSongsFavoriteFromControl(
   WidgetRef ref,
@@ -435,12 +422,9 @@ Future<void> createPlaylistAndSync({
     final source = LibrarySource.fromDevice(
       activeMusicShareAccess!.selectedSource,
     );
-    final playlist = await withAppLoadingNotification(
-      i18n.t('nowPlaying.loading'),
-      () => ref
-          .read(libraryRepositoryProvider)
-          .createPlaylist(name, songIds, source),
-    );
+    final playlist = await ref
+        .read(libraryRepositoryProvider)
+        .createPlaylist(name, songIds, source);
     _patchPlaylistMutation(ref, playlist);
     if (context.mounted) {
       showPlaylistCreatedNotification(
@@ -548,10 +532,9 @@ Future<void> moveSongToFolderWithUndo({
   required LibrarySong song,
   required String folderPath,
 }) => runLibraryStorageAction(context, () async {
-  final change = await withAppLoadingNotification(
-    i18n.t('nowPlaying.loading'),
-    () => LibraryStorageActions(ref).move(context, song, folderPath),
-  );
+  final change = await LibraryStorageActions(
+    ref,
+  ).move(context, song, folderPath);
   if (!context.mounted) {
     await change.commit();
     return;
@@ -562,7 +545,7 @@ Future<void> moveSongToFolderWithUndo({
     change,
     i18n.t('notification.movedSong', {'title': song.title}),
   );
-}, showLoading: false);
+});
 
 Future<void> _finishLibraryStorageChange(
   BuildContext context,
@@ -582,7 +565,7 @@ Future<void> _finishLibraryStorageChange(
   );
   if (reason != AppNotificationClosedReason.action) {
     if (context.mounted) {
-      await runLibraryStorageAction(context, change.commit, showLoading: false);
+      await runLibraryStorageAction(context, change.commit);
     } else {
       await change.commit();
     }
@@ -591,18 +574,10 @@ Future<void> _finishLibraryStorageChange(
 
 Future<void> runLibraryStorageAction(
   BuildContext context,
-  Future<void> Function() action, {
-  bool showLoading = true,
-}) async {
+  Future<void> Function() action,
+) async {
   try {
-    if (showLoading) {
-      await withAppLoadingNotification(
-        context.smPlayerI18n.t('nowPlaying.loading'),
-        action,
-      );
-    } else {
-      await action();
-    }
+    await action();
   } catch (error, stack) {
     SystemLog.error('Library storage action failed', error, stack);
     if (context.mounted) {

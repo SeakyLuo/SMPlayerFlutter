@@ -95,6 +95,7 @@ extension _LocalPageContextMenus on _LocalPageState {
         if (_remote)
           MenuFlyoutItem(
             key: 'download-folder',
+            pendingText: i18n.t('share.downloading'),
             text: i18n.t('share.download'),
             icon: FluentIcons.arrow_download_20_regular,
             onPressed:

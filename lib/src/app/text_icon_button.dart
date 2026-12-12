@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'button_action_progress.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -77,7 +80,7 @@ class SmPlayerTextIconButton extends StatefulWidget {
   });
 
   final String label;
-  final VoidCallback? onPressed;
+  final FutureOr<void> Function()? onPressed;
   final Widget? child;
   final IconData? icon;
   final Widget? iconWidget;
@@ -149,7 +152,8 @@ class _SmPlayerTextIconButtonInteraction extends StatefulWidget {
 }
 
 class _SmPlayerTextIconButtonInteractionState
-    extends State<_SmPlayerTextIconButtonInteraction> {
+    extends State<_SmPlayerTextIconButtonInteraction>
+    with ButtonActionProgress<_SmPlayerTextIconButtonInteraction> {
   var _hovered = false;
   var _focused = false;
 
@@ -161,8 +165,8 @@ class _SmPlayerTextIconButtonInteractionState
         Theme.of(context).extension<SmPlayerTextIconButtonColors>() ??
         SmPlayerTextIconButtonColors.day;
     final brightness = Theme.of(context).brightness;
-    final enabled =
-        config.onPressed != null && !config.disabled && !config.loading;
+    final loading = config.loading || actionPending;
+    final enabled = config.onPressed != null && !config.disabled && !loading;
     final hovered = enabled && (_hovered || _focused);
     final activeMatchesHover = config.active && config.activeMatchesHover;
     final usesHoverStyle = hovered || activeMatchesHover;
@@ -219,9 +223,9 @@ class _SmPlayerTextIconButtonInteractionState
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (config.loading)
+              if (loading)
                 SizedBox.square(
-                  dimension: 16,
+                  dimension: config.iconSize,
                   child: CircularProgressIndicator(
                     value: config.loadingProgress,
                     strokeWidth: 2,
@@ -243,9 +247,7 @@ class _SmPlayerTextIconButtonInteractionState
                     ? SmPlayerPlayIcon(size: config.iconSize, color: foreground)
                     : Icon(icon, size: config.iconSize, color: foreground),
               if (config.showLabel) ...[
-                if (config.loading ||
-                    config.icon != null ||
-                    config.iconWidget != null)
+                if (loading || config.icon != null || config.iconWidget != null)
                   SizedBox(width: config.iconGap),
                 Flexible(
                   child: DefaultTextStyle.merge(
@@ -316,7 +318,7 @@ class _SmPlayerTextIconButtonInteractionState
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
               if (enabled) {
-                config.onPressed?.call();
+                runButtonAction(config.onPressed!);
               }
               return null;
             },
@@ -338,7 +340,8 @@ class _SmPlayerTextIconButtonInteractionState
             tooltip: widget.semanticTooltip,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTapUp: enabled ? (_) => config.onPressed?.call() : null,
+              onTapUp:
+                  enabled ? (_) => runButtonAction(config.onPressed!) : null,
               child: visualControl,
             ),
           ),

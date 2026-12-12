@@ -35,11 +35,11 @@ class ShellDesktopLyricsHost extends ConsumerWidget {
     LibraryContentData? snapshot,
   )
   resolvePlayerSong;
-  final bool Function({bool forcePrevious}) onPrevious;
-  final bool Function() onNext;
+  final Future<void> Function() onPrevious;
+  final Future<void> Function() onNext;
   final bool Function() onTogglePlayPause;
-  final void Function(LibrarySong song, int deltaMs) onSeekOffset;
-  final ValueChanged<LibrarySong> onResetOffset;
+  final Future<void> Function(LibrarySong song, int deltaMs) onSeekOffset;
+  final Future<void> Function(LibrarySong) onResetOffset;
   final VoidCallback onToggleLock;
   final VoidCallback onClose;
   final VoidCallback onOpenSettings;
@@ -79,12 +79,8 @@ class ShellDesktopLyricsHost extends ConsumerWidget {
                 onPrevious: onPrevious,
                 onNext: onNext,
                 onTogglePlayPause: onTogglePlayPause,
-                onSeekOffset: (deltaMs) {
-                  onSeekOffset(currentSong, deltaMs);
-                },
-                onResetOffset: () {
-                  onResetOffset(currentSong);
-                },
+                onSeekOffset: (deltaMs) => onSeekOffset(currentSong, deltaMs),
+                onResetOffset: () => onResetOffset(currentSong),
                 onToggleLock: onToggleLock,
                 onClose: onClose,
                 onOpenSettings: onOpenSettings,

@@ -208,12 +208,12 @@ class _PreferenceOthersSection extends StatelessWidget {
   });
 
   final List<PreferenceItemSnapshot> items;
-  final void Function(
+  final Future<void> Function(
     PreferenceItemSnapshot item,
     PreferenceItemSnapshot update,
   )
   onUpdateItem;
-  final ValueChanged<PreferenceItemSnapshot> onRemoveItem;
+  final Future<void> Function(PreferenceItemSnapshot) onRemoveItem;
 
   @override
   Widget build(BuildContext context) {
@@ -263,7 +263,7 @@ class _PreferenceEmpty extends StatelessWidget {
   }
 }
 
-class _PreferenceSwitch extends StatelessWidget {
+class _PreferenceSwitch extends StatefulWidget {
   const _PreferenceSwitch({
     required this.checked,
     required this.onChanged,
@@ -271,27 +271,33 @@ class _PreferenceSwitch extends StatelessWidget {
   });
 
   final bool checked;
-  final ValueChanged<bool> onChanged;
+  final Future<void> Function(bool) onChanged;
   final bool showLabel;
 
+  @override
+  State<_PreferenceSwitch> createState() => _PreferenceSwitchState();
+}
+
+class _PreferenceSwitchState extends State<_PreferenceSwitch>
+    with ButtonActionProgress<_PreferenceSwitch> {
   @override
   Widget build(BuildContext context) {
     final i18n = context.smPlayerI18n;
     final colors = SettingsPageColors.of(context);
     final label =
-        checked
+        widget.checked
             ? i18n.t('preferences.enabled')
             : i18n.t('preferences.disabled');
 
     return Semantics(
       button: true,
-      toggled: checked,
+      toggled: widget.checked,
       label: label,
       child: TextButton(
         style: TextButton.styleFrom(
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          minimumSize: Size(showLabel ? 132 : 44, 32),
-          fixedSize: Size(showLabel ? 132 : 44, 32),
+          minimumSize: Size(widget.showLabel ? 132 : 44, 32),
+          fixedSize: Size(widget.showLabel ? 132 : 44, 32),
           padding: EdgeInsets.zero,
           foregroundColor: colors.textStrong,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -299,15 +305,31 @@ class _PreferenceSwitch extends StatelessWidget {
           overlayColor: const WidgetStatePropertyAll(Colors.transparent),
           backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
         ),
-        onPressed: () {
-          onChanged(!checked);
-        },
+        onPressed:
+            actionPending
+                ? null
+                : () =>
+                    runButtonAction(() => widget.onChanged(!widget.checked)),
         child: Row(
           mainAxisAlignment:
-              showLabel ? MainAxisAlignment.start : MainAxisAlignment.center,
+              widget.showLabel
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
           children: [
-            _PreferenceSwitchTrack(checked: checked, compact: !showLabel),
-            if (showLabel) ...[
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                Opacity(
+                  opacity: actionPending ? 0.3 : 1,
+                  child: _PreferenceSwitchTrack(
+                    checked: widget.checked,
+                    compact: !widget.showLabel,
+                  ),
+                ),
+                if (actionPending) const _PreferenceActionSpinner(),
+              ],
+            ),
+            if (widget.showLabel) ...[
               const SizedBox(width: 10),
               SizedBox(
                 width: 58,
@@ -362,4 +384,74 @@ class _PreferenceSwitchTrack extends StatelessWidget {
       ),
     );
   }
+}
+
+class PreferenceLevelSelect extends StatefulWidget {
+  const PreferenceLevelSelect({
+    super.key,
+    required this.value,
+    required this.onChange,
+  });
+
+  final PreferenceLevel value;
+  final Future<void> Function(PreferenceLevel) onChange;
+
+  @override
+  State<PreferenceLevelSelect> createState() => _PreferenceLevelSelectState();
+}
+
+class _PreferenceLevelSelectState extends State<PreferenceLevelSelect>
+    with ButtonActionProgress<PreferenceLevelSelect> {
+  static const _preferenceLevels = [
+    PreferenceLevel.veryHigh,
+    PreferenceLevel.higher,
+    PreferenceLevel.high,
+    PreferenceLevel.normal,
+    PreferenceLevel.dislike,
+    PreferenceLevel.doNotAppear,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final i18n = context.smPlayerI18n;
+    final mobile =
+        MediaQuery.sizeOf(context).width <= popupDialogMobileBreakpoint;
+    final control = _SettingsSelectControl<PreferenceLevel>(
+      value: widget.value,
+      options:
+          _preferenceLevels
+              .map(
+                (level) => SelectSettingOption<PreferenceLevel>(
+                  value: level,
+                  label: _preferenceLevelLabel(i18n, level),
+                ),
+              )
+              .toList(),
+      onChange: (value) => runButtonAction(() => widget.onChange(value)),
+      height: mobile ? 32 : 34,
+      borderRadius: 9,
+      horizontalPadding: 10,
+      fontWeight: FontWeight.w600,
+    );
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IgnorePointer(
+          ignoring: actionPending,
+          child: Opacity(opacity: actionPending ? 0.45 : 1, child: control),
+        ),
+        if (actionPending) const _PreferenceActionSpinner(),
+      ],
+    );
+  }
+}
+
+class _PreferenceActionSpinner extends StatelessWidget {
+  const _PreferenceActionSpinner();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: 14,
+    child: CircularProgressIndicator(strokeWidth: 2),
+  );
 }

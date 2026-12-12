@@ -24,6 +24,7 @@ class ImmersiveModeSongInfo extends ConsumerWidget {
     required this.compact,
     this.onOpenArtist,
     this.onOpenAlbum,
+    this.onOpenArtwork,
     this.onRecordSwipe,
     this.vinyl = false,
     this.playing = false,
@@ -36,6 +37,7 @@ class ImmersiveModeSongInfo extends ConsumerWidget {
   final bool compact;
   final VoidCallback? onOpenArtist;
   final VoidCallback? onOpenAlbum;
+  final VoidCallback? onOpenArtwork;
   final ResolveVinylSwipe? onRecordSwipe;
   final bool vinyl;
   final bool playing;
@@ -57,30 +59,40 @@ class ImmersiveModeSongInfo extends ConsumerWidget {
       children: [
         SizedBox.square(
           dimension: artworkSize,
-          child:
-              vinyl
-                  ? ImmersiveVinylTurntable(
-                    songId: song?.id,
-                    onRecordSwipe: onRecordSwipe,
-                    previous: ref.read(previousQueueTargetProvider) == song?.id,
-                    artworkPath: artworkPath,
-                    coverColor: coverColor,
-                    playing: playing,
-                    dark: night,
-                  )
-                  : DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(artworkRadius),
-                      boxShadow: artworkShadows,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(artworkRadius),
-                      child: SongArtwork(
+          child: Semantics(
+            label: i18n.t('context.seeAlbumArt'),
+            child: InkWell(
+              onTap: onOpenArtwork,
+              splashFactory: NoSplash.splashFactory,
+              child:
+                  vinyl
+                      ? ImmersiveVinylTurntable(
+                        songId: song?.id,
+                        onRecordSwipe: onRecordSwipe,
+                        previous:
+                            ref.read(previousQueueTargetProvider) == song?.id,
                         artworkPath: artworkPath,
-                        fallback: const DefaultAlbumArtwork(logoOpacity: 0.9),
+                        coverColor: coverColor,
+                        playing: playing,
+                        dark: night,
+                      )
+                      : DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(artworkRadius),
+                          boxShadow: artworkShadows,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(artworkRadius),
+                          child: SongArtwork(
+                            artworkPath: artworkPath,
+                            fallback: const DefaultAlbumArtwork(
+                              logoOpacity: 0.9,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+            ),
+          ),
         ),
         SizedBox(height: compact ? 22 : 28),
         ShrinkToFitText(

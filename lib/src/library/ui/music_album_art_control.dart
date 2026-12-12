@@ -1,5 +1,17 @@
 part of 'music_dialog.dart';
 
+double _albumArtworkPreviewDimension(
+  BuildContext context,
+  BoxConstraints constraints,
+  EdgeInsets padding,
+) => math.min(
+  460.0,
+  math.min(
+    MediaQuery.sizeOf(context).width - 92,
+    constraints.deflate(padding).biggest.shortestSide,
+  ),
+);
+
 class MusicAlbumArtControl extends StatelessWidget {
   const MusicAlbumArtControl({
     super.key,
@@ -173,10 +185,6 @@ class _AlbumArtEditorControlState extends ConsumerState<AlbumArtEditorControl> {
         mobile
             ? const EdgeInsets.fromLTRB(12, 0, 12, 28)
             : const EdgeInsets.fromLTRB(28, 0, 28, 44);
-    final artworkDimension = math.min(
-      340.0,
-      MediaQuery.sizeOf(context).width - 92,
-    );
     final operationRunning = widget.saving || widget.changingArtwork;
 
     return Column(
@@ -246,7 +254,11 @@ class _AlbumArtEditorControlState extends ConsumerState<AlbumArtEditorControl> {
                                 hasArtworkFile
                                     ? _AlbumArtworkImageShell(
                                       artworkFile: artworkFile,
-                                      dimension: artworkDimension,
+                                      dimension: _albumArtworkPreviewDimension(
+                                        context,
+                                        constraints,
+                                        bodyPadding,
+                                      ),
                                       forceLoadingOverlay: widget.loading,
                                     )
                                     : ConstrainedBox(
@@ -333,7 +345,7 @@ class _AlbumArtworkImageShellState extends State<_AlbumArtworkImageShell> {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (mounted && !_loaded) {
         setState(() {
           _loaded = true;
         });
@@ -343,44 +355,36 @@ class _AlbumArtworkImageShellState extends State<_AlbumArtworkImageShell> {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 340, maxHeight: 340),
-      child: SizedBox.square(
-        key: const ValueKey('MusicDialog.AlbumArtworkImageShell'),
-        dimension: widget.dimension,
-        child: Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          children: [
-            _AlbumArtworkImageShadow(dimension: widget.dimension),
-            DecoratedBox(
-              decoration: _albumArtworkImageDecoration(context),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.file(
-                  widget.artworkFile,
-                  fit: BoxFit.cover,
-                  frameBuilder: (
-                    context,
-                    child,
-                    frame,
-                    wasSynchronouslyLoaded,
-                  ) {
-                    if (wasSynchronouslyLoaded || frame != null) {
-                      _handleFrameLoaded();
-                    }
-                    return Opacity(
-                      opacity: _loaded && !widget.forceLoadingOverlay ? 1 : 0,
-                      child: child,
-                    );
-                  },
-                ),
+    return SizedBox.square(
+      key: const ValueKey('MusicDialog.AlbumArtworkImageShell'),
+      dimension: widget.dimension,
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          _AlbumArtworkImageShadow(dimension: widget.dimension),
+          DecoratedBox(
+            decoration: _albumArtworkImageDecoration(context),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.file(
+                widget.artworkFile,
+                fit: BoxFit.cover,
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  if (wasSynchronouslyLoaded || frame != null) {
+                    _handleFrameLoaded();
+                  }
+                  return Opacity(
+                    opacity: _loaded && !widget.forceLoadingOverlay ? 1 : 0,
+                    child: child,
+                  );
+                },
               ),
             ),
-            if (widget.forceLoadingOverlay || !_loaded)
-              const _AlbumArtworkLoadingOverlay(),
-          ],
-        ),
+          ),
+          if (widget.forceLoadingOverlay || !_loaded)
+            const _AlbumArtworkLoadingOverlay(),
+        ],
       ),
     );
   }
@@ -470,10 +474,6 @@ class _AlbumArtLoadingShell extends StatelessWidget {
         mobile
             ? const EdgeInsets.fromLTRB(12, 0, 12, 28)
             : const EdgeInsets.fromLTRB(28, 0, 28, 44);
-    final artworkDimension = math.min(
-      340.0,
-      MediaQuery.sizeOf(context).width - 92,
-    );
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
@@ -486,18 +486,16 @@ class _AlbumArtLoadingShell extends StatelessWidget {
               ),
             ),
             child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: 340,
-                  maxHeight: 340,
+              child: SizedBox.square(
+                key: const ValueKey('MusicDialog.AlbumArtLoadingShell'),
+                dimension: _albumArtworkPreviewDimension(
+                  context,
+                  constraints,
+                  bodyPadding,
                 ),
-                child: SizedBox.square(
-                  key: const ValueKey('MusicDialog.AlbumArtLoadingShell'),
-                  dimension: artworkDimension,
-                  child: DecoratedBox(
-                    decoration: _albumArtworkLoadingDecoration(context),
-                    child: const Center(child: _SongDialogLoadingIndicator()),
-                  ),
+                child: DecoratedBox(
+                  decoration: _albumArtworkLoadingDecoration(context),
+                  child: const Center(child: _SongDialogLoadingIndicator()),
                 ),
               ),
             ),

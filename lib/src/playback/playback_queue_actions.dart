@@ -261,6 +261,31 @@ Future<QueuePlayResult> playQueueIndex({
   );
 }
 
+Future<void> playNowPlayingOccurrence({
+  required WidgetRef ref,
+  required LibraryContentData snapshot,
+  required SmPlayerI18n i18n,
+  required int songId,
+  required List<int> displayedSongIds,
+  required int displayedIndex,
+}) async {
+  final songIds = currentNowPlayingSongIds(ref, snapshot);
+  final queueIndex = matchingQueueIndexByOccurrence(
+    songId,
+    displayedSongIds,
+    displayedIndex,
+    songIds,
+  );
+  if (queueIndex == null) return;
+  await playQueueIndex(
+    ref: ref,
+    snapshot: snapshot,
+    i18n: i18n,
+    songIds: songIds,
+    queueIndex: queueIndex,
+  );
+}
+
 Future<QueuePlayResult> playQueueIndexFromSongs({
   required WidgetRef ref,
   required List<LibrarySong> songs,
@@ -278,7 +303,6 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
   final container = ProviderScope.containerOf(context, listen: false);
   final MediaControlController controller =
       mediaController ?? container.read(mediaControlControllerProvider);
-  VoidCallback? dismissLoading;
   try {
     final ids = [
       songIds[queueIndex],
@@ -291,9 +315,6 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
     );
     if (revision != _playMetadataRevision || !context.mounted) {
       return QueuePlayResult.superseded;
-    }
-    if (!restoringSession && references.values.any(isRemoteMusicPath)) {
-      dismissLoading = showAppLoadingNotification(i18n.t('nowPlaying.loading'));
     }
     final currentPath = references[songIds[queueIndex]];
     if (currentPath != null && isRemoteMusicPath(currentPath)) {
@@ -360,8 +381,6 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
       showAppNotification(context: context, message: i18n.t(messageKey));
     }
     return QueuePlayResult.failed;
-  } finally {
-    dismissLoading?.call();
   }
 }
 

@@ -477,27 +477,23 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
                     songIds,
                   );
                   unawaited(
-                    runMusicShareAction(
-                      context,
-                      showLoading: selectedPlaylist.source.deviceId != 'local',
-                      () async {
-                        await ref
-                            .read(libraryRepositoryProvider)
-                            .reorderPlaylistSongs(
-                              selectedPlaylist.id,
-                              songIds,
-                              sortCriterion,
-                            );
-                        if (!mounted) return;
-                        _patchLocalPlaylist(
-                          _copyPlaylistWithSongIds(
-                            selectedPlaylist,
+                    runMusicShareAction(context, () async {
+                      await ref
+                          .read(libraryRepositoryProvider)
+                          .reorderPlaylistSongs(
+                            selectedPlaylist.id,
                             songIds,
-                            sortCriterion: sortCriterion,
-                          ),
-                        );
-                      },
-                    ),
+                            sortCriterion,
+                          );
+                      if (!mounted) return;
+                      _patchLocalPlaylist(
+                        _copyPlaylistWithSongIds(
+                          selectedPlaylist,
+                          songIds,
+                          sortCriterion: sortCriterion,
+                        ),
+                      );
+                    }),
                   );
                 },
         onArtistClick: (artist) {

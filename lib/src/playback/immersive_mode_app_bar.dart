@@ -14,6 +14,8 @@ class ImmersiveModeAppBar extends StatelessWidget {
   const ImmersiveModeAppBar({
     super.key,
     required this.i18n,
+    required this.opacity,
+    required this.enabled,
     required this.playlistOpen,
     required this.onClose,
     required this.onTogglePlaylist,
@@ -21,6 +23,8 @@ class ImmersiveModeAppBar extends StatelessWidget {
   });
 
   final SmPlayerI18n i18n;
+  final Animation<double> opacity;
+  final bool enabled;
   final bool playlistOpen;
   final VoidCallback onClose;
   final VoidCallback onTogglePlaylist;
@@ -38,40 +42,42 @@ class ImmersiveModeAppBar extends StatelessWidget {
         top: bar.top,
         right: DuoRailMetrics.rightInset,
         width: bar.width,
-        child: Center(
-          child: NativeGlassSurface(
-            borderRadius: buttonSize / 2 + groupInset,
-            child: Padding(
-              padding: const EdgeInsets.all(groupInset),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DuoRailMetrics.spacing,
-                children: [
-                  SizedBox.square(
-                    dimension: buttonSize,
-                    child: IconButton(
-                      color: immersiveColors.text,
-                      tooltip: i18n.t('sidebar.back'),
-                      onPressed: onClose,
-                      icon: const Icon(
-                        FluentIcons.arrow_left_24_regular,
-                        key: ValueKey('ImmersiveMode.BackIcon'),
+        child: _transition(
+          Center(
+            child: NativeGlassSurface(
+              borderRadius: buttonSize / 2 + groupInset,
+              child: Padding(
+                padding: const EdgeInsets.all(groupInset),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DuoRailMetrics.spacing,
+                  children: [
+                    SizedBox.square(
+                      dimension: buttonSize,
+                      child: IconButton(
+                        color: immersiveColors.text,
+                        tooltip: i18n.t('sidebar.back'),
+                        onPressed: enabled ? onClose : null,
+                        icon: const Icon(
+                          FluentIcons.arrow_left_24_regular,
+                          key: ValueKey('ImmersiveMode.BackIcon'),
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox.square(
-                    dimension: buttonSize,
-                    child: IconButton(
-                      color: immersiveColors.text,
-                      tooltip: i18n.t('common.nowPlaying'),
-                      onPressed: onTogglePlaylist,
-                      icon: const Icon(
-                        nowPlayingQueueIcon,
-                        key: ValueKey('ImmersiveMode.QueueIcon'),
+                    SizedBox.square(
+                      dimension: buttonSize,
+                      child: IconButton(
+                        color: immersiveColors.text,
+                        tooltip: i18n.t('common.nowPlaying'),
+                        onPressed: enabled ? onTogglePlaylist : null,
+                        icon: const Icon(
+                          nowPlayingQueueIcon,
+                          key: ValueKey('ImmersiveMode.QueueIcon'),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -85,57 +91,64 @@ class ImmersiveModeAppBar extends StatelessWidget {
     final glassSettings = immersiveModeTopButtonGlassSettingsFor(
       immersiveColors,
     );
-    return SizedBox(
-      width: double.infinity,
-      height: mobile ? 58 : immersiveModeAppBarHeight,
-      child: Stack(
-        children: [
-          Positioned(
-            top: topInset,
-            left: immersiveModeTopButtonEdgeInset,
-            child: SmPlayerTextIconButtonTheme(
-              colors: topButtonColors,
-              child: SmPlayerTextIconButton(
-                tooltip: i18n.t('sidebar.back'),
-                label: i18n.t('sidebar.back'),
-                tooltipEnabled: false,
-                showLabel: false,
-                borderRadius: 12,
-                glassSettings: glassSettings,
-                onPressed: onClose,
-                iconWidget: const Icon(
-                  FluentIcons.arrow_left_24_regular,
-                  key: ValueKey('ImmersiveMode.BackIcon'),
+    return _transition(
+      SizedBox(
+        width: double.infinity,
+        height: mobile ? 58 : immersiveModeAppBarHeight,
+        child: Stack(
+          children: [
+            Positioned(
+              top: topInset,
+              left: immersiveModeTopButtonEdgeInset,
+              child: SmPlayerTextIconButtonTheme(
+                colors: topButtonColors,
+                child: SmPlayerTextIconButton(
+                  tooltip: i18n.t('sidebar.back'),
+                  label: i18n.t('sidebar.back'),
+                  tooltipEnabled: false,
+                  showLabel: false,
+                  borderRadius: 12,
+                  glassSettings: glassSettings,
+                  onPressed: enabled ? onClose : null,
+                  iconWidget: const Icon(
+                    FluentIcons.arrow_left_24_regular,
+                    key: ValueKey('ImmersiveMode.BackIcon'),
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            top: topInset,
-            right: immersiveModeTopButtonEdgeInset + (duoBar?.width ?? 0),
-            child: SmPlayerTextIconButtonTheme(
-              colors: topButtonColors,
-              child: SmPlayerTextIconButton(
-                active: playlistOpen,
-                tooltip: i18n.t('common.nowPlaying'),
-                label: i18n.t('common.nowPlaying'),
-                tooltipEnabled: false,
-                borderRadius: 12,
-                glassSettings: glassSettings,
-                onPressed: onTogglePlaylist,
-                iconWidget: const Icon(
-                  nowPlayingQueueIcon,
-                  key: ValueKey('ImmersiveMode.QueueIcon'),
-                ),
-                child: Text(
-                  key: const ValueKey('ImmersiveMode.QueueLabel'),
-                  i18n.t('common.nowPlaying'),
+            Positioned(
+              top: topInset,
+              right: immersiveModeTopButtonEdgeInset + (duoBar?.width ?? 0),
+              child: SmPlayerTextIconButtonTheme(
+                colors: topButtonColors,
+                child: SmPlayerTextIconButton(
+                  active: playlistOpen,
+                  tooltip: i18n.t('common.nowPlaying'),
+                  label: i18n.t('common.nowPlaying'),
+                  tooltipEnabled: false,
+                  borderRadius: 12,
+                  glassSettings: glassSettings,
+                  onPressed: enabled ? onTogglePlaylist : null,
+                  iconWidget: const Icon(
+                    nowPlayingQueueIcon,
+                    key: ValueKey('ImmersiveMode.QueueIcon'),
+                  ),
+                  child: Text(
+                    key: const ValueKey('ImmersiveMode.QueueLabel'),
+                    i18n.t('common.nowPlaying'),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  Widget _transition(Widget child) => FadeTransition(
+    opacity: opacity,
+    child: ExcludeFocus(excluding: !enabled, child: child),
+  );
 }

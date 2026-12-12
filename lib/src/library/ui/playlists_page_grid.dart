@@ -63,9 +63,7 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
       onCreatePlaylist:
           !canCreateSourcePlaylist()
               ? null
-              : () {
-                unawaited(_createPlaylist(context, i18n, snapshot));
-              },
+              : () => _createPlaylist(context, i18n, snapshot),
     );
 
     return Column(
@@ -77,7 +75,7 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
             searchHistoryEntries,
             !canCreateSourcePlaylist()
                 ? null
-                : () => unawaited(_createPlaylist(context, i18n, snapshot)),
+                : () => _createPlaylist(context, i18n, snapshot),
           ),
           const SizedBox(height: 12),
         ],
@@ -92,9 +90,8 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                           _searchQuery.isEmpty
                               ? !canCreateSourcePlaylist()
                                   ? null
-                                  : () => unawaited(
-                                    _createPlaylist(context, i18n, snapshot),
-                                  )
+                                  : () =>
+                                      _createPlaylist(context, i18n, snapshot)
                               : _clearSearch,
                       title:
                           _searchQuery.isEmpty

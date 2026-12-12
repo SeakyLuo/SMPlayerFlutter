@@ -1,71 +1,132 @@
 part of 'albums_page.dart';
 
-const _albumMobileColumnGap = 12.0;
-const _albumMobileGridPadding = EdgeInsets.fromLTRB(4, 8, 4, 28);
-
-double _mobileAlbumRowHeight(double gridWidth, int columns) =>
-    (gridWidth -
-            _albumMobileGridPadding.horizontal -
-            _albumMobileColumnGap * (columns - 1)) /
-        columns +
-    60;
-
-SliverGridDelegate _mobileAlbumGridDelegate(int columns, double rowHeight) =>
-    SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: columns,
-      crossAxisSpacing: _albumMobileColumnGap,
-      mainAxisExtent: rowHeight,
-    );
+(_AlbumShelfMetrics, EdgeInsets, double) _albumShelfLayout(
+  BuildContext context,
+  double width, {
+  required bool showQuickJumpRail,
+  required bool compact,
+  bool multiSelect = false,
+}) {
+  final mobileColumns = _mobileAlbumColumns(context);
+  final railGap =
+      mobileColumns != null || compact
+          ? _albumCompactGridShellGap
+          : _albumGridShellGap;
+  final padding = EdgeInsets.fromLTRB(
+    12,
+    8,
+    12,
+    mobileColumns == null && multiSelect
+        ? multiSelectCommandBarScrollSpacer
+        : 28,
+  );
+  final shelfWidth =
+      width -
+      (showQuickJumpRail ? _albumQuickJumpWidth + railGap : 0) -
+      padding.horizontal;
+  return (
+    _AlbumShelfMetrics(
+      width: shelfWidth,
+      columns:
+          mobileColumns ??
+          (shelfWidth / _albumTileTrackWidth).floor().clamp(1, 12),
+      caseSizeLimit:
+          mobileColumns == null ? _albumTileTrackWidth : double.infinity,
+      textScaler: MediaQuery.textScalerOf(context),
+    ),
+    padding,
+    railGap,
+  );
+}
 
 class _AlbumsLoadingGrid extends StatelessWidget {
   const _AlbumsLoadingGrid();
 
   @override
   Widget build(BuildContext context) {
-    final columns = _mobileAlbumColumns(context);
-    if (columns == null) {
-      return const SmPlayerLoadingState(layout: SmPlayerLoadingLayout.grid);
-    }
+    final i18n =
+        context.maybeSmPlayerI18n ??
+        const SmPlayerI18n(locale: smPlayerFallbackLocale, messages: {});
+    final compactIndex =
+        WorkspaceNavigationAppBarScope.of(context) ||
+        _useAlbumQuickJumpPanel(MediaQuery.sizeOf(context).width);
     return Semantics(
       liveRegion: true,
-      label: context.maybeSmPlayerI18n?.t('nowPlaying.loading'),
+      label: i18n.t('nowPlaying.loading'),
       child: IgnorePointer(
         child: SmPlayerSkeletonShimmer(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final rowHeight = _mobileAlbumRowHeight(
+              final (metrics, padding, railGap) = _albumShelfLayout(
+                context,
                 constraints.maxWidth,
-                columns,
+                showQuickJumpRail: !compactIndex,
+                compact:
+                    constraints.maxWidth +
+                        _albumsPagePadding(context).horizontal <
+                    720,
               );
-              return GridView.builder(
-                primary: false,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: _albumMobileGridPadding,
-                gridDelegate: _mobileAlbumGridDelegate(columns, rowHeight),
-                itemCount: (constraints.maxHeight / rowHeight).ceil() * columns,
-                itemBuilder:
-                    (_, _) => const Padding(
-                      padding: EdgeInsets.all(7),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AspectRatio(
-                            aspectRatio: 1,
-                            child: SmPlayerSkeletonBlock(height: 1, radius: 8),
-                          ),
-                          SizedBox(height: 16),
-                          FractionallySizedBox(
-                            widthFactor: 0.72,
-                            child: SmPlayerSkeletonBlock(height: 14),
-                          ),
-                          SizedBox(height: 9),
-                          FractionallySizedBox(
-                            widthFactor: 0.48,
-                            child: SmPlayerSkeletonBlock(height: 10),
-                          ),
-                        ],
-                      ),
+              return Row(
+                children: [
+                  if (!compactIndex) ...[
+                    _AlbumsQuickJump(
+                      activeKey: '',
+                      keys: libraryQuickJumpKeys(index: i18n.libraryIndex),
+                      enabledKeys: const {},
+                      i18n: i18n,
                     ),
+                    SizedBox(width: railGap),
+                  ],
+                  Expanded(
+                    child: CustomScrollView(
+                      primary: false,
+                      physics: const NeverScrollableScrollPhysics(),
+                      slivers: [
+                        SliverPadding(
+                          padding: padding,
+                          sliver: SliverMainAxisGroup(
+                            slivers: [
+                              SliverToBoxAdapter(
+                                child: _AlbumSectionHeading(
+                                  label: '#',
+                                  count: null,
+                                  i18n: i18n,
+                                ),
+                              ),
+                              SliverFixedExtentList.builder(
+                                itemExtent: metrics.rowHeight,
+                                itemCount:
+                                    (constraints.maxHeight / metrics.rowHeight)
+                                        .ceil(),
+                                itemBuilder:
+                                    (context, _) => CustomPaint(
+                                      painter: _AlbumShelfLedge(
+                                        Theme.of(context).colorScheme,
+                                        baseline: metrics.baseline,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          for (
+                                            var column = 0;
+                                            column < metrics.columns;
+                                            column++
+                                          )
+                                            Expanded(
+                                              child: _AlbumShelfPlaceholder(
+                                                metrics,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               );
             },
           ),
@@ -73,4 +134,35 @@ class _AlbumsLoadingGrid extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AlbumShelfPlaceholder extends StatelessWidget {
+  const _AlbumShelfPlaceholder(this.metrics);
+
+  final _AlbumShelfMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: SizedBox(
+      width: metrics.caseSize,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(height: metrics.baseline - metrics.caseSize),
+          SmPlayerSkeletonBlock(height: metrics.caseSize, radius: 2),
+          const SizedBox(height: _AlbumShelfMetrics.captionGap),
+          const FractionallySizedBox(
+            widthFactor: 0.72,
+            child: SmPlayerSkeletonBlock(height: 14),
+          ),
+          const SizedBox(height: 9),
+          const FractionallySizedBox(
+            widthFactor: 0.48,
+            child: SmPlayerSkeletonBlock(height: 10),
+          ),
+        ],
+      ),
+    ),
+  );
 }

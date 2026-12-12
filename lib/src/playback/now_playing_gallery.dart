@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'now_playing_gallery_skeleton.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -45,7 +46,8 @@ class NowPlayingGallery extends ConsumerStatefulWidget {
   final int locateRevision;
   final Set<int>? selectedIndexes;
   final ValueChanged<List<int>> onToggleSelection;
-  final void Function(LibrarySong song, int queueIndex) onPlayQueueTrack;
+  final Future<void> Function(LibrarySong song, int queueIndex)
+  onPlayQueueTrack;
   final Future<void> Function(BuildContext context, LibrarySong song)
   onOpenAddToPlaylist;
   final Future<void> Function(Offset position, LibrarySong song, int queueIndex)
@@ -156,7 +158,7 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
     }
     if (tracks.isEmpty) {
       return loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const NowPlayingGallerySkeleton()
           : _EmptyGallery(i18n: i18n);
     }
     final activeSong = songs[playback.id];

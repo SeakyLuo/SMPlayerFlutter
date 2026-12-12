@@ -215,20 +215,18 @@ class _PreferenceSettingsPageState
     }
   }
 
-  void _toggleEnabled(PreferenceSectionKey section, bool enabled) {
-    unawaited(
-      runMusicShareAction(context, showLoading: _source != 'local', () async {
-        await widget.libraryRepository.updatePreferenceSettings({
-          section: enabled,
-        }, source: _source);
-        if (!mounted) return;
-        setState(() {
-          _snapshot = _snapshot.copyWith(
-            enabled: {..._snapshot.enabled, section: enabled},
-          );
-        });
-      }),
-    );
+  Future<void> _toggleEnabled(PreferenceSectionKey section, bool enabled) {
+    return runMusicShareAction(context, () async {
+      await widget.libraryRepository.updatePreferenceSettings({
+        section: enabled,
+      }, source: _source);
+      if (!mounted) return;
+      setState(() {
+        _snapshot = _snapshot.copyWith(
+          enabled: {..._snapshot.enabled, section: enabled},
+        );
+      });
+    });
   }
 
   void _toggleExpanded(PreferenceSectionKey section) {
@@ -241,68 +239,65 @@ class _PreferenceSettingsPageState
     });
   }
 
-  void _updateItem(PreferenceItemSnapshot item, PreferenceItemSnapshot update) {
-    unawaited(
-      runMusicShareAction(context, showLoading: _source != 'local', () async {
-        await widget.libraryRepository.updatePreferenceItem(
-          item.id,
-          isEnabled: update.isEnabled,
-          level: update.level,
+  Future<void> _updateItem(
+    PreferenceItemSnapshot item,
+    PreferenceItemSnapshot update,
+  ) {
+    return runMusicShareAction(context, () async {
+      await widget.libraryRepository.updatePreferenceItem(
+        item.id,
+        isEnabled: update.isEnabled,
+        level: update.level,
+      );
+      if (!mounted) return;
+      setState(() {
+        _snapshot = _snapshotWithUpdatedItems(
+          _snapshot,
+          _sectionForPreferenceType(item.type),
+          (items) =>
+              items
+                  .map(
+                    (current) =>
+                        _samePreferenceItem(current, item) ? update : current,
+                  )
+                  .toList(),
         );
-        if (!mounted) return;
-        setState(() {
-          _snapshot = _snapshotWithUpdatedItems(
-            _snapshot,
-            _sectionForPreferenceType(item.type),
-            (items) =>
-                items
-                    .map(
-                      (current) =>
-                          _samePreferenceItem(current, item) ? update : current,
-                    )
-                    .toList(),
-          );
-        });
-      }),
-    );
+      });
+    });
   }
 
-  void _removeItem(PreferenceItemSnapshot item) {
-    unawaited(
-      runMusicShareAction(context, showLoading: _source != 'local', () async {
-        await widget.libraryRepository.removePreferenceItemById(item.id);
-        if (!mounted) return;
-        setState(() {
-          _snapshot = _snapshotWithUpdatedItems(
-            _snapshot,
-            _sectionForPreferenceType(item.type),
-            (items) =>
-                items
-                    .where((current) => !_samePreferenceItem(current, item))
-                    .toList(),
-          );
-        });
-      }),
-    );
+  Future<void> _removeItem(PreferenceItemSnapshot item) {
+    return runMusicShareAction(context, () async {
+      await widget.libraryRepository.removePreferenceItemById(item.id);
+      if (!mounted) return;
+      setState(() {
+        _snapshot = _snapshotWithUpdatedItems(
+          _snapshot,
+          _sectionForPreferenceType(item.type),
+          (items) =>
+              items
+                  .where((current) => !_samePreferenceItem(current, item))
+                  .toList(),
+        );
+      });
+    });
   }
 
-  void _clearInvalid(PreferenceSectionKey section) {
-    unawaited(
-      runMusicShareAction(context, showLoading: _source != 'local', () async {
-        await widget.libraryRepository.clearInvalidPreferenceItems(
-          _preferenceEntityTypeForSection(section),
-          source: _source,
+  Future<void> _clearInvalid(PreferenceSectionKey section) {
+    return runMusicShareAction(context, () async {
+      await widget.libraryRepository.clearInvalidPreferenceItems(
+        _preferenceEntityTypeForSection(section),
+        source: _source,
+      );
+      if (!mounted) return;
+      setState(() {
+        _snapshot = _snapshotWithUpdatedItems(
+          _snapshot,
+          section,
+          (items) => items.where((item) => item.isValid).toList(),
         );
-        if (!mounted) return;
-        setState(() {
-          _snapshot = _snapshotWithUpdatedItems(
-            _snapshot,
-            section,
-            (items) => items.where((item) => item.isValid).toList(),
-          );
-        });
-      }),
-    );
+      });
+    });
   }
 }
 
@@ -328,16 +323,16 @@ class PreferenceSection extends StatelessWidget {
   final bool enabled;
   final List<PreferenceItemSnapshot> items;
   final bool expanded;
-  final void Function(PreferenceSectionKey section, bool enabled)
+  final Future<void> Function(PreferenceSectionKey section, bool enabled)
   onToggleEnabled;
   final ValueChanged<PreferenceSectionKey> onToggleExpanded;
-  final void Function(
+  final Future<void> Function(
     PreferenceItemSnapshot item,
     PreferenceItemSnapshot update,
   )
   onUpdateItem;
-  final ValueChanged<PreferenceItemSnapshot> onRemoveItem;
-  final ValueChanged<PreferenceSectionKey> onClearInvalid;
+  final Future<void> Function(PreferenceItemSnapshot) onRemoveItem;
+  final Future<void> Function(PreferenceSectionKey) onClearInvalid;
 
   @override
   Widget build(BuildContext context) {
@@ -352,15 +347,11 @@ class PreferenceSection extends StatelessWidget {
         expanded: expanded,
         showExpand: items.length > 5,
         showClearInvalid: hasInvalid,
-        onToggleEnabled: (checked) {
-          onToggleEnabled(section, checked);
-        },
+        onToggleEnabled: (checked) => onToggleEnabled(section, checked),
         onToggleExpanded: () {
           onToggleExpanded(section);
         },
-        onClearInvalid: () {
-          onClearInvalid(section);
-        },
+        onClearInvalid: () => onClearInvalid(section),
       ),
       child:
           visibleItems.isEmpty
@@ -389,9 +380,9 @@ class _PreferenceSectionHeaderActions extends StatelessWidget {
   final bool expanded;
   final bool showExpand;
   final bool showClearInvalid;
-  final ValueChanged<bool> onToggleEnabled;
+  final Future<void> Function(bool) onToggleEnabled;
   final VoidCallback onToggleExpanded;
-  final VoidCallback onClearInvalid;
+  final Future<void> Function() onClearInvalid;
 
   @override
   Widget build(BuildContext context) {
@@ -482,12 +473,12 @@ class PreferenceItems extends StatelessWidget {
   });
 
   final List<PreferenceItemSnapshot> items;
-  final void Function(
+  final Future<void> Function(
     PreferenceItemSnapshot item,
     PreferenceItemSnapshot update,
   )
   onUpdateItem;
-  final ValueChanged<PreferenceItemSnapshot> onRemoveItem;
+  final Future<void> Function(PreferenceItemSnapshot) onRemoveItem;
 
   @override
   Widget build(BuildContext context) {
@@ -515,12 +506,12 @@ class _PreferenceItemRow extends StatefulWidget {
 
   final PreferenceItemSnapshot item;
   final bool odd;
-  final void Function(
+  final Future<void> Function(
     PreferenceItemSnapshot item,
     PreferenceItemSnapshot update,
   )
   onUpdateItem;
-  final ValueChanged<PreferenceItemSnapshot> onRemoveItem;
+  final Future<void> Function(PreferenceItemSnapshot) onRemoveItem;
 
   @override
   State<_PreferenceItemRow> createState() => _PreferenceItemRowState();
@@ -617,9 +608,7 @@ class _PreferenceItemRowState extends State<_PreferenceItemRow> {
                               child: _PreferenceRemoveButton(
                                 tooltip: i18n.t('playlists.removeSelected'),
                                 compact: compact,
-                                onPressed: () {
-                                  widget.onRemoveItem(item);
-                                },
+                                onPressed: () => widget.onRemoveItem(item),
                               ),
                             ),
                           ),
@@ -635,12 +624,11 @@ class _PreferenceItemRowState extends State<_PreferenceItemRow> {
                 child: _PreferenceSwitch(
                   checked: item.isEnabled,
                   showLabel: !compact,
-                  onChanged: (checked) {
-                    widget.onUpdateItem(
-                      item,
-                      item.copyWith(isEnabled: checked),
-                    );
-                  },
+                  onChanged:
+                      (checked) => widget.onUpdateItem(
+                        item,
+                        item.copyWith(isEnabled: checked),
+                      ),
                 ),
               ),
             ),
@@ -649,9 +637,9 @@ class _PreferenceItemRowState extends State<_PreferenceItemRow> {
               width: compact ? 128 : 150,
               child: PreferenceLevelSelect(
                 value: item.level,
-                onChange: (level) {
-                  widget.onUpdateItem(item, item.copyWith(level: level));
-                },
+                onChange:
+                    (level) =>
+                        widget.onUpdateItem(item, item.copyWith(level: level)),
               ),
             ),
           ],
@@ -670,14 +658,15 @@ class _PreferenceRemoveButton extends StatefulWidget {
 
   final String tooltip;
   final bool compact;
-  final VoidCallback onPressed;
+  final Future<void> Function() onPressed;
 
   @override
   State<_PreferenceRemoveButton> createState() =>
       _PreferenceRemoveButtonState();
 }
 
-class _PreferenceRemoveButtonState extends State<_PreferenceRemoveButton> {
+class _PreferenceRemoveButtonState extends State<_PreferenceRemoveButton>
+    with ButtonActionProgress<_PreferenceRemoveButton> {
   var _hovered = false;
 
   @override
@@ -712,7 +701,10 @@ class _PreferenceRemoveButtonState extends State<_PreferenceRemoveButton> {
           ),
           child: IconButton(
             tooltip: widget.tooltip,
-            icon: const Icon(FluentIcons.dismiss_20_regular),
+            icon:
+                actionPending
+                    ? const _PreferenceActionSpinner()
+                    : const Icon(FluentIcons.dismiss_20_regular),
             iconSize: widget.compact ? 15 : 18,
             padding: EdgeInsets.zero,
             constraints: BoxConstraints.tightFor(width: size, height: size),
@@ -729,54 +721,11 @@ class _PreferenceRemoveButtonState extends State<_PreferenceRemoveButton> {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            onPressed: widget.onPressed,
+            onPressed:
+                actionPending ? null : () => runButtonAction(widget.onPressed),
           ),
         ),
       ),
-    );
-  }
-}
-
-class PreferenceLevelSelect extends StatelessWidget {
-  const PreferenceLevelSelect({
-    super.key,
-    required this.value,
-    required this.onChange,
-  });
-
-  final PreferenceLevel value;
-  final ValueChanged<PreferenceLevel> onChange;
-
-  static const _preferenceLevels = [
-    PreferenceLevel.veryHigh,
-    PreferenceLevel.higher,
-    PreferenceLevel.high,
-    PreferenceLevel.normal,
-    PreferenceLevel.dislike,
-    PreferenceLevel.doNotAppear,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final i18n = context.smPlayerI18n;
-    final mobile =
-        MediaQuery.sizeOf(context).width <= popupDialogMobileBreakpoint;
-    return _SettingsSelectControl<PreferenceLevel>(
-      value: value,
-      options:
-          _preferenceLevels
-              .map(
-                (level) => SelectSettingOption<PreferenceLevel>(
-                  value: level,
-                  label: _preferenceLevelLabel(i18n, level),
-                ),
-              )
-              .toList(),
-      onChange: onChange,
-      height: mobile ? 32 : 34,
-      borderRadius: 9,
-      horizontalPadding: 10,
-      fontWeight: FontWeight.w600,
     );
   }
 }

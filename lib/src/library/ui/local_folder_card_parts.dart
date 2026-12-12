@@ -467,18 +467,6 @@ class _LocalIconAction extends StatelessWidget {
   }
 }
 
-class _FolderTypeBadge extends StatelessWidget {
-  const _FolderTypeBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return const CardCornerBadge(
-      key: ValueKey('LocalFolderCard.FolderTypeBadge'),
-      child: LocalFolderIcon(size: 20),
-    );
-  }
-}
-
 class _FolderListIcon extends StatelessWidget {
   const _FolderListIcon();
 

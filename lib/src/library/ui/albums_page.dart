@@ -395,8 +395,6 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 720;
-            final mobileColumns = _mobileAlbumColumns(context);
-            final mobileGrid = mobileColumns != null;
             if (compact && _selection.multiSelect) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) {
@@ -404,38 +402,12 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                 }
               });
             }
-            final railGap =
-                mobileGrid || compact
-                    ? _albumCompactGridShellGap
-                    : _albumGridShellGap;
-            final gridWidth =
-                constraints.maxWidth -
-                _albumsPagePadding(context).horizontal -
-                (showQuickJumpRail ? _albumQuickJumpWidth + railGap : 0);
-            final gridPadding =
-                mobileGrid
-                    ? _albumMobileGridPadding
-                    : EdgeInsets.fromLTRB(
-                      14,
-                      8,
-                      8,
-                      _selection.multiSelect
-                          ? multiSelectCommandBarScrollSpacer
-                          : 28,
-                    );
-            final columns =
-                mobileColumns ??
-                ((gridWidth - gridPadding.horizontal + _albumColumnGap) /
-                        (_albumTileTrackWidth + _albumColumnGap))
-                    .floor()
-                    .clamp(1, 12);
-            final shelfPadding = gridPadding.copyWith(left: 12, right: 12);
-            final shelfMetrics = _AlbumShelfMetrics(
-              width: gridWidth - shelfPadding.horizontal,
-              columns: columns,
-              caseSizeLimit:
-                  mobileGrid ? double.infinity : _albumTileTrackWidth,
-              textScaler: MediaQuery.textScalerOf(context),
+            final (shelfMetrics, shelfPadding, railGap) = _albumShelfLayout(
+              context,
+              constraints.maxWidth - _albumsPagePadding(context).horizontal,
+              showQuickJumpRail: showQuickJumpRail,
+              compact: compact,
+              multiSelect: _selection.multiSelect,
             );
             final sectionOffsets = _albumSectionOffsets(
               visibleData.sections,

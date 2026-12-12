@@ -174,11 +174,7 @@ extension _LocalPageFileActions on _LocalPageState {
     );
     if (reason != AppNotificationClosedReason.action) {
       if (mounted) {
-        await runLibraryStorageAction(
-          context,
-          change.commit,
-          showLoading: false,
-        );
+        await runLibraryStorageAction(context, change.commit);
       } else {
         await change.commit();
       }

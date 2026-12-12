@@ -31,7 +31,6 @@ import 'package:smplayer_flutter/src/app/shell_frame.dart';
 import 'package:smplayer_flutter/src/app/shell_layout_state.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
 import 'package:smplayer_flutter/src/app/shell_navigation_host.dart';
-import 'package:smplayer_flutter/src/app/shell_immersive_mode_sync_host.dart';
 import 'package:smplayer_flutter/src/app/shell_immersive_mode_overlay_host.dart';
 import 'package:smplayer_flutter/src/app/shell_overlay_host.dart';
 import 'package:smplayer_flutter/src/app/shell_player_host.dart';
@@ -150,7 +149,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   var _isNavigationSearchHistoryOpen = false;
   var _navigationSearchDismissEpoch = 0;
   var _isImmersiveModeOverlayVisible = false;
-  var _isNavigatingFromImmersiveMode = false;
+  final _immersiveTransitionProgress = ValueNotifier(0.0);
   late var _isMiniMode = widget.initialDisplayMode == SmPlayerDisplayMode.mini;
   MiniModePanel? _miniModePanel;
   MiniModePanelLayout? _miniModePanelLayout;
@@ -338,6 +337,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
     if (_ownsSettingsController) {
       _settingsController.dispose();
     }
+    _immersiveTransitionProgress.dispose();
     _playerDialogNotifier.dispose();
     _playerDialogRefreshNotifier.dispose();
     super.dispose();
@@ -615,17 +615,8 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
               navigationVisible: layout.isNavigationPaneVisible,
             ),
             onNavigationMenuPressed: _toggleNavigationPane,
-            suspended: _isImmersiveModeOverlayVisible,
-            prepareNavigation: _isNavigatingFromImmersiveMode,
+            immersiveOverlayVisible: _isImmersiveModeOverlayVisible,
             child: widget.child ?? const SizedBox.shrink(),
-          ),
-          ShellImmersiveModeSyncHost(
-            visible: _isImmersiveModeOverlayVisible,
-            mediaControlController: _mediaControlController,
-            resolvePlayerSong: _resolvePlayerSong,
-            scheduleRestorePlaybackTrack: _scheduleRestorePlaybackTrack,
-            ensurePlayerArtworkResolved: _ensurePlayerArtworkResolved,
-            syncDesktopFeatures: _syncDesktopFeatures,
           ),
           ShellNavigationDismissLayer(
             visible:
@@ -635,78 +626,75 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
             onDismiss: _dismissNavigationSurface,
           ),
           if (!layout.hasDuoRail) navigation,
-          ShellNavigationPlayerBackdrop(
-            visible: !_isImmersiveModeOverlayVisible,
+          ShellNavigationPlayerBackdrop(layout: layout, colors: shellColors),
+          ShellPlayerHost(
+            immersiveOverlayVisible: _isImmersiveModeOverlayVisible,
+            immersiveTransitionProgress: _immersiveTransitionProgress,
             layout: layout,
-            colors: shellColors,
+            duoNavigation: layout.hasDuoRail ? navigation : null,
+            mediaControlController: _mediaControlController,
+            settingsController: _settingsController,
+            isWindowFullScreen: _isWindowFullScreen,
+            playerDialogNotifier: _playerDialogNotifier,
+            resolvePlayerSong: _resolvePlayerSong,
+            playbackSongIds: _playbackSongIds,
+            isPlaybackQueueEmpty: _isPlaybackQueueEmpty,
+            scheduleRestorePlaybackTrack: _scheduleRestorePlaybackTrack,
+            ensurePlayerArtworkResolved: _ensurePlayerArtworkResolved,
+            syncDesktopFeatures: _syncDesktopFeatures,
+            desktopLyricsForSong: _desktopLyricsForSong,
+            onTogglePlayPause: _togglePlayerTransport,
+            onPlayWithoutTrack: _playWithoutTrack,
+            onPrevious: () => _playFromTransport(forward: false),
+            onForcePrevious:
+                () => _playFromTransport(forward: false, forcePrevious: true),
+            onNext: () => _playFromTransport(forward: true),
+            onToggleShuffle: _toggleShufflePlayback,
+            onToggleDesktopLyrics: _toggleDesktopLyricsFromPlatform,
+            onToggleFavorite: _togglePlayerFavorite,
+            onQuickPlay: _quickPlayLibraryAsync,
+            onOpenNowPlaying: _enterImmersiveMode,
+            onArtworkError: _refreshPlayerArtworkAfterError,
+            onToggleWindowFullScreen: _toggleDesktopWindowFullScreen,
+            onEnterMiniMode: _enterMiniMode,
+            onOpenVoiceAssistant:
+                supportsVoiceAssistant() ? _showVoiceAssistantDialog : null,
+            onAddToNowPlaying: _addPlayerSongToNowPlaying,
+            onCreatePlaylist: (ref, song, name) {
+              createPlaylistWithSongs(
+                context: context,
+                ref: ref,
+                i18n: context.smPlayerI18n,
+                playlists:
+                    ref
+                        .read(libraryContentDataProvider)
+                        .valueOrNull
+                        ?.playlists ??
+                    const [],
+                defaultName: name,
+                songIds: [song.id],
+              );
+            },
+            onAddToPlaylist: (ref, song, playlistId) {
+              _addPlayerSongToPlaylist(ref, song, playlistId);
+            },
+            onRevealPath: _revealPath,
+            onNavigate: _navigateTo,
           ),
-          if (!_isImmersiveModeOverlayVisible)
-            ShellPlayerHost(
-              layout: layout,
-              duoNavigation: layout.hasDuoRail ? navigation : null,
-              mediaControlController: _mediaControlController,
-              settingsController: _settingsController,
-              isWindowFullScreen: _isWindowFullScreen,
-              playerDialogNotifier: _playerDialogNotifier,
-              resolvePlayerSong: _resolvePlayerSong,
-              playbackSongIds: _playbackSongIds,
-              isPlaybackQueueEmpty: _isPlaybackQueueEmpty,
-              scheduleRestorePlaybackTrack: _scheduleRestorePlaybackTrack,
-              ensurePlayerArtworkResolved: _ensurePlayerArtworkResolved,
-              syncDesktopFeatures: _syncDesktopFeatures,
-              desktopLyricsForSong: _desktopLyricsForSong,
-              onTogglePlayPause: _togglePlayerTransport,
-              onPrevious: _playPreviousFromCurrentQueue,
-              onForcePrevious: () {
-                _playPreviousFromCurrentQueue(forcePrevious: true);
-              },
-              onNext: _playNextFromCurrentQueue,
-              onToggleShuffle: _toggleShufflePlayback,
-              onToggleDesktopLyrics: _toggleDesktopLyricsFromPlatform,
-              onToggleFavorite: _togglePlayerFavorite,
-              onQuickPlay: _quickPlayLibrary,
-              onOpenNowPlaying: _enterImmersiveMode,
-              onArtworkError: _refreshPlayerArtworkAfterError,
-              onToggleWindowFullScreen: _toggleDesktopWindowFullScreen,
-              onEnterMiniMode: _enterMiniMode,
-              onOpenVoiceAssistant:
-                  supportsVoiceAssistant() ? _showVoiceAssistantDialog : null,
-              onAddToNowPlaying: _addPlayerSongToNowPlaying,
-              onCreatePlaylist: (ref, song, name) {
-                createPlaylistWithSongs(
-                  context: context,
-                  ref: ref,
-                  i18n: context.smPlayerI18n,
-                  playlists:
-                      ref
-                          .read(libraryContentDataProvider)
-                          .valueOrNull
-                          ?.playlists ??
-                      const [],
-                  defaultName: name,
-                  songIds: [song.id],
-                );
-              },
-              onAddToPlaylist: (ref, song, playlistId) {
-                _addPlayerSongToPlaylist(ref, song, playlistId);
-              },
-              onRevealPath: _revealPath,
-              onNavigate: _navigateTo,
-            ),
           ShellDesktopLyricsHost(
             layout: layout,
             mediaControlController: _mediaControlController,
             settingsController: _settingsController,
             resolvePlayerSong: _resolvePlayerSong,
-            onPrevious: _playPreviousFromCurrentQueue,
-            onNext: _playNextFromCurrentQueue,
+            onPrevious: () => _playFromTransport(forward: false),
+            onNext: () => _playFromTransport(forward: true),
             onTogglePlayPause: _togglePlayPauseFromCurrentQueue,
-            onSeekOffset: (song, deltaMs) {
-              _updateDesktopLyricsOffset(song, song.lyricsOffsetMs + deltaMs);
-            },
-            onResetOffset: (song) {
-              _updateDesktopLyricsOffset(song, 0);
-            },
+            onSeekOffset:
+                (song, deltaMs) => _updateDesktopLyricsOffset(
+                  song,
+                  song.lyricsOffsetMs + deltaMs,
+                ),
+            onResetOffset: (song) => _updateDesktopLyricsOffset(song, 0),
             onToggleLock: _toggleDesktopLyricsLock,
             onClose: _disableDesktopLyrics,
             onOpenSettings: () {
@@ -714,6 +702,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
             },
           ),
           ShellImmersiveModeOverlayHost(
+            transitionProgress: _immersiveTransitionProgress,
             visible: _isImmersiveModeOverlayVisible,
             duoBar: duoBar,
           ),

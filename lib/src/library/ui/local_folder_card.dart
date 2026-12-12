@@ -11,7 +11,6 @@ import '../../i18n/app_i18n.dart';
 import '../data/library_models.dart';
 import '../data/library_providers.dart';
 import 'artwork_floating_action_button.dart';
-import 'card_corner_badge.dart';
 import 'grid_artwork_card_content.dart';
 import 'local_folder_icon.dart';
 import 'local_folder_model.dart';
@@ -144,9 +143,6 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
 
   Widget _buildGridCard(BuildContext context, {required bool dropTarget}) {
     final colors = LocalPageColors.of(context);
-    final platform = Theme.of(context).platform;
-    final showInlineFolderIcon =
-        platform == TargetPlatform.macOS || platform == TargetPlatform.iOS;
     final selectedStyle = SelectedCollectionCardStyle.forBrightness(
       Theme.of(context).brightness,
     );
@@ -250,12 +246,6 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
                         ),
                       ),
                     ),
-                  if (!showInlineFolderIcon)
-                    const Positioned(
-                      right: 7,
-                      bottom: 7,
-                      child: _FolderTypeBadge(),
-                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -275,14 +265,12 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
               const SizedBox(height: 3),
               Row(
                 children: [
-                  if (showInlineFolderIcon) ...[
-                    Icon(
-                      FluentIcons.folder_16_regular,
-                      size: 13,
-                      color: infoColor,
-                    ),
-                    const SizedBox(width: 5),
-                  ],
+                  Icon(
+                    FluentIcons.folder_16_regular,
+                    size: 13,
+                    color: infoColor,
+                  ),
+                  const SizedBox(width: 5),
                   Flexible(
                     child: Text(
                       _folderInfo,

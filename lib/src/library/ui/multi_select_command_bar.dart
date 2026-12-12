@@ -87,8 +87,8 @@ class MultiSelectCommandBar extends ConsumerWidget {
   final double? leftBleed;
   final double? rightBleed;
   final MultiSelectCommandBarDensity density;
-  final VoidCallback onSelectAll;
-  final VoidCallback onReverseSelection;
+  final FutureOr<void> Function() onSelectAll;
+  final FutureOr<void> Function() onReverseSelection;
   final VoidCallback onClearSelection;
   final VoidCallback onCancel;
 
@@ -340,12 +340,14 @@ class MultiSelectCommandBar extends ConsumerWidget {
                           ),
                         MenuFlyoutItem(
                           key: 'select-all',
+                          pendingText: i18n.t('nowPlaying.loading'),
                           text: i18n.t('albums.selectAll'),
                           icon: FluentIcons.select_all_on_20_regular,
                           onPressed: onSelectAll,
                         ),
                         MenuFlyoutItem(
                           key: 'reverse-selection',
+                          pendingText: i18n.t('nowPlaying.loading'),
                           text: i18n.t('albums.reverseSelection'),
                           icon: FluentIcons.select_all_off_20_regular,
                           onPressed: onReverseSelection,

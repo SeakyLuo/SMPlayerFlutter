@@ -2,7 +2,7 @@ part of 'local_page.dart';
 
 extension _LocalPageSongLocation on _LocalPageState {
   Future<void> _revealLocatedSong(LocalSongLocation location) =>
-      runMusicShareAction(context, showLoading: _remote, () async {
+      runMusicShareAction(context, () async {
         if (!mounted ||
             _handledSongLocation != location ||
             widget.currentRelativePath != location.folderPath)

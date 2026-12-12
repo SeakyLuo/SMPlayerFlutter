@@ -31,9 +31,6 @@ Future<void> downloadRemoteMusic(
   );
   var count = 0;
   final i18n = context.smPlayerI18n;
-  final dismissLoading = showAppLoadingNotification(
-    i18n.t('share.downloading'),
-  );
   try {
     final destination = await container
         .read(musicShareDownloadSettingsProvider)
@@ -155,7 +152,6 @@ Future<void> downloadRemoteMusic(
     }
     rethrow;
   } finally {
-    dismissLoading();
     transport.close();
   }
 }

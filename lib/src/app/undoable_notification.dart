@@ -180,48 +180,6 @@ void hideAppNotification() {
   _currentNotification?.close(AppNotificationClosedReason.hide);
 }
 
-VoidCallback showAppLoadingNotification(
-  String message, {
-  Duration delay = Duration.zero,
-}) {
-  _AppNotificationController? notification;
-  void show() {
-    if (_currentNotification?.runningActionIndex.value != null) return;
-    _showAppOverlayNotification(
-      message: message,
-      duration: appNotificationDuration,
-      autoDismiss: false,
-    );
-    notification = _currentNotification;
-  }
-
-  if (delay == Duration.zero) {
-    show();
-    return () => notification?.close(AppNotificationClosedReason.hide);
-  }
-
-  final timer = Timer(delay, show);
-  return () {
-    timer.cancel();
-    notification?.close(AppNotificationClosedReason.hide);
-  };
-}
-
-Future<T> withAppLoadingNotification<T>(
-  String message,
-  Future<T> Function() action,
-) async {
-  final dismissLoading = showAppLoadingNotification(
-    message,
-    delay: const Duration(milliseconds: 150),
-  );
-  try {
-    return await action();
-  } finally {
-    dismissLoading();
-  }
-}
-
 Future<AppNotificationClosedReason> _showAppOverlayNotification({
   required String message,
   required Duration duration,

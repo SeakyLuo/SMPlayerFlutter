@@ -34,9 +34,6 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
             : _routeMemory[target] ?? target);
     setState(() {
       _currentPath = restoredTarget;
-      if (_isImmersiveModeOverlayVisible) {
-        _isNavigatingFromImmersiveMode = true;
-      }
     });
     if (currentNavigationRootTarget == null) {
       _recordNavigationLocation(restoredTarget);
@@ -82,6 +79,8 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
   }
 
   void _enterImmersiveMode() {
+    if (_isImmersiveModeOverlayVisible) return;
+    _immersiveTransitionProgress.value = 0;
     setState(() {
       _isImmersiveModeOverlayVisible = true;
     });
@@ -92,7 +91,6 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     _closeNavigationOverlay();
     setState(() {
       _isImmersiveModeOverlayVisible = false;
-      _isNavigatingFromImmersiveMode = false;
     });
   }
 
@@ -110,12 +108,7 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
   }
 
   void _recordNavigationLocation(String location) {
-    if (_navigationHistory.isEmpty) {
-      _navigationHistory.add(location);
-      return;
-    }
-
-    if (_navigationHistory.last == location) {
+    if (_navigationHistory.isNotEmpty && _navigationHistory.last == location) {
       return;
     }
 
@@ -125,6 +118,17 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
       return;
     }
 
+    final uri = Uri.parse(location);
+    if (uri.path == '/artists' && uri.queryParameters.containsKey('artist')) {
+      if (_navigationHistory.isEmpty ||
+          _pathFromLocation(_navigationHistory.last) != '/artists') {
+        _navigationHistory.add('/artists');
+      } else if (Uri.parse(
+        _navigationHistory.last,
+      ).queryParameters.containsKey('artist')) {
+        _navigationHistory.removeLast();
+      }
+    }
     _navigationHistory.add(location);
   }
 
@@ -177,7 +181,6 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     setState(() {
       _isMiniMode = true;
       _isImmersiveModeOverlayVisible = false;
-      _isNavigatingFromImmersiveMode = false;
     });
     unawaited(
       _settingsController.saveDisplayModeState(

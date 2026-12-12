@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../app/button_action_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:smplayer_flutter/src/library/ui/artwork_overlay_glass.dart';
@@ -21,7 +23,7 @@ class ArtworkFloatingActionButton extends StatelessWidget {
   final String tooltip;
   final bool showTooltip;
   final Widget icon;
-  final VoidCallback? onPressed;
+  final FutureOr<void> Function()? onPressed;
   final double size;
   final double? iconSize;
   final double hoverScale;
@@ -56,7 +58,7 @@ class _ArtworkFloatingButtonSurface extends StatefulWidget {
   });
 
   final Widget icon;
-  final VoidCallback? onPressed;
+  final FutureOr<void> Function()? onPressed;
   final double size;
   final double? iconSize;
   final double hoverScale;
@@ -69,7 +71,8 @@ class _ArtworkFloatingButtonSurface extends StatefulWidget {
 }
 
 class _ArtworkFloatingButtonSurfaceState
-    extends State<_ArtworkFloatingButtonSurface> {
+    extends State<_ArtworkFloatingButtonSurface>
+    with ButtonActionProgress<_ArtworkFloatingButtonSurface> {
   var _hovered = false;
 
   @override
@@ -91,13 +94,25 @@ class _ArtworkFloatingButtonSurfaceState
           overlayColor: const WidgetStatePropertyAll(Colors.transparent),
           splashFactory: NoSplash.splashFactory,
         ),
-        onPressed: widget.onPressed,
+        onPressed:
+            actionPending || widget.onPressed == null
+                ? null
+                : () => runButtonAction(widget.onPressed!),
         icon: IconTheme(
           data: IconThemeData(
             color: widget.onPressed == null ? Colors.white54 : Colors.white,
             size: widget.iconSize ?? widget.size * 0.46,
           ),
-          child: widget.icon,
+          child:
+              actionPending
+                  ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                  : widget.icon,
         ),
       ),
     );

@@ -15,10 +15,6 @@ Future<List<int>> sourceQuickPlaySongIds({
   final context = ref.context;
   final source = container.read(selectedLibraryDataSourceProvider);
   final i18n = context.smPlayerI18n;
-  final dismissLoading =
-      source.source.deviceId == 'local'
-          ? null
-          : showAppLoadingNotification(i18n.t('nowPlaying.loading'));
   try {
     final songs = await source.selectSongIds(
       LibrarySelectionRequest(
@@ -51,7 +47,5 @@ Future<List<int>> sourceQuickPlaySongIds({
       );
     }
     return [];
-  } finally {
-    dismissLoading?.call();
   }
 }

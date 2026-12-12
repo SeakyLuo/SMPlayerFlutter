@@ -11,8 +11,7 @@ class ShellWorkspaceHost extends StatelessWidget {
     required this.pageStorageBucket,
     required this.navigationMenuLabel,
     required this.onNavigationMenuPressed,
-    required this.suspended,
-    this.prepareNavigation = false,
+    required this.immersiveOverlayVisible,
     required this.child,
   });
 
@@ -20,8 +19,7 @@ class ShellWorkspaceHost extends StatelessWidget {
   final PageStorageBucket pageStorageBucket;
   final String navigationMenuLabel;
   final VoidCallback onNavigationMenuPressed;
-  final bool suspended;
-  final bool prepareNavigation;
+  final bool immersiveOverlayVisible;
   final Widget child;
 
   @override
@@ -51,11 +49,15 @@ class ShellWorkspaceHost extends StatelessWidget {
           layout.immersiveMinimalTitlebar ? layout.minimalTitlebarHeight : 0,
       child: PageStorage(bucket: pageStorageBucket, child: child),
     );
-    final workspaceContent = ExcludeSemantics(
-      excluding: suspended,
-      child: TickerMode(
-        enabled: !suspended || prepareNavigation,
-        child: workspace,
+    // The overlay fades out over the current page. Keep its scrollables mounted.
+    final workspaceContent = IgnorePointer(
+      ignoring: immersiveOverlayVisible,
+      child: ExcludeFocus(
+        excluding: immersiveOverlayVisible,
+        child: ExcludeSemantics(
+          excluding: immersiveOverlayVisible,
+          child: workspace,
+        ),
       ),
     );
     return AnimatedPositioned(

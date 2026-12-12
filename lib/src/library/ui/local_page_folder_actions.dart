@@ -42,10 +42,7 @@ extension _LocalPageFolderActions on _LocalPageState {
     final relativePath =
         parent.relativePath.isEmpty ? name : '${parent.relativePath}/$name';
     try {
-      await withAppLoadingNotification(
-        i18n.t('nowPlaying.loading'),
-        () => storage.createFolder(rootPath, parent.relativePath, name),
-      );
+      await storage.createFolder(rootPath, parent.relativePath, name);
     } catch (error) {
       if (mounted) {
         _showMessage(

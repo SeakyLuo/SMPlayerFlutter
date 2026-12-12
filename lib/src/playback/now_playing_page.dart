@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'now_playing_gallery_skeleton.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smplayer_flutter/src/app/shell_colors.dart';
@@ -140,7 +141,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
   Widget build(BuildContext context) {
     final loadingContent =
         _showGallery
-            ? const Center(child: CircularProgressIndicator())
+            ? const NowPlayingGallerySkeleton()
             : const SmPlayerLoadingState();
     final queueOverride = ref.watch(nowPlayingQueueOverrideProvider);
     final contextValue = ref.watch(libraryContentDataProvider);
@@ -263,7 +264,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                   ),
                 )
                 .toList();
-        void playQueueTrack(LibrarySong song, int index) =>
+        Future<void> playQueueTrack(LibrarySong song, int index) =>
             _playQueueTrack(song, queueSongIds, index);
         void removeQueueTrack(int index, LibrarySong song) =>
             _removeQueueIndex(queueSongIds, index, song);
@@ -392,9 +393,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                         label: i18n.t('nowPlaying.quickPlay'),
                         canOverflow: false,
                         showLabel: !compact,
-                        onPressed: () {
-                          unawaited(_quickPlay());
-                        },
+                        onPressed: () => _quickPlay(),
                       ),
                       CommandBarButton(
                         iconWidget: const ShuffleIcon(),
@@ -514,9 +513,8 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                             CommandBarButton(
                               icon: FluentIcons.play_20_regular,
                               label: i18n.t('nowPlaying.quickPlay'),
-                              onPressed: () {
-                                unawaited(_quickPlay());
-                              },
+                              showOverflowLoading: true,
+                              onPressed: () => _quickPlay(),
                             ),
                             CommandBarButton(
                               iconWidget: const ShuffleIcon(),

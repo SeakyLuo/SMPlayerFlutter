@@ -32,10 +32,7 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
         activeMusicShareAccess!.selectedSource,
       );
       final repository = ref.read(libraryRepositoryProvider);
-      final playlist = await withAppLoadingNotification(
-        i18n.t('nowPlaying.loading'),
-        () => repository.createPlaylist(name, songIds, source),
-      );
+      final playlist = await repository.createPlaylist(name, songIds, source);
       _addLocalPlaylist(playlist);
       if (context.mounted) {
         showPlaylistCreatedNotification(
@@ -98,10 +95,7 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
     String name,
   ) async {
     try {
-      await withAppLoadingNotification(
-        context.smPlayerI18n.t('nowPlaying.loading'),
-        () => _persistPlaylistRename(playlist.id, name),
-      );
+      await _persistPlaylistRename(playlist.id, name);
       if (mounted) _patchLocalPlaylist(_copyPlaylistWithName(playlist, name));
     } catch (error) {
       if (context.mounted) {
@@ -131,12 +125,9 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
         await setSongsFavorite(ref, songIds, true);
         return;
       }
-      await withAppLoadingNotification(
-        context.smPlayerI18n.t('nowPlaying.loading'),
-        () => ref
-            .read(libraryRepositoryProvider)
-            .addSongsToPlaylist(playlistId, songIds),
-      );
+      await ref
+          .read(libraryRepositoryProvider)
+          .addSongsToPlaylist(playlistId, songIds);
       final playlist = snapshot.playlists.firstWhere(
         (playlist) => playlist.id == playlistId,
       );
@@ -188,10 +179,7 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
       final container = ProviderScope.containerOf(context, listen: false);
       final repository = container.read(libraryRepositoryProvider);
       final originalOrder = container.read(libraryPlaylistOrderProvider);
-      await withAppLoadingNotification(
-        i18n.t('nowPlaying.loading'),
-        () => repository.deletePlaylist(playlist.id),
-      );
+      await repository.deletePlaylist(playlist.id);
       _removeLocalPlaylist(playlist.id);
       unawaited(
         showUndoableAppNotification(
@@ -201,10 +189,7 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
           }),
           onUndo: () async {
             try {
-              await withAppLoadingNotification(
-                i18n.t('nowPlaying.loading'),
-                () => repository.restorePlaylist(playlist),
-              );
+              await repository.restorePlaylist(playlist);
               if (playlist.remotePath.isNotEmpty) return;
               final deleted = container.read(
                 libraryDeletedPlaylistIdsProvider.notifier,
@@ -279,12 +264,11 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
         ),
         MenuFlyoutItem(
           key: 'duplicate-playlist',
+          pendingText: i18n.t('nowPlaying.loading'),
           disabled: !canEditPlaylist(playlist),
           text: i18n.t('playlists.duplicate'),
           icon: FluentIcons.copy_20_regular,
-          onPressed: () {
-            unawaited(_duplicatePlaylist(snapshot, playlist));
-          },
+          onPressed: () => _duplicatePlaylist(snapshot, playlist),
         ),
         MenuFlyoutItem(
           key: 'delete-playlist',
@@ -306,13 +290,10 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
     final i18n = context.smPlayerI18n;
     try {
       final repository = ref.read(libraryRepositoryProvider);
-      final duplicatedPlaylist = await withAppLoadingNotification(
-        i18n.t('nowPlaying.loading'),
-        () => repository.createPlaylist(
-          getNextPlaylistName(playlist.name, snapshot.playlists),
-          playlist.songIds,
-          playlist.source,
-        ),
+      final duplicatedPlaylist = await repository.createPlaylist(
+        getNextPlaylistName(playlist.name, snapshot.playlists),
+        playlist.songIds,
+        playlist.source,
       );
       _addLocalPlaylist(duplicatedPlaylist);
       if (mounted) {

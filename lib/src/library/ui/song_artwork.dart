@@ -12,6 +12,7 @@ class SongArtwork extends StatelessWidget {
     required this.artworkPath,
     this.fit = BoxFit.cover,
     this.fallback = const DefaultAlbumArtwork(),
+    this.loadingPlaceholder = const _ArtworkLoadingPlaceholder(),
     this.onError,
     this.decodeWidth,
   });
@@ -19,6 +20,7 @@ class SongArtwork extends StatelessWidget {
   final String? artworkPath;
   final BoxFit fit;
   final Widget fallback;
+  final Widget loadingPlaceholder;
   final VoidCallback? onError;
   // Logical-pixel decode width for artwork whose displayed size is animated.
   final double? decodeWidth;
@@ -35,6 +37,7 @@ class SongArtwork extends StatelessWidget {
         path: path,
         fit: fit,
         fallback: fallback,
+        loadingPlaceholder: loadingPlaceholder,
         decodeWidth: decodeWidth,
       );
     }
@@ -65,9 +68,7 @@ class SongArtwork extends StatelessWidget {
             frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
               if (wasSynchronouslyLoaded) return child;
               if (MediaQuery.disableAnimationsOf(context)) {
-                return frame == null
-                    ? const _ArtworkLoadingPlaceholder()
-                    : child;
+                return frame == null ? loadingPlaceholder : child;
               }
               return TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: frame == null ? 0 : 1),
@@ -84,7 +85,7 @@ class SongArtwork extends StatelessWidget {
                                 ? const SizedBox.shrink()
                                 : Opacity(
                                   opacity: 1 - opacity,
-                                  child: const _ArtworkLoadingPlaceholder(),
+                                  child: loadingPlaceholder,
                                 ),
                       ),
                       Opacity(opacity: opacity, child: image),
@@ -212,12 +213,14 @@ class _RemoteArtwork extends StatefulWidget {
     required this.path,
     required this.fit,
     required this.fallback,
+    required this.loadingPlaceholder,
     required this.decodeWidth,
   });
   final double? decodeWidth;
   final String path;
   final BoxFit fit;
   final Widget fallback;
+  final Widget loadingPlaceholder;
   @override
   State<_RemoteArtwork> createState() => _RemoteArtworkState();
 }
@@ -255,7 +258,7 @@ class _RemoteArtworkState extends State<_RemoteArtwork> {
       builder: (context, snapshot) {
         final file = snapshot.data;
         if (file == null && snapshot.connectionState != ConnectionState.done) {
-          return const _ArtworkLoadingPlaceholder();
+          return widget.loadingPlaceholder;
         }
         if (file == null) return widget.fallback;
         return SongArtwork(
@@ -263,6 +266,7 @@ class _RemoteArtworkState extends State<_RemoteArtwork> {
           decodeWidth: widget.decodeWidth,
           fit: widget.fit,
           fallback: widget.fallback,
+          loadingPlaceholder: widget.loadingPlaceholder,
         );
       },
     );

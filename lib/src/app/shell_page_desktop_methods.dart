@@ -544,13 +544,11 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
   void _playRecentSongFromPlatform(int songId) {
     final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
     if (snapshot == null) return;
-    replaceNowPlayingQueueAndPlayIndex(
+    insertOrPlayNowPlayingSong(
       ref: ref,
       snapshot: snapshot,
       i18n: context.smPlayerI18n,
-      songIds: [songId],
-      queueIndex: 0,
-      mediaController: _mediaControlController,
+      songId: songId,
     );
   }
 
@@ -584,7 +582,7 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
     if (song == null) {
       return;
     }
-    _updateDesktopLyricsOffset(song, song.lyricsOffsetMs + deltaMs);
+    unawaited(_updateDesktopLyricsOffset(song, song.lyricsOffsetMs + deltaMs));
   }
 
   void _resetCurrentDesktopLyricsOffset() {
@@ -592,7 +590,7 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
     if (song == null) {
       return;
     }
-    _updateDesktopLyricsOffset(song, 0);
+    unawaited(_updateDesktopLyricsOffset(song, 0));
   }
 
   LibrarySong? _currentDesktopLyricsSong() {
@@ -600,35 +598,26 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
     return _resolvePlayerSong(_mediaControlController.state, snapshot);
   }
 
-  void _updateDesktopLyricsOffset(LibrarySong song, int offsetMs) {
-    unawaited(() async {
-      try {
-        await withAppLoadingNotification(
-          context.smPlayerI18n.t('nowPlaying.loading'),
-          () async {
-            await ref
-                .read(libraryRepositoryProvider)
-                .updateLyricsOffset(
-                  song.id,
-                  clampedDesktopLyricsOffset(offsetMs),
-                );
-            if (mounted) await reloadRequestedLibrarySongs(ref, [song.id]);
-          },
-        );
-        _lastDesktopLyricsSignature = null;
-        if (mounted) setState(() {});
-      } catch (error) {
-        if (!mounted) return;
-        showAppNotification(
-          context: context,
-          message: context.smPlayerI18n.t(
-            error is MusicShareException
-                ? error.messageKey
-                : 'song.updateFailed',
-          ),
-        );
-      }
-    }());
+  Future<void> _updateDesktopLyricsOffset(
+    LibrarySong song,
+    int offsetMs,
+  ) async {
+    try {
+      await ref
+          .read(libraryRepositoryProvider)
+          .updateLyricsOffset(song.id, clampedDesktopLyricsOffset(offsetMs));
+      if (mounted) await reloadRequestedLibrarySongs(ref, [song.id]);
+      _lastDesktopLyricsSignature = null;
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (!mounted) return;
+      showAppNotification(
+        context: context,
+        message: context.smPlayerI18n.t(
+          error is MusicShareException ? error.messageKey : 'song.updateFailed',
+        ),
+      );
+    }
   }
 
   void _saveNavigationCollapsed(bool collapsed) {

@@ -24,6 +24,7 @@ List<MenuFlyoutItem> buildRemoteFileMenuItems(
   ) => MenuFlyoutItem(
     key: key,
     text: text,
+    pendingText: i18n.t('nowPlaying.loading'),
     icon: icon,
     disabled: !writable,
     tooltip: writable ? null : i18n.t('share.readOnlyPermission'),
@@ -33,6 +34,7 @@ List<MenuFlyoutItem> buildRemoteFileMenuItems(
   return [
     MenuFlyoutItem(
       key: 'remote-download-song',
+      pendingText: i18n.t('share.downloading'),
       text: i18n.t('share.download'),
       icon: FluentIcons.arrow_download_20_regular,
       onPressedWithContext:
@@ -57,10 +59,7 @@ List<MenuFlyoutItem> buildRemoteFileMenuItems(
 Future<void> _rename(BuildContext context, String path) async {
   final access = activeMusicShareAccess!;
   final i18n = context.smPlayerI18n;
-  final info = await withAppLoadingNotification(
-    i18n.t('nowPlaying.loading'),
-    () => access.fileRequest(path, 'info', {}),
-  );
+  final info = await access.fileRequest(path, 'info', {});
   if (!context.mounted) return;
   final name = await showSmPlayerInputDialog(
     context: context,
@@ -73,10 +72,7 @@ Future<void> _rename(BuildContext context, String path) async {
     placeholder: i18n.t('share.fileNameHint'),
   );
   if (name == null || name == info['name']) return;
-  final result = await withAppLoadingNotification(
-    i18n.t('nowPlaying.loading'),
-    () => access.fileRequest(path, 'rename', {'name': name}),
-  );
+  final result = await access.fileRequest(path, 'rename', {'name': name});
   if (context.mounted) {
     ProviderScope.containerOf(
       context,
@@ -108,7 +104,7 @@ Future<void> _showUndo(
     i18n: context.smPlayerI18n,
     message: message,
     onUndo:
-        () => runMusicShareAction(context, showLoading: true, () async {
+        () => runMusicShareAction(context, () async {
           await access.fileRequest(path, 'undo', {'ticket': ticket});
           if (context.mounted) {
             ProviderScope.containerOf(

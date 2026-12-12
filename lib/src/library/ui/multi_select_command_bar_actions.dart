@@ -89,7 +89,7 @@ class _MultiSelectAction extends StatelessWidget {
   final double actionHeight;
   final double iconSize;
   final _MultiSelectCommandBarStyle style;
-  final VoidCallback? onPressed;
+  final FutureOr<void> Function()? onPressed;
 
   @override
   Widget build(BuildContext context) {

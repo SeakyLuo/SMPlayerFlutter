@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:smplayer_flutter/src/library/ui/song_artwork.dart';
 import 'package:smplayer_flutter/src/playback/media_control.dart';
 import 'package:smplayer_flutter/src/playback/immersive_mode_theme.dart';
 
@@ -129,11 +129,13 @@ class ImmersiveModeScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final artworkFile =
-        artworkPath == null || artworkPath!.isEmpty ? null : File(artworkPath!);
+    final hasArtwork = artworkPath?.isNotEmpty ?? false;
+    final showDayArtwork = !night && hasArtwork;
+    final artworkBlur = night ? 34.0 : 38.0;
     final colors = ImmersiveModeThemeColors.of(context, night: night);
     final theme = Theme.of(context);
     final mediaControlColors = immersiveMediaControlColors(night: night);
+    final fallbackBackdrop = DecoratedBox(decoration: colors.fallbackBackdrop);
     final scopedTheme = theme.copyWith(
       extensions: [
         for (final extension in theme.extensions.values)
@@ -157,29 +159,45 @@ class ImmersiveModeScaffold extends StatelessWidget {
           child: Transform.scale(
             scale: 1.08,
             child:
-                artworkFile != null && artworkFile.existsSync()
+                hasArtwork
                     ? ImageFiltered(
-                      imageFilter: ImageFilter.blur(sigmaX: 34, sigmaY: 34),
+                      imageFilter: ImageFilter.blur(
+                        sigmaX: artworkBlur,
+                        sigmaY: artworkBlur,
+                        tileMode: TileMode.clamp,
+                      ),
                       child: Opacity(
                         opacity: colors.artworkBackdropOpacity,
-                        child: Image.file(artworkFile, fit: BoxFit.cover),
+                        child: SongArtwork(
+                          artworkPath: artworkPath,
+                          decodeWidth: 384,
+                          fallback: fallbackBackdrop,
+                          loadingPlaceholder: fallbackBackdrop,
+                        ),
                       ),
                     )
-                    : DecoratedBox(decoration: colors.fallbackBackdrop),
+                    : fallbackBackdrop,
           ),
         ),
         if (night)
           const _ImmersiveModeNightArtworkShade()
-        else
+        else if (!hasArtwork)
           _ImmersiveModeDayBackdropTint(coverColor: coverColor),
-        if (!night) _ImmersiveModeDayCoverGlow(coverColor: coverColor),
+        if (!night && !hasArtwork)
+          _ImmersiveModeDayCoverGlow(coverColor: coverColor),
         Positioned.fill(
           child: DecoratedBox(
-            decoration: BoxDecoration(gradient: colors.backdropOverlay),
+            decoration: BoxDecoration(
+              gradient:
+                  showDayArtwork
+                      ? ImmersiveModeThemeColors.dayArtworkOverlay
+                      : colors.backdropOverlay,
+            ),
           ),
         ),
         if (night) const _ImmersiveModeNightWarmOverlay(),
-        if (!night) _ImmersiveModeDayWashOverlay(coverColor: coverColor),
+        if (!night && !hasArtwork)
+          _ImmersiveModeDayWashOverlay(coverColor: coverColor),
       ],
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(

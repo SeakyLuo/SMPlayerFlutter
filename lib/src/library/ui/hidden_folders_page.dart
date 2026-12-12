@@ -154,17 +154,13 @@ class _HiddenFoldersPageState extends ConsumerState<HiddenFoldersPage> {
     final source = LibrarySource.fromDevice(
       ref.read(musicShareProvider).selectedSource,
     );
-    await runMusicShareAction(
-      context,
-      showLoading: source.deviceId != 'local',
-      () async {
-        await LibraryStorageActions(ref).resumeHiddenItem(source, item);
-        if (mounted &&
-            ref.read(musicShareProvider).selectedSource == source.deviceId) {
-          setState(() => _itemsFuture = _loadItems());
-        }
-      },
-    );
+    await runMusicShareAction(context, () async {
+      await LibraryStorageActions(ref).resumeHiddenItem(source, item);
+      if (mounted &&
+          ref.read(musicShareProvider).selectedSource == source.deviceId) {
+        setState(() => _itemsFuture = _loadItems());
+      }
+    });
   }
 }
 

@@ -34,7 +34,7 @@ extension _LocalPageWindows on _LocalPageState {
     List<String> folders,
     Map<String, FolderNode> nodes, {
     required bool reverse,
-  }) => runMusicShareAction(context, showLoading: _remote, () async {
+  }) => runMusicShareAction(context, () async {
     final source = ref.read(selectedLibraryDataSourceProvider);
     final search = widget.searchQuery;
     final direct = [
@@ -82,7 +82,7 @@ extension _LocalPageWindows on _LocalPageState {
     final query = _windowQuery!;
     final source = ref.read(selectedLibraryDataSourceProvider);
     final remote = _remote;
-    return runMusicShareAction(context, showLoading: remote, () async {
+    return runMusicShareAction(context, () async {
       final folder =
           remote ? snapshot.songFolderPaths[song.id]! : p.dirname(song.path);
       final ids = await source.resolveSongIds(

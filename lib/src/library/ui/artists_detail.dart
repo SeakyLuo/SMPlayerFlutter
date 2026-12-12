@@ -226,37 +226,32 @@ class _ArtistsDetail extends ConsumerWidget {
                                   selectedLibraryDataSourceProvider,
                                 );
                                 unawaited(
-                                  runMusicShareAction(
-                                    context,
-                                    showLoading:
-                                        source.source.deviceId != 'local',
-                                    () async {
-                                      final ids = await source.resolveSongIds(
-                                        LibraryDataQuery(
-                                          LibraryQueryKind.album,
-                                          unknownAlbumArtistGroups: [group],
+                                  runMusicShareAction(context, () async {
+                                    final ids = await source.resolveSongIds(
+                                      LibraryDataQuery(
+                                        LibraryQueryKind.album,
+                                        unknownAlbumArtistGroups: [group],
+                                      ),
+                                    );
+                                    if (!context.mounted ||
+                                        ref
+                                                .read(
+                                                  selectedLibraryDataSourceProvider,
+                                                )
+                                                .source !=
+                                            source.source)
+                                      return;
+                                    if (ids.isEmpty) {
+                                      showAppNotification(
+                                        context: context,
+                                        message: i18n.t(
+                                          'random.noPlayableSongs',
                                         ),
                                       );
-                                      if (!context.mounted ||
-                                          ref
-                                                  .read(
-                                                    selectedLibraryDataSourceProvider,
-                                                  )
-                                                  .source !=
-                                              source.source)
-                                        return;
-                                      if (ids.isEmpty) {
-                                        showAppNotification(
-                                          context: context,
-                                          message: i18n.t(
-                                            'random.noPlayableSongs',
-                                          ),
-                                        );
-                                        return;
-                                      }
-                                      onPlaySongs(ids);
-                                    },
-                                  ),
+                                      return;
+                                    }
+                                    onPlaySongs(ids);
+                                  }),
                                 );
                                 return;
                               }

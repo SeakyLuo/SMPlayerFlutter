@@ -6,14 +6,14 @@ class _AlbumsQuickJump extends StatelessWidget {
     required this.keys,
     required this.enabledKeys,
     required this.i18n,
-    required this.onJump,
+    this.onJump,
   });
 
   final String activeKey;
   final List<String> keys;
   final Set<String> enabledKeys;
   final SmPlayerI18n i18n;
-  final ValueChanged<String> onJump;
+  final ValueChanged<String>? onJump;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +25,8 @@ class _AlbumsQuickJump extends StatelessWidget {
         keys: keys,
         enabledKeys: enabledKeys,
         itemBuilder: (key) {
-          final enabled = enabledKeys.contains(key);
+          final jump = onJump;
+          final enabled = jump != null && enabledKeys.contains(key);
           final active = activeKey == key;
           return Expanded(
             child: Tooltip(
@@ -55,12 +56,7 @@ class _AlbumsQuickJump extends StatelessWidget {
                     borderRadius: BorderRadius.circular(5),
                   ),
                 ),
-                onPressed:
-                    enabled
-                        ? () {
-                          onJump(key);
-                        }
-                        : null,
+                onPressed: enabled ? () => jump(key) : null,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(

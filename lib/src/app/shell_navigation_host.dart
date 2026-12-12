@@ -279,20 +279,15 @@ class ShellNavigationDismissLayer extends StatelessWidget {
 class ShellNavigationPlayerBackdrop extends StatelessWidget {
   const ShellNavigationPlayerBackdrop({
     super.key,
-    required this.visible,
     required this.layout,
     required this.colors,
   });
 
-  final bool visible;
   final ShellLayoutState layout;
   final ShellThemeColors colors;
 
   @override
   Widget build(BuildContext context) {
-    if (!visible) {
-      return const SizedBox.shrink();
-    }
     return Positioned(
       left: 0,
       bottom: 0,

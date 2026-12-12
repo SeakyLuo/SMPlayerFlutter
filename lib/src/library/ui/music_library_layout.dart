@@ -602,12 +602,8 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
                             },
                     hideAfterOperation:
                         snapshot.hideMultiSelectCommandBarAfterOperation,
-                    onSelectAll: () {
-                      unawaited(_selectQueryScope());
-                    },
-                    onReverseSelection: () {
-                      unawaited(_selectQueryScope(reverse: true));
-                    },
+                    onSelectAll: () => _selectQueryScope(),
+                    onReverseSelection: () => _selectQueryScope(reverse: true),
                     onClearSelection: () {
                       _updateLibraryState(_selection.clearSelection);
                     },

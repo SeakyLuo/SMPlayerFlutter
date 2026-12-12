@@ -186,15 +186,7 @@ Future<void> showMediaControlMoreMenu({
                 disabled: item.disabled,
                 onPressed:
                     () => runMusicShareAction(context, () async {
-                      final dismissLoading = showAppLoadingNotification(
-                        i18n.t('nowPlaying.loading'),
-                      );
-                      final List<MenuFlyoutItem> submenu;
-                      try {
-                        submenu = await load(context);
-                      } finally {
-                        dismissLoading();
-                      }
+                      final submenu = await load(context);
                       if (context.mounted && submenu.isNotEmpty) {
                         await showMacosPopupMenu(
                           context,

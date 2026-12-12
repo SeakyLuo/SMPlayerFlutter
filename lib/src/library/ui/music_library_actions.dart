@@ -151,17 +151,10 @@ extension _MusicLibraryActions on _MusicLibraryPageState {
     );
     if (_scopeRead != null && _scopeReadQuery == query) return _scopeRead!;
     final source = ref.read(selectedLibraryDataSourceProvider);
-    final dismissLoading =
-        source.source.deviceId != 'local'
-            ? showAppLoadingNotification(
-              context.smPlayerI18n.t('nowPlaying.loading'),
-            )
-            : null;
     _scopeReadQuery = query;
     late Future<List<int>> request;
     request = source.resolveSongIds(query).whenComplete(() {
       if (identical(_scopeRead, request)) _scopeRead = null;
-      dismissLoading?.call();
     });
     _scopeRead = request;
     return request;

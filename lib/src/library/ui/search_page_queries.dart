@@ -90,43 +90,34 @@ extension _SearchQueries on _SearchPageState {
     final query = _songQuery!;
     final lyricsQuery = _lyricsQuery;
     final filter = _activeFilter;
-    return runMusicShareAction(
-      context,
-      showLoading:
-          source.source.deviceId != 'local' &&
-          (filter == SearchFilterKey.all ||
-              filter == SearchFilterKey.songs ||
-              filter == SearchFilterKey.lyrics),
-      () async {
-        final groups = await Future.wait([
-          if (filter == SearchFilterKey.all || filter == SearchFilterKey.songs)
-            source.resolveSongIds(query),
-          if (filter == SearchFilterKey.all || filter == SearchFilterKey.lyrics)
-            source.resolveSongIds(lyricsQuery!),
-        ]);
-        if (!mounted ||
-            !_selection.multiSelect ||
-            query != _songQuery ||
-            lyricsQuery != _lyricsQuery ||
-            filter != _activeFilter ||
-            ref.read(selectedLibraryDataSourceProvider).source !=
-                source.source) {
-          return;
+    return runMusicShareAction(context, () async {
+      final groups = await Future.wait([
+        if (filter == SearchFilterKey.all || filter == SearchFilterKey.songs)
+          source.resolveSongIds(query),
+        if (filter == SearchFilterKey.all || filter == SearchFilterKey.lyrics)
+          source.resolveSongIds(lyricsQuery!),
+      ]);
+      if (!mounted ||
+          !_selection.multiSelect ||
+          query != _songQuery ||
+          lyricsQuery != _lyricsQuery ||
+          filter != _activeFilter ||
+          ref.read(selectedLibraryDataSourceProvider).source != source.source) {
+        return;
+      }
+      final allKeys = {
+        ...keys,
+        for (final ids in groups)
+          for (final id in ids) 'songs:$id',
+      };
+      _updateSearchPageState(() {
+        if (reverse) {
+          _selection.reverseSelection(allKeys);
+        } else {
+          _selection.selectAll(allKeys);
         }
-        final allKeys = {
-          ...keys,
-          for (final ids in groups)
-            for (final id in ids) 'songs:$id',
-        };
-        _updateSearchPageState(() {
-          if (reverse) {
-            _selection.reverseSelection(allKeys);
-          } else {
-            _selection.selectAll(allKeys);
-          }
-        });
-      },
-    );
+      });
+    });
   }
 
   void _accessSearchRow(int index) {

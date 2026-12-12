@@ -37,6 +37,7 @@ class MusicShareRelayHost extends ChangeNotifier {
   final AccountSessionController _account;
   MusicShareRelayTransport? _transport;
   Timer? _retry;
+  Timer? _registrationRetry;
   String? _email;
   int? _relayPort;
   bool _disposed = false;
@@ -45,6 +46,8 @@ class MusicShareRelayHost extends ChangeNotifier {
   bool online = false;
 
   void accountChanged(String? email) {
+    _registrationRetry?.cancel();
+    _registrationRetry = null;
     _email = email;
     registered = false;
     _disconnect();
@@ -62,36 +65,21 @@ class MusicShareRelayHost extends ChangeNotifier {
     try {
       await _share.ready;
       if (_disposed || _email != email) return;
-      final hosts = await _account.listRemoteHosts();
-      if (_disposed || _email != email) return;
-      registered = hosts.any((host) => host.deviceId == _share.identity.id);
-      _sharingChanged();
-    } catch (error, stack) {
-      SystemLog.error('Could not restore remote sharing', error, stack);
-    } finally {
-      if (!_disposed && _email == email) {
-        busy = false;
-        notifyListeners();
-      }
-    }
-  }
-
-  Future<void> setEnabled(bool enabled) async {
-    final email = _email!;
-    busy = true;
-    notifyListeners();
-    try {
       await _account.setRemoteHost(
         deviceId: _share.identity.id,
         deviceName: _share.name,
-        enabled: enabled,
+        enabled: true,
       );
       if (_disposed || _email != email) return;
-      registered = enabled;
-      if (enabled) {
-        await _start();
-      } else {
-        _disconnect();
+      registered = true;
+      _sharingChanged();
+    } catch (error, stack) {
+      SystemLog.error('Could not enable remote sharing', error, stack);
+      if (!_disposed && _email == email) {
+        _registrationRetry = Timer(const Duration(seconds: 10), () {
+          _registrationRetry = null;
+          unawaited(_restore(email));
+        });
       }
     } finally {
       if (!_disposed && _email == email) {
@@ -192,6 +180,7 @@ class MusicShareRelayHost extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _registrationRetry?.cancel();
     _share.removeListener(_sharingChanged);
     _disconnect();
     super.dispose();

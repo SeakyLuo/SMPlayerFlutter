@@ -6,10 +6,12 @@ class ShellImmersiveModeOverlayHost extends StatelessWidget {
   const ShellImmersiveModeOverlayHost({
     super.key,
     required this.visible,
+    required this.transitionProgress,
     this.duoBar,
   });
 
   final bool visible;
+  final ValueNotifier<double> transitionProgress;
   final DuoTrailingBar? duoBar;
 
   @override
@@ -21,6 +23,7 @@ class ShellImmersiveModeOverlayHost extends StatelessWidget {
       child: ImmersiveModePage(
         key: const ValueKey('ShellImmersiveModeOverlay.Page'),
         duoBar: duoBar,
+        onTransitionProgress: (value) => transitionProgress.value = value,
       ),
     );
   }

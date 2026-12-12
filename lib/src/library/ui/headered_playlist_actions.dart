@@ -7,14 +7,10 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
       return;
     }
 
-    await runMusicShareAction(
-      context,
-      showLoading: isRemoteMusicPath(song.path) && _effectiveQuery != null,
-      () async {
-        final ids = await _scopeIds(queueSongIds);
-        if (mounted) widget.onPlayTrack(song.id, ids);
-      },
-    );
+    await runMusicShareAction(context, () async {
+      final ids = await _scopeIds(queueSongIds);
+      if (mounted) widget.onPlayTrack(song.id, ids);
+    });
   }
 
   Future<void> _shuffle(List<int> queueSongIds) async {
@@ -162,10 +158,7 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
     }
     try {
       if (widget.onRemoveSongs case final remove?) {
-        await withAppLoadingNotification(
-          context.smPlayerI18n.t('nowPlaying.loading'),
-          () => Future<void>.sync(() => remove(songIds)),
-        );
+        await Future<void>.sync(() => remove(songIds));
       }
       if (mounted) _showUndoRemoveSongs(songIds);
     } catch (error) {
@@ -362,20 +355,16 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
     );
     if (confirmed) {
       if (!mounted) return;
-      await runMusicShareAction(
-        context,
-        showLoading: _effectiveQuery != null,
-        () async {
-          final songsById = {for (final song in widget.songs) song.id: song};
-          final songIds = await _scopeIds(
-            widget.songs.map((song) => song.id).toList(),
-          );
-          if (!mounted) return;
-          await widget.onClear?.call();
-          if (mounted)
-            _showUndoRemoveSongs(songIds, originalSongsById: songsById);
-        },
-      );
+      await runMusicShareAction(context, () async {
+        final songsById = {for (final song in widget.songs) song.id: song};
+        final songIds = await _scopeIds(
+          widget.songs.map((song) => song.id).toList(),
+        );
+        if (!mounted) return;
+        await widget.onClear?.call();
+        if (mounted)
+          _showUndoRemoveSongs(songIds, originalSongsById: songsById);
+      });
     }
   }
 

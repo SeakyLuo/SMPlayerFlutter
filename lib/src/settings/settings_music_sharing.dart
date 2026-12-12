@@ -66,20 +66,44 @@ class _SettingsMusicSharingState extends ConsumerState<_SettingsMusicSharing> {
                 ),
               );
               if (!signedIn) return const SizedBox.shrink();
-              final relay = ref.watch(musicShareRelayHostProvider);
+              final colors = SettingsPageColors.of(context);
               return Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: ToggleSettingRow(
-                  label: i18n.t('share.remoteAccess'),
-                  hint: i18n.t('share.remoteAccessHint'),
-                  checked: relay.registered,
-                  enabled: !relay.busy && (running || relay.registered),
-                  loading: relay.busy,
-                  onChange:
-                      (enabled) => runMusicShareAction(
-                        context,
-                        () => relay.setEnabled(enabled),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 38),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                i18n.t('share.remoteAccess'),
+                                style: TextStyle(
+                                  color: colors.textStrong,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Tooltip(
+                              message: i18n.t('share.remoteAccessHint'),
+                              child: Icon(
+                                FluentIcons.info_24_regular,
+                                size: 16,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      Text(
+                        i18n.t('share.remoteTrafficFree'),
+                        style: TextStyle(color: colors.textMuted, fontSize: 15),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
