@@ -1,0 +1,2 @@
+# Keep localized MSBuild diagnostics readable when Flutter decodes its pipe as UTF-8.
+-fileLoggerParameters1:LogFile="%MSBuildThisFileDirectory%build\windows\msbuild.log";Encoding=UTF-8;Verbosity=Minimal

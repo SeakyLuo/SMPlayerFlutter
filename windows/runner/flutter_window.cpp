@@ -12,6 +12,7 @@
 #include <propvarutil.h>
 #include <shlobj.h>
 #include <shobjidl.h>
+#include <shcore.h>
 #include <systemmediatransportcontrolsinterop.h>
 #include <algorithm>
 #include <cmath>
@@ -906,11 +907,14 @@ void FlutterWindow::UpdateMediaSession(const flutter::EncodableMap& state) {
     const std::wstring artwork_path = EncodableString(state, "artworkPath");
     if (!artwork_path.empty()) {
       try {
-        auto file = storage::StorageFile::GetFileFromPathAsync(
-                        winrt::hstring(artwork_path))
-                        .get();
-        updater.Thumbnail(streams::RandomAccessStreamReference::CreateFromFile(
-            file));
+        streams::IRandomAccessStream stream{nullptr};
+        winrt::check_hresult(::CreateRandomAccessStreamOnFile(
+            artwork_path.c_str(),
+            static_cast<DWORD>(storage::FileAccessMode::Read),
+            winrt::guid_of<streams::IRandomAccessStream>(),
+            winrt::put_abi(stream)));
+        updater.Thumbnail(
+            streams::RandomAccessStreamReference::CreateFromStream(stream));
       } catch (const winrt::hresult_error&) {
       }
     }

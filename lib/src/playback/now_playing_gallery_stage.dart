@@ -15,6 +15,7 @@ import '../library/ui/song_artwork.dart';
 import 'playing_wave.dart';
 
 part 'now_playing_gallery_case.dart';
+part 'now_playing_gallery_caption.dart';
 part 'album_shelf_case.dart';
 
 class GalleryAlbum {
@@ -75,6 +76,7 @@ class NowPlayingGalleryStage extends StatefulWidget {
 class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     with TickerProviderStateMixin {
   late int _focusedIndex;
+  int? _targetIndex;
   late final PageController _pages;
   late final _opening = AnimationController(
     vsync: this,
@@ -291,6 +293,7 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     if (MediaQuery.disableAnimationsOf(context)) {
       _pages.jumpToPage(index);
     } else {
+      _targetIndex = index;
       _pages.animateToPage(
         index,
         duration: const Duration(milliseconds: 300),
@@ -299,10 +302,22 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     }
   }
 
+  void _handleWheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent ||
+        event.kind != PointerDeviceKind.mouse ||
+        event.scrollDelta.dx != 0 ||
+        event.scrollDelta.dy == 0) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final step = event.scrollDelta.dy > 0 ? 1 : -1;
+      _focusAlbum((_targetIndex ?? _focusedIndex) + step);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final album = widget.albums[_focusedIndex];
-    final theme = Theme.of(context);
     final gallery = CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowLeft):
@@ -317,29 +332,11 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
           child: Column(
             children: [
               Expanded(child: _buildCovers(context)),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 540),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        _albumTitle(album, theme),
-                        const SizedBox(height: 3),
-                        widget.buildSubtitle?.call(album) ??
-                            Text(
-                              album.artist,
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
-                ),
+              _GalleryCaption(
+                album: album,
+                subtitle: widget.buildSubtitle?.call(album),
+                openLabel: widget.i18n.t('context.seeAlbum'),
+                onOpenAlbum: widget.onOpenAlbum,
               ),
               if (widget.quickJumpOffsets case final offsets?)
                 _buildQuickJump(offsets),
@@ -357,27 +354,13 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                 constraints.maxHeight,
                 math.min(600, constraints.maxWidth * 0.64 + 150),
               ),
-              child: gallery,
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerSignal: _isAlbumShelf ? null : _handleWheel,
+                child: gallery,
+              ),
             ),
           ),
-    );
-  }
-
-  Widget _albumTitle(GalleryAlbum album, ThemeData theme) {
-    final title = Text(
-      album.title,
-      textAlign: TextAlign.center,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
-    );
-    final onOpen = widget.onOpenAlbum;
-    if (onOpen == null) return title;
-    return Tooltip(
-      message: widget.i18n.t('context.seeAlbum'),
-      child: TextButton(onPressed: () => onOpen(album), child: title),
     );
   }
 
@@ -457,6 +440,8 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
               } else if (notification is ScrollUpdateNotification &&
                   animateCover) {
                 _startCoverBank(notification);
+              } else if (notification is ScrollEndNotification) {
+                _targetIndex = null;
               }
               return false;
             },

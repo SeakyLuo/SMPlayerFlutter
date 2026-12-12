@@ -25,7 +25,6 @@ $env:ProgramFiles = Join-Path $env:SystemDrive 'Program Files'
 ${env:ProgramFiles(x86)} = Join-Path $env:SystemDrive 'Program Files (x86)'
 $env:ProgramW6432 = $env:ProgramFiles
 $env:COMSPEC = Join-Path $env:SystemRoot 'System32\cmd.exe'
-$env:PUB_HOSTED_URL = 'https://pub.dev'
 $env:FLUTTER_STORAGE_BASE_URL = 'https://storage.flutter-io.cn'
 $flutter = (Get-Command flutter.bat -ErrorAction Stop).Source
 $env:FLUTTER_ROOT = Split-Path (Split-Path $flutter -Parent) -Parent
@@ -54,6 +53,7 @@ if ($crtDirectories.Count -ne 1) { throw 'Expected one x64 Visual C++ CRT direct
 $crt = $crtDirectories[0]
 
 if (!$SkipBuild) {
+    $env:PUB_HOSTED_URL = & (Join-Path $PSScriptRoot 'resolve-pub-host.ps1') (Join-Path $projectRoot 'pubspec.lock')
     Invoke-Checked $flutter @('--no-version-check', 'pub', 'get', '--enforce-lockfile')
     Invoke-Checked $flutter @('--no-version-check', 'build', 'windows', '--release', '--no-pub')
 }

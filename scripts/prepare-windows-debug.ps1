@@ -11,3 +11,8 @@ foreach ($player in $players) {
     Stop-Process -InputObject $player -Force
     $player.WaitForExit()
 }
+
+$env:PUB_HOSTED_URL = & (Join-Path $PSScriptRoot 'resolve-pub-host.ps1') (Join-Path $projectRoot 'pubspec.lock')
+$flutter = (Get-Command flutter.bat -ErrorAction Stop).Source
+& $flutter --no-version-check pub get --enforce-lockfile
+exit $LASTEXITCODE
