@@ -324,6 +324,7 @@ class MediaSessionDisplayState {
 
   factory MediaSessionDisplayState.fromShell({
     required LibrarySong? currentSong,
+    LyricsSnapshot? lyrics,
     required SmPlayerI18n i18n,
     required bool isPlaying,
     required double durationSeconds,
@@ -345,10 +346,18 @@ class MediaSessionDisplayState {
         nextLabel: i18n.t('player.next'),
       );
     }
+    final artist = desktopNotificationArtist(currentSong, i18n);
+    final line = _playbackLyric(
+      lyrics,
+      currentSong,
+      progressSeconds,
+      durationSeconds,
+    );
     return MediaSessionDisplayState(
       active: true,
-      title: currentSong.title,
-      artist: desktopNotificationArtist(currentSong, i18n),
+      title:
+          line.isEmpty ? currentSong.title : '${currentSong.title} · $artist',
+      artist: line.isEmpty ? artist : line,
       album: desktopNotificationAlbum(currentSong, i18n),
       artworkPath: currentSong.thumbnailPath,
       playing: isPlaying,
@@ -454,14 +463,6 @@ class DesktopLyricsDisplayState {
             : '${currentSong.title} - $artist';
     final offsetMs = currentSong?.lyricsOffsetMs ?? 0;
     final adjustedProgressSeconds = max(0.0, progressSeconds + offsetMs / 1000);
-    final effectiveDurationSeconds =
-        durationSeconds > 0
-            ? durationSeconds
-            : (currentSong?.duration.toDouble() ?? 0);
-    final progressRatio =
-        effectiveDurationSeconds > 0
-            ? adjustedProgressSeconds / effectiveDurationSeconds
-            : 0.0;
     return DesktopLyricsDisplayState(
       visible: settings.desktopLyricsEnabled && currentSong != null,
       loading: lyricsLoading,
@@ -473,10 +474,11 @@ class DesktopLyricsDisplayState {
       fontFamily: settings.desktopLyricsFontFamily,
       textColor: settings.desktopLyricsColor,
       strokeColor: settings.desktopLyricsStrokeColor,
-      lyricText: desktopLyricsText(
-        lyrics: lyrics,
-        progressSeconds: adjustedProgressSeconds,
-        progressRatio: progressRatio,
+      lyricText: _playbackLyric(
+        lyrics,
+        currentSong,
+        progressSeconds,
+        durationSeconds,
       ),
       fallbackText: fallbackText,
       songTitle: currentSong?.title ?? '',
@@ -623,6 +625,23 @@ class DesktopLyricsLabels {
   }
 }
 
+String _playbackLyric(
+  LyricsSnapshot? lyrics,
+  LibrarySong? song,
+  double progressSeconds,
+  double durationSeconds,
+) {
+  if (lyrics == null || song == null) return '';
+  final position = max(0.0, progressSeconds + song.lyricsOffsetMs / 1000);
+  final duration =
+      durationSeconds > 0 ? durationSeconds : song.duration.toDouble();
+  return desktopLyricsText(
+    lyrics: lyrics,
+    progressSeconds: position,
+    progressRatio: duration > 0 ? position / duration : 0,
+  );
+}
+
 String desktopLyricsText({
   required LyricsSnapshot? lyrics,
   required double progressSeconds,
@@ -633,19 +652,17 @@ String desktopLyricsText({
     return '';
   }
 
-  final timedLines =
-      snapshot.lines.where((line) => line.timestampMs != null).toList();
-  if (timedLines.isNotEmpty) {
-    final progressMs = max(0, (progressSeconds * 1000).floor());
-    var currentText = '';
-    for (final line in timedLines) {
-      if (line.timestampMs! > progressMs) {
-        break;
-      }
-      currentText = line.text;
+  final progressMs = max(0, (progressSeconds * 1000).floor());
+  String? currentText;
+  for (final line in snapshot.lines) {
+    final timestamp = line.timestampMs;
+    if (timestamp == null) continue;
+    if (timestamp > progressMs) {
+      return _singleDisplayLyricLine(currentText ?? '');
     }
-    return _singleDisplayLyricLine(currentText);
+    currentText = line.text;
   }
+  if (currentText != null) return _singleDisplayLyricLine(currentText);
 
   final lyricIndex = min(
     snapshot.lines.length - 1,
