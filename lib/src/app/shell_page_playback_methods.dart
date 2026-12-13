@@ -1,6 +1,16 @@
 part of 'shell_page.dart';
 
 extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
+  LibrarySong? _resolvePlayerSong(
+    MediaControlState mediaControlState,
+    LibraryContentData? snapshot,
+  ) {
+    final track = mediaControlState.track;
+    return ref.read(librarySongOverridesProvider)[track.id] ??
+        resolveShellPlayerSong(snapshot, track.id) ??
+        track.song;
+  }
+
   bool _shouldIgnorePlaybackShortcutFocus(FocusNode? focus) {
     final context = focus?.context;
     if (context == null) {

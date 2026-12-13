@@ -55,7 +55,12 @@ class _MusicLibraryLoadingState extends StatelessWidget {
                                   onSort: (_) {},
                                 ),
                                 const Expanded(
-                                  child: SmPlayerLoadingState(compact: true),
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      right: _compactSongScrollbarGutter,
+                                    ),
+                                    child: SmPlayerLoadingState(compact: true),
+                                  ),
                                 ),
                               ],
                             )

@@ -1,5 +1,9 @@
 part of 'headered_playlist_control.dart';
 
+const _compactPlaylistListGutter = 10.0;
+const _widePlaylistListGutter = 40.0;
+const _playlistScrollTrackWidth = 10.0;
+
 class _HeaderedPlaylistListSliver extends StatelessWidget {
   const _HeaderedPlaylistListSliver({
     required this.showAlbum,
@@ -34,9 +38,9 @@ class _HeaderedPlaylistListSliver extends StatelessWidget {
             ];
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(
-        compact ? 2 : 40,
+        compact ? _compactPlaylistListGutter : _widePlaylistListGutter,
         compact ? 0 : 18,
-        compact ? 2 : 40,
+        compact ? _compactPlaylistListGutter : _widePlaylistListGutter,
         bottomPadding,
       ),
       sliver: DecoratedSliver(
@@ -226,9 +230,13 @@ class _HeaderedPlaylistScrollbarState extends State<_HeaderedPlaylistScrollbar>
             widget.collapseProgress,
           )! +
           4,
-      right: 2 + DuoWorkspaceInset.of(context),
+      right:
+          DuoWorkspaceInset.of(context) +
+          ((compact ? _compactPlaylistListGutter : _widePlaylistListGutter) -
+                  _playlistScrollTrackWidth) /
+              2,
       bottom: widget.bottomOffset,
-      width: 10,
+      width: _playlistScrollTrackWidth,
       child: LayoutBuilder(
         builder: (context, constraints) {
           return AnimatedBuilder(
@@ -279,7 +287,7 @@ class _HeaderedPlaylistScrollbarState extends State<_HeaderedPlaylistScrollbar>
                     children: [
                       Positioned(
                         top: thumbTop.clamp(0.0, scrollbarHeight - thumbHeight),
-                        right: 2,
+                        right: autoHideScrollbarExpanded ? 2 : 3,
                         width: autoHideScrollbarExpanded ? 6 : 4,
                         height: thumbHeight,
                         child: GestureDetector(

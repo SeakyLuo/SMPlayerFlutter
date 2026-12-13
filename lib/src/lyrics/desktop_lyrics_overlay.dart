@@ -1,3 +1,4 @@
+import '../platform/desktop_feature_service.dart' show desktopLyricsText;
 import '../app/button_action_progress.dart';
 import 'dart:async';
 import 'dart:io';
@@ -180,18 +181,33 @@ class _DesktopLyricsOverlayState extends State<DesktopLyricsOverlay> {
                         ],
                       ),
                     ),
-                  _ScrollingStrokeText(
-                    text: lyricText,
-                    isPlaying: widget.isPlaying,
-                    textColor: textColor,
-                    strokeColor: strokeColor,
-                    fontFamily:
-                        settings.desktopLyricsFontFamily == 'system'
-                            ? null
-                            : settings.desktopLyricsFontFamily,
-                    fontSize: settings.desktopLyricsFontSize.toDouble(),
-                    fontWeight: FontWeight.w600,
-                  ),
+                  for (final text in [
+                    lyricText,
+                    if (settings.desktopLyricsDoubleLine)
+                      desktopLyricsText(
+                        lyrics: _lyrics,
+                        progressSeconds:
+                            widget.progressSeconds +
+                            widget.song.lyricsOffsetMs / 1000,
+                        progressRatio:
+                            widget.song.duration > 0
+                                ? widget.progressSeconds / widget.song.duration
+                                : 0,
+                        nextLine: true,
+                      ),
+                  ])
+                    _ScrollingStrokeText(
+                      text: text,
+                      isPlaying: widget.isPlaying,
+                      textColor: textColor,
+                      strokeColor: strokeColor,
+                      fontFamily:
+                          settings.desktopLyricsFontFamily == 'system'
+                              ? null
+                              : settings.desktopLyricsFontFamily,
+                      fontSize: settings.desktopLyricsFontSize.toDouble(),
+                      fontWeight: FontWeight.w600,
+                    ),
                 ],
               ),
             ),

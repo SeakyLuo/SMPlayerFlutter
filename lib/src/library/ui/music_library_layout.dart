@@ -495,7 +495,7 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
                               if (!compact)
                                 Positioned(
                                   top: 54,
-                                  right: 2,
+                                  right: 0,
                                   bottom: 10,
                                   width: 10,
                                   child: _MusicLibraryTableScrollbar(

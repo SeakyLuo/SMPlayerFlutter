@@ -6,6 +6,7 @@ import '../app/undoable_notification.dart';
 import '../platform/system_log.dart';
 import '../i18n/app_i18n.dart';
 import '../library/ui/menu_flyout.dart';
+import 'music_share_authorized_devices.dart';
 import 'music_share_dialog.dart';
 import 'music_share_host_details.dart';
 import 'music_share_models.dart';
@@ -95,6 +96,13 @@ MenuFlyoutItem? buildMusicSourceMenuItem(
               if (!share.server.running) await share.setSharing(true);
               if (context.mounted) await showMusicShareConnectionInfo(context);
             }),
+      ),
+      MenuFlyoutItem(
+        key: 'authorized-devices',
+        text: i18n.t('share.authorizedDevices'),
+        icon: FluentIcons.desktop_24_regular,
+        disabled: !share.initialized,
+        onPressed: () => showMusicShareAuthorizedDevices(context),
       ),
     ],
   );

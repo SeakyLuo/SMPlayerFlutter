@@ -104,6 +104,11 @@ class _SmPlayerBootstrapState extends State<SmPlayerBootstrap> {
         settingsController: settingsController,
       );
     });
+    // CarPlay can launch the engine before a phone scene supplies frames.
+    if (Platform.isIOS &&
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      WidgetsBinding.instance.scheduleWarmUpFrame();
+    }
     if (Platform.isWindows) {
       WidgetsBinding.instance.allowFirstFrame();
     }
@@ -329,6 +334,19 @@ class _SmPlayerAppState extends ConsumerState<SmPlayerApp>
     if (i18n == null ||
         !_initialDatabaseSnapshotLoaded ||
         (!shareReady.hasValue && !shareReady.hasError)) {
+      if (Platform.isIOS) {
+        // A headless engine has no phone display to drive the next build.
+        void advanceStartup(Object? previous, Object? next) {
+          final binding = WidgetsBinding.instance;
+          if (binding.lifecycleState != AppLifecycleState.resumed) {
+            binding.scheduleWarmUpFrame();
+          }
+        }
+
+        ref.listen(smPlayerI18nProvider, advanceStartup);
+        ref.listen(libraryContentDataProvider, advanceStartup);
+        ref.listen(musicShareReadyProvider, advanceStartup);
+      }
       return SmPlayerSplashScreen(brightness: brightness);
     }
 

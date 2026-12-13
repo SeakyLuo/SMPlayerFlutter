@@ -68,6 +68,7 @@ class _PreferenceScrollFrame extends StatelessWidget {
         MediaQuery.sizeOf(context).width <= popupDialogMobileBreakpoint;
     return SmPlayerAutoHideScrollbar(
       controller: controller,
+      trailingGutter: mobile ? 10 : 18,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: SingleChildScrollView(

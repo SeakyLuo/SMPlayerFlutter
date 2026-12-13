@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:smplayer_flutter/src/app/auto_hide_scrollbar_visibility.dart';
+import 'gutter_scrollbar.dart';
 
 const edgeAutoHideScrollbarThickness = 5.0;
 const edgeAutoHideScrollbarHoverThickness = 7.0;
@@ -9,14 +10,14 @@ class EdgeAutoHideScrollbar extends StatefulWidget {
     super.key,
     required this.builder,
     this.trailingGutter = 0,
-    this.crossAxisMargin = 0,
+    this.scrollbarGutter,
     this.thickness = edgeAutoHideScrollbarThickness,
     this.hoverThickness = edgeAutoHideScrollbarHoverThickness,
   });
 
   final Widget Function(ScrollController controller) builder;
   final double trailingGutter;
-  final double crossAxisMargin;
+  final double? scrollbarGutter;
   final double thickness;
   final double hoverThickness;
 
@@ -75,16 +76,26 @@ class _EdgeAutoHideScrollbarState extends State<EdgeAutoHideScrollbar>
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: widget.builder(_controller),
     );
-    final scrollable = Scrollbar(
-      controller: _controller,
-      interactive: _canScroll,
-      thumbVisibility: true,
-      trackVisibility: false,
-      child: Padding(
-        padding: EdgeInsets.only(right: widget.trailingGutter),
-        child: scrollableChild,
-      ),
+    final content = Padding(
+      padding: EdgeInsets.only(right: widget.trailingGutter),
+      child: scrollableChild,
     );
+    final gutter = widget.scrollbarGutter ?? widget.trailingGutter;
+    final scrollable =
+        gutter > 0
+            ? GutterScrollbar(
+              gutter: gutter,
+              controller: _controller,
+              interactive: _canScroll,
+              child: content,
+            )
+            : Scrollbar(
+              controller: _controller,
+              interactive: _canScroll,
+              thumbVisibility: true,
+              trackVisibility: false,
+              child: content,
+            );
     return MouseRegion(
       onEnter: (_) {
         _syncCanScroll();
@@ -140,7 +151,7 @@ class _EdgeAutoHideScrollbarState extends State<EdgeAutoHideScrollbar>
                     : widget.thickness;
               }),
               radius: const Radius.circular(999),
-              crossAxisMargin: widget.crossAxisMargin,
+              crossAxisMargin: 0,
               mainAxisMargin: 0,
             ),
             child: scrollable,

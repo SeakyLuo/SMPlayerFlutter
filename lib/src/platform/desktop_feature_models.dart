@@ -421,6 +421,8 @@ class DesktopLyricsDisplayState {
     required this.fontFamily,
     required this.textColor,
     required this.strokeColor,
+    this.doubleLine = false,
+    this.nextLyricText = '',
     required this.lyricText,
     required this.fallbackText,
     required this.songTitle,
@@ -473,6 +475,16 @@ class DesktopLyricsDisplayState {
       fontFamily: settings.desktopLyricsFontFamily,
       textColor: settings.desktopLyricsColor,
       strokeColor: settings.desktopLyricsStrokeColor,
+      doubleLine: settings.desktopLyricsDoubleLine,
+      nextLyricText:
+          settings.desktopLyricsDoubleLine
+              ? desktopLyricsText(
+                lyrics: lyrics,
+                progressSeconds: adjustedProgressSeconds,
+                progressRatio: progressRatio,
+                nextLine: true,
+              )
+              : '',
       lyricText: desktopLyricsText(
         lyrics: lyrics,
         progressSeconds: adjustedProgressSeconds,
@@ -498,6 +510,8 @@ class DesktopLyricsDisplayState {
   final String fontFamily;
   final String textColor;
   final String strokeColor;
+  final bool doubleLine;
+  final String nextLyricText;
   final String lyricText;
   final String fallbackText;
   final String songTitle;
@@ -519,6 +533,8 @@ class DesktopLyricsDisplayState {
       fontFamily,
       textColor,
       strokeColor,
+      doubleLine,
+      nextLyricText,
       lyricText,
       fallbackText,
       songTitle,
@@ -541,6 +557,8 @@ class DesktopLyricsDisplayState {
       'fontFamily': fontFamily,
       'textColor': textColor,
       'strokeColor': strokeColor,
+      'doubleLine': doubleLine,
+      'nextLyricText': nextLyricText,
       'lyricText': lyricText,
       'fallbackText': fallbackText,
       'songTitle': songTitle,
@@ -627,31 +645,28 @@ String desktopLyricsText({
   required LyricsSnapshot? lyrics,
   required double progressSeconds,
   required double progressRatio,
+  bool nextLine = false,
 }) {
-  final snapshot = lyrics;
-  if (snapshot == null || snapshot.lines.isEmpty) {
-    return '';
-  }
-
-  final timedLines =
-      snapshot.lines.where((line) => line.timestampMs != null).toList();
-  if (timedLines.isNotEmpty) {
+  if (lyrics == null || lyrics.lines.isEmpty) return '';
+  final timed = lyrics.lines.where((line) => line.timestampMs != null).toList();
+  final lines = timed.isEmpty ? lyrics.lines : timed;
+  var index =
+      timed.isEmpty
+          ? min(
+            lines.length - 1,
+            (lines.length * progressRatio.clamp(0, 1)).floor(),
+          )
+          : -1;
+  if (timed.isNotEmpty) {
     final progressMs = max(0, (progressSeconds * 1000).floor());
-    var currentText = '';
-    for (final line in timedLines) {
-      if (line.timestampMs! > progressMs) {
-        break;
-      }
-      currentText = line.text;
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].timestampMs! > progressMs) break;
+      index = i;
     }
-    return _singleDisplayLyricLine(currentText);
   }
-
-  final lyricIndex = min(
-    snapshot.lines.length - 1,
-    (snapshot.lines.length * progressRatio.clamp(0, 1)).floor(),
-  );
-  return _singleDisplayLyricLine(snapshot.lines[lyricIndex].text);
+  if (nextLine) index++;
+  if (index < 0 || index >= lines.length) return '';
+  return _singleDisplayLyricLine(lines[index].text);
 }
 
 String _singleDisplayLyricLine(String text) {

@@ -78,6 +78,15 @@ final class DesktopLyricsNativeView: NSView {
     let nextLyricsText = DesktopLyricsNativeView.lyricsText(from: state)
     let wasPlaying = (self.state["playing"] as? Bool) == true
     let isPlaying = (state["playing"] as? Bool) == true
+    let fontSize = CGFloat((state["fontSize"] as? NSNumber)?.doubleValue ?? 28)
+    let height: CGFloat = (state["doubleLine"] as? Bool) == true
+      ? max(148, fontSize * 2.84 + 90) : 148
+    if let window, window.frame.height != height {
+      var frame = window.frame
+      frame.origin.y += frame.height - height
+      frame.size.height = height
+      window.setFrame(frame, display: true)
+    }
     let now = Date()
     if previousLyricsText != nextLyricsText {
       previousLyricsText = nextLyricsText
@@ -265,6 +274,7 @@ final class DesktopLyricsNativeView: NSView {
 
   private func lyricHitRect() -> NSRect {
     let rect = lyricsTextRect()
+    if (state["doubleLine"] as? Bool) == true { return rect }
     let fontSize = CGFloat(numberValue("fontSize", defaultValue: 28))
     let text = lyricsText()
     if text.isEmpty {
@@ -387,7 +397,17 @@ final class DesktopLyricsNativeView: NSView {
   }
 
   private func drawLyricsText() {
-    let text = lyricsText()
+    let rect = lyricsTextRect()
+    if (state["doubleLine"] as? Bool) == true {
+      let height = rect.height / 2
+      drawLyricLine(lyricsText(), in: NSRect(x: rect.minX, y: rect.midY, width: rect.width, height: height))
+      drawLyricLine(state["nextLyricText"] as? String ?? "", in: NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: height))
+    } else {
+      drawLyricLine(lyricsText(), in: rect)
+    }
+  }
+
+  private func drawLyricLine(_ text: String, in rect: NSRect) {
     if text.isEmpty {
       return
     }
@@ -398,7 +418,6 @@ final class DesktopLyricsNativeView: NSView {
     paragraph.lineBreakMode = .byTruncatingTail
     let textColor = desktopLyricsColor("textColor", defaultHex: "#4aa8ff", opacity: 1)
     let strokeColor = desktopLyricsColor("strokeColor", defaultHex: "#111111", opacity: 1)
-    let rect = lyricsTextRect()
     let baseAttributes: [NSAttributedString.Key: Any] = [
       .font: font,
       .paragraphStyle: paragraph,

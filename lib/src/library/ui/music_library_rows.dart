@@ -1,5 +1,7 @@
 part of 'music_library_page.dart';
 
+const _compactSongScrollbarGutter = 8.0;
+
 class _CompactSongList extends StatelessWidget {
   const _CompactSongList({
     required this.songs,
@@ -59,64 +61,69 @@ class _CompactSongList extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ListView.builder(
+          child: SmPlayerAutoHideScrollbar(
             controller: scrollController,
-            padding: EdgeInsets.only(
-              bottom: multiSelect ? multiSelectCommandBarScrollSpacer : 4,
-            ),
-            itemExtent: 76,
-            itemCount: totalSongCount,
-            itemBuilder: (context, index) {
-              final song = songs[index];
-              if (song == null) return const _SongWindowPlaceholder();
-              if (mobileControls(context)) {
-                return PlaylistControlItem(
+            trailingGutter: _compactSongScrollbarGutter,
+            child: ListView.builder(
+              controller: scrollController,
+              padding: EdgeInsets.only(
+                right: _compactSongScrollbarGutter,
+                bottom: multiSelect ? multiSelectCommandBarScrollSpacer : 4,
+              ),
+              itemExtent: 76,
+              itemCount: totalSongCount,
+              itemBuilder: (context, index) {
+                final song = songs[index];
+                if (song == null) return const _SongWindowPlaceholder();
+                if (mobileControls(context)) {
+                  return PlaylistControlItem(
+                    song: song,
+                    selected: selectedSongIds.contains(song.id),
+                    current: song.id == selectedTrackId,
+                    playing: song.id == selectedTrackId && isPlaying,
+                    selectionMode: multiSelect,
+                    onPlayTrack: () => onAddNextAndPlay(song.id),
+                    onTogglePlayPause: onTogglePlayPause,
+                    onToggleSelection: () => onToggleSelection(song.id),
+                    onToggleFavoriteClick: () => onToggleFavorite(song.id),
+                    onPlayNextClick: () => onPlayNext(song.id),
+                    onAddToPlaylistClick:
+                        (anchor) => onOpenAddToPlaylistMenu(anchor, song),
+                    onOpenContextMenu:
+                        (position) => onOpenContextMenu(position, song),
+                  );
+                }
+                return _CompactSongRow(
                   song: song,
                   selected: selectedSongIds.contains(song.id),
                   current: song.id == selectedTrackId,
                   playing: song.id == selectedTrackId && isPlaying,
                   selectionMode: multiSelect,
-                  onPlayTrack: () => onAddNextAndPlay(song.id),
+                  i18n: i18n,
+                  onSelected: () {
+                    onSelected(song.id);
+                  },
+                  onAddNextAndPlay: () {
+                    onAddNextAndPlay(song.id);
+                  },
                   onTogglePlayPause: onTogglePlayPause,
-                  onToggleSelection: () => onToggleSelection(song.id),
-                  onToggleFavoriteClick: () => onToggleFavorite(song.id),
-                  onPlayNextClick: () => onPlayNext(song.id),
-                  onAddToPlaylistClick:
-                      (anchor) => onOpenAddToPlaylistMenu(anchor, song),
+                  onToggleSelection: () {
+                    onToggleSelection(song.id);
+                  },
+                  onToggleFavorite: () {
+                    onToggleFavorite(song.id);
+                  },
+                  onPlayNext: () {
+                    onPlayNext(song.id);
+                  },
+                  onOpenAddToPlaylistMenu:
+                      (buttonContext) =>
+                          onOpenAddToPlaylistMenu(buttonContext, song),
                   onOpenContextMenu:
                       (position) => onOpenContextMenu(position, song),
                 );
-              }
-              return _CompactSongRow(
-                song: song,
-                selected: selectedSongIds.contains(song.id),
-                current: song.id == selectedTrackId,
-                playing: song.id == selectedTrackId && isPlaying,
-                selectionMode: multiSelect,
-                i18n: i18n,
-                onSelected: () {
-                  onSelected(song.id);
-                },
-                onAddNextAndPlay: () {
-                  onAddNextAndPlay(song.id);
-                },
-                onTogglePlayPause: onTogglePlayPause,
-                onToggleSelection: () {
-                  onToggleSelection(song.id);
-                },
-                onToggleFavorite: () {
-                  onToggleFavorite(song.id);
-                },
-                onPlayNext: () {
-                  onPlayNext(song.id);
-                },
-                onOpenAddToPlaylistMenu:
-                    (buttonContext) =>
-                        onOpenAddToPlaylistMenu(buttonContext, song),
-                onOpenContextMenu:
-                    (position) => onOpenContextMenu(position, song),
-              );
-            },
+              },
+            ),
           ),
         ),
       ],

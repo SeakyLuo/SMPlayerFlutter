@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:smplayer_flutter/src/app/auto_hide_scrollbar_visibility.dart';
+import 'gutter_scrollbar.dart';
 
 class SmPlayerAutoHideScrollbar extends StatefulWidget {
   const SmPlayerAutoHideScrollbar({
@@ -8,7 +9,7 @@ class SmPlayerAutoHideScrollbar extends StatefulWidget {
     required this.child,
     this.normalThickness = 5,
     this.hoverThickness = 7,
-    this.crossAxisMargin = 0,
+    this.trailingGutter = 0,
     this.mainAxisMargin = 0,
     this.showOnHover = false,
   });
@@ -17,7 +18,7 @@ class SmPlayerAutoHideScrollbar extends StatefulWidget {
   final Widget child;
   final double normalThickness;
   final double hoverThickness;
-  final double crossAxisMargin;
+  final double trailingGutter;
   final double mainAxisMargin;
   final bool showOnHover;
 
@@ -55,6 +56,10 @@ class _SmPlayerAutoHideScrollbarState extends State<SmPlayerAutoHideScrollbar>
     final dark = Theme.of(context).brightness == Brightness.dark;
     final thumb = dark ? const Color(0x5cd0dbe8) : const Color(0x705b697a);
     final hoverThumb = dark ? const Color(0x94dee7f2) : const Color(0xa6435060);
+    final content = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: widget.child,
+    );
     final scrollbar = ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thumbVisibility: const WidgetStatePropertyAll(true),
@@ -75,19 +80,24 @@ class _SmPlayerAutoHideScrollbarState extends State<SmPlayerAutoHideScrollbar>
         }),
         radius: const Radius.circular(999),
         trackColor: const WidgetStatePropertyAll(Colors.transparent),
-        crossAxisMargin: widget.crossAxisMargin,
+        crossAxisMargin: 0,
         mainAxisMargin: widget.mainAxisMargin,
       ),
-      child: Scrollbar(
-        controller: widget.controller,
-        interactive: true,
-        thumbVisibility: true,
-        trackVisibility: false,
-        child: ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-          child: widget.child,
-        ),
-      ),
+      child:
+          widget.trailingGutter > 0
+              ? GutterScrollbar(
+                gutter: widget.trailingGutter,
+                controller: widget.controller,
+                interactive: true,
+                child: content,
+              )
+              : Scrollbar(
+                controller: widget.controller,
+                interactive: true,
+                thumbVisibility: true,
+                trackVisibility: false,
+                child: content,
+              ),
     );
     if (!widget.showOnHover) {
       return scrollbar;

@@ -79,6 +79,9 @@ class _ArtistsLoadingMaster extends StatelessWidget {
                           .ceil()
                           .clamp(1, 40),
                       itemExtent: artistRowHeight,
+                      padding: const EdgeInsets.only(
+                        right: _artistsScrollbarWidth,
+                      ),
                       physics: const NeverScrollableScrollPhysics(),
                       itemBuilder:
                           (context, index) => Padding(

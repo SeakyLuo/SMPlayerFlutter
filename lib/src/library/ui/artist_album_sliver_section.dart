@@ -101,7 +101,7 @@ class _ArtistAlbumSliverState extends ConsumerState<_ArtistAlbumSliverSection> {
     final compact = MediaQuery.sizeOf(context).width <= 720;
     final songRowColors = _ArtistsColors.artistSongRowColors(brightness);
     final sectionRadius = compact ? 8.0 : 10.0;
-    final horizontalPadding = 18.0;
+    const horizontalPadding = _artistDetailAlbumInset;
     final bottomPadding = compact ? 12.0 : 22.0;
     final songRowTrailingPadding = compact ? 22.0 : 28.0;
     final sectionColor = _ArtistsColors.albumSection(brightness);

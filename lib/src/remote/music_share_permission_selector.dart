@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 
@@ -11,13 +13,11 @@ class MusicSharePermissionSelector extends StatelessWidget {
     required this.canWrite,
     required this.onChanged,
     this.enabled = true,
-    this.loading = false,
   });
 
   final bool canWrite;
   final ValueChanged<bool> onChanged;
   final bool enabled;
-  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +29,9 @@ class MusicSharePermissionSelector extends StatelessWidget {
       minWidth: 88,
       glassEnabled: false,
       disabled: !enabled,
-      loading: loading,
-      onPressed:
-          () => showMenuFlyout(
+      onPressed: () {
+        unawaited(
+          showMenuFlyout(
             context,
             items: [
               for (final write in [false, true])
@@ -44,6 +44,8 @@ class MusicSharePermissionSelector extends StatelessWidget {
                 ),
             ],
           ),
+        );
+      },
     );
   }
 }

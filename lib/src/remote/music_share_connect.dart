@@ -387,7 +387,7 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: SmPlayerAutoHideScrollbar(
         controller: _scrollController,
-        crossAxisMargin: (scrollbarGutter - 7) / 2,
+        trailingGutter: scrollbarGutter,
         showOnHover: true,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: scrollbarGutter),

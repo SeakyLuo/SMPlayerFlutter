@@ -124,6 +124,19 @@ extension _MusicShareServerHttp on MusicShareServer {
         return;
       }
       if (path == '/status') {
+        final clientName = request.uri.queryParameters['clientName'];
+        if (request.method == 'GET' &&
+            clientName != null &&
+            clientName.trim().isNotEmpty &&
+            clientName.length <= 80 &&
+            grants[hash] != clientName) {
+          await renameClient(hash, clientName);
+          if (!grants.containsKey(hash)) {
+            response.statusCode = HttpStatus.unauthorized;
+            _json(response, {'error': 'share.authorizationRequired'});
+            return;
+          }
+        }
         if (request.method == 'GET' && _connectedClients.add(hash)) {
           onPeerConnected(grants[hash]!);
         }

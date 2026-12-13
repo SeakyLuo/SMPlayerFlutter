@@ -50,7 +50,7 @@ class _ArtistsCustomScrollbarState extends State<_ArtistsCustomScrollbar>
       top: 0,
       right: widget.right,
       bottom: 0,
-      width: 9,
+      width: _artistsScrollbarWidth,
       child: LayoutBuilder(
         builder: (context, constraints) {
           return AnimatedBuilder(

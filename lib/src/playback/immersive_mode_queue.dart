@@ -1,10 +1,12 @@
-import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:smplayer_flutter/src/app/hold_menu_drag.dart';
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'package:smplayer_flutter/src/app/smplayer_glass.dart';
 import 'package:smplayer_flutter/src/app/loading_state.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
@@ -525,7 +527,9 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
             _dropIndicator?.queueIndex == index
                 ? _dropIndicator?.position
                 : null;
+        final mobile = mobileControls(context);
         final item = PlaylistControlItem(
+          longPressMenuEnabled: !mobile,
           key: ValueKey('now-playing-full-row-${song.id}-$index'),
           song: song,
           current: current,
@@ -626,23 +630,33 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
           builder: (context, _, _) {
             return LayoutBuilder(
               builder: (context, constraints) {
-                final mobile = mobileControls(context);
                 if (mobile && selection.multiSelect) return rowItem;
-                final drag = Draggable<int>(
-                  data: index,
-                  axis: Axis.vertical,
-                  affinity: Axis.vertical,
-                  feedback: SizedBox(
-                    width: constraints.maxWidth,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Opacity(opacity: 0.92, child: rowItem),
-                    ),
+                final feedback = SizedBox(
+                  width: constraints.maxWidth,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Opacity(opacity: 0.92, child: rowItem),
                   ),
-                  childWhenDragging:
+                );
+                return _QueueRowDrag(
+                  data: index,
+                  onMenu:
                       mobile
-                          ? const SizedBox.square(dimension: 44)
-                          : Opacity(opacity: 0.42, child: rowItem),
+                          ? (position) => _showQueueContextMenu(
+                            context,
+                            position,
+                            songs[index],
+                            index,
+                          )
+                          : null,
+                  feedback:
+                      mobile
+                          ? FractionalTranslation(
+                            translation: const Offset(0, -0.5),
+                            child: feedback,
+                          )
+                          : feedback,
+                  childWhenDragging: Opacity(opacity: 0.42, child: rowItem),
                   onDragStarted: () {
                     setState(() {
                       _draggedQueueIndex = index;
@@ -655,10 +669,8 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
                   onDragEnd: (_) {
                     _clearQueueDrop();
                   },
-                  child: mobile ? const TouchReorderHandle() : rowItem,
+                  child: rowItem,
                 );
-                if (!mobile) return drag;
-                return Row(children: [Expanded(child: rowItem), drag]);
               },
             );
           },
@@ -668,6 +680,7 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
     return SmPlayerAutoHideScrollbar(
       key: const ValueKey('ImmersiveMode.QueueScrollbar'),
       controller: scrollController,
+      trailingGutter: fullScreen ? 10 : _listPadding().right,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: list,
@@ -687,5 +700,42 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
     return fullScreen
         ? const EdgeInsets.fromLTRB(10, 0, 0, 2)
         : const EdgeInsets.fromLTRB(16, 4, 8, 22);
+  }
+}
+
+class _QueueRowDrag extends Draggable<int> {
+  const _QueueRowDrag({
+    required super.data,
+    required this.onMenu,
+    required super.feedback,
+    required super.childWhenDragging,
+    required super.onDragStarted,
+    required super.onDraggableCanceled,
+    required super.onDragEnd,
+    required super.child,
+  }) : super(
+         axis: Axis.vertical,
+         affinity: Axis.vertical,
+         maxSimultaneousDrags: onMenu == null ? null : 1,
+         dragAnchorStrategy:
+             onMenu == null ? childDragAnchorStrategy : _touchAnchor,
+       );
+
+  final ValueChanged<Offset>? onMenu;
+
+  // Keep the row aligned horizontally and use the finger's Y for drop targeting.
+  static Offset _touchAnchor(
+    Draggable<Object> draggable,
+    BuildContext context,
+    Offset position,
+  ) => Offset(childDragAnchorStrategy(draggable, context, position).dx, 0);
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) {
+    final openMenu = onMenu;
+    if (openMenu == null) return super.createRecognizer(onStart);
+    return HoldMenuDragRecognizer(onMenu: openMenu)..onStart = onStart;
   }
 }

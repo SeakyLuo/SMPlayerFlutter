@@ -111,6 +111,16 @@ class MusicShareBackgroundRuntime {
           _broadcast();
         },
       ),
+      renameClient: (hash, value) {
+        final update = _commands.then(
+          (_) => server.updateClientName(hash, value, _persist),
+        );
+        _commands = update.then<void>(
+          (_) {},
+          onError: (Object _, StackTrace __) {},
+        );
+        return update;
+      },
       onChanged: _broadcast,
       onLibraryChanged: _broadcast,
       onPeerConnected: (_) => _broadcast(),

@@ -173,10 +173,11 @@ std::string desktop_lyrics_display_text(FlValue* arguments) {
     return "...";
   }
   const std::string lyric = fl_map_string(arguments, "lyricText");
-  if (!lyric.empty()) {
-    return lyric;
+  std::string text = lyric.empty() ? fl_map_string(arguments, "fallbackText") : lyric;
+  if (fl_map_bool(arguments, "doubleLine")) {
+    text += "\n" + fl_map_string(arguments, "nextLyricText");
   }
-  return fl_map_string(arguments, "fallbackText");
+  return text;
 }
 
 void send_desktop_lyrics_bounds() {

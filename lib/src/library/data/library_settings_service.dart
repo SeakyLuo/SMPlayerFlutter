@@ -83,6 +83,7 @@ class LibrarySettingsService {
           NightModeEndTime = ?,
           NotificationDisplay = ?,
           NotificationSend = ?,
+          WatchMusicFolder = ?,
           AutoLyrics = ?,
           ShowLyricsInNotification = ?,
           VoiceAssistantPreferredLanguage = ?,
@@ -94,6 +95,7 @@ class LibrarySettingsService {
           DesktopLyricsLocked = ?,
           DesktopLyricsColor = ?,
           DesktopLyricsStrokeColor = ?,
+          DesktopLyricsDoubleLine = ?,
           DesktopLyricsFontSize = ?,
           DesktopLyricsFontFamily = ?,
           DesktopLyricsOpacity = ?,
@@ -129,6 +131,7 @@ class LibrarySettingsService {
           next.nightModeEndTime,
           _notificationDisplayValue(next.notificationDisplay),
           _notificationSendValue(next.notificationSend),
+          _boolValue(next.watchMusicFolder),
           _boolValue(next.autoLyrics),
           _boolValue(next.showLyricsInNotification),
           _preferredLanguageValue(next.preferredLanguage),
@@ -140,6 +143,7 @@ class LibrarySettingsService {
           _boolValue(next.desktopLyricsLocked),
           next.desktopLyricsColor,
           next.desktopLyricsStrokeColor,
+          _boolValue(next.desktopLyricsDoubleLine),
           next.desktopLyricsFontSize,
           next.desktopLyricsFontFamily,
           next.desktopLyricsOpacity,
@@ -405,6 +409,7 @@ class LibrarySettingsService {
       ),
       showNotifications:
           notificationSend != settings.NotificationSendMode.never,
+      watchMusicFolder: (row['WatchMusicFolder'] as int) != 0,
       autoLyrics: (row['AutoLyrics'] as int) != 0,
       showLyricsInNotification: (row['ShowLyricsInNotification'] as int) != 0,
       notificationLyricsSource: _lyricsRequestModeFromValue(
@@ -421,6 +426,7 @@ class LibrarySettingsService {
       desktopLyricsColor: (row['DesktopLyricsColor'] as String?) ?? '#4aa8ff',
       desktopLyricsStrokeColor:
           (row['DesktopLyricsStrokeColor'] as String?) ?? '',
+      desktopLyricsDoubleLine: row['DesktopLyricsDoubleLine'] == 1,
       desktopLyricsFontSize: row['DesktopLyricsFontSize'] as int,
       desktopLyricsFontFamily: row['DesktopLyricsFontFamily'] as String,
       desktopLyricsOpacity: row['DesktopLyricsOpacity'] as int,

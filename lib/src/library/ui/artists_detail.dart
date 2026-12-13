@@ -299,7 +299,7 @@ class _ArtistsDetail extends ConsumerWidget {
             positionKey: const ValueKey('Artists.DetailScrollbar.Position'),
             thumbKey: const ValueKey('Artists.DetailScrollbar.Thumb'),
             controller: scrollController,
-            right: 4,
+            right: (_artistDetailAlbumInset - _artistsScrollbarWidth) / 2,
           ),
         ],
       ),

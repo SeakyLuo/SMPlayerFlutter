@@ -68,13 +68,15 @@ class _VoiceAssistantHelpState extends State<VoiceAssistantHelp> {
             padding: EdgeInsets.fromLTRB(
               narrow ? 12 : 28,
               0,
-              narrow ? 12 : 28,
+              0,
               narrow ? 28 : 44,
             ),
             child: SmPlayerAutoHideScrollbar(
               controller: _scrollController,
+              trailingGutter: narrow ? 12 : 28,
               child: SingleChildScrollView(
                 controller: _scrollController,
+                padding: EdgeInsets.only(right: narrow ? 12 : 28),
                 child: DefaultTextStyle(
                   style: style,
                   child: Column(

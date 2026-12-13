@@ -105,7 +105,6 @@ class _AuthorizedDevices extends ConsumerWidget {
                   MusicSharePermissionSelector(
                     canWrite: share.writeGrants.contains(grant.key),
                     enabled: !share.permissionChanges.contains(grant.key),
-                    loading: share.permissionChanges.contains(grant.key),
                     onChanged:
                         (canWrite) => runMusicShareAction(
                           context,

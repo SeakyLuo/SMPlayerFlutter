@@ -215,7 +215,7 @@ class _CompactArtistsPage extends StatelessWidget {
                           )
                         else ...[
                           Positioned.fill(
-                            right: 0,
+                            right: _artistsScrollbarWidth,
                             child: ScrollConfiguration(
                               key: const ValueKey(
                                 'Artists.CompactMasterScrollConfiguration',

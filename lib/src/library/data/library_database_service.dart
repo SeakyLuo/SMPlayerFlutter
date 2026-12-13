@@ -10,7 +10,7 @@ class LibraryDatabaseService {
   const LibraryDatabaseService();
 
   // Increment when changing tables, columns, indexes, or the lyrics FTS schema.
-  static const schemaVersion = 9;
+  static const schemaVersion = 10;
 
   static const queuedWriteBusyTimeout = Duration(seconds: 3);
   static const _defaultBusyTimeout = Duration(milliseconds: 150);
@@ -120,6 +120,11 @@ class LibraryDatabaseService {
         db.execute('ALTER TABLE Music DROP COLUMN RemoteAvailable');
       }
       if (version < 9) migrateNowPlayingDisplayMode(db);
+      if (version < 10) {
+        _addColumnsIfMissing(db, 'Settings', {
+          'WatchMusicFolder': 'INTEGER DEFAULT 1',
+        });
+      }
       db.execute('PRAGMA user_version = $schemaVersion');
       db.execute('COMMIT');
     } catch (_) {
@@ -180,6 +185,7 @@ class LibraryDatabaseService {
         DesktopLyricsLocked INTEGER DEFAULT 0,
         DesktopLyricsColor TEXT DEFAULT '#4aa8ff',
         DesktopLyricsStrokeColor TEXT DEFAULT '#111111',
+        DesktopLyricsDoubleLine INTEGER DEFAULT 0,
         DesktopLyricsFontSize INTEGER DEFAULT 28,
         DesktopLyricsFontFamily TEXT DEFAULT 'system',
         DesktopLyricsOpacity INTEGER DEFAULT 88,
@@ -585,6 +591,7 @@ class LibraryDatabaseService {
       'DesktopLyricsLocked': 'INTEGER DEFAULT 0',
       'DesktopLyricsColor': "TEXT DEFAULT '#4aa8ff'",
       'DesktopLyricsStrokeColor': "TEXT DEFAULT '#111111'",
+      'DesktopLyricsDoubleLine': 'INTEGER DEFAULT 0',
       'DesktopLyricsFontSize': 'INTEGER DEFAULT 28',
       'DesktopLyricsFontFamily': "TEXT DEFAULT 'system'",
       'DesktopLyricsOpacity': 'INTEGER DEFAULT 88',

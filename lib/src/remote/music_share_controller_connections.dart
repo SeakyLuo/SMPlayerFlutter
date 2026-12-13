@@ -244,7 +244,9 @@ extension MusicShareConnections on MusicShareController {
     var notifiedStatus = peer.status;
     var reachable = false;
     try {
-      final status = await transport.json('/status');
+      final status = await transport.json(
+        Uri(path: '/status', queryParameters: {'clientName': name}).toString(),
+      );
       peer.supportsPlaylists = status['playlistSupport'] == true;
       final canWrite = status['canWrite'] == true;
       if (peer.canWrite != canWrite) {

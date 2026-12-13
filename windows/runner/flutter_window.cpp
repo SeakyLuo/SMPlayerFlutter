@@ -987,6 +987,8 @@ void FlutterWindow::UpdateDesktopLyricsWindow(
       desktop_lyrics_stroke_enabled_
           ? ColorFromHex(stroke_color, RGB(17, 17, 17))
           : RGB(0, 0, 0);
+  desktop_lyrics_double_line_ = EncodableBool(state, "doubleLine");
+  desktop_lyrics_next_text_ = EncodableString(state, "nextLyricText");
   desktop_lyrics_font_size_ = EncodableInt(state, "fontSize", 28);
   desktop_lyrics_opacity_ = EncodableInt(state, "opacity", 88);
   desktop_lyrics_locked_ = EncodableBool(state, "locked");
@@ -1054,6 +1056,18 @@ void FlutterWindow::UpdateDesktopLyricsWindow(
   }
   if (!::IsWindowVisible(desktop_lyrics_window_)) {
     ::ShowWindow(desktop_lyrics_window_, SW_SHOWNOACTIVATE);
+  }
+  RECT frame;
+  if (::GetWindowRect(desktop_lyrics_window_, &frame)) {
+    const double scale = (frame.right - frame.left) / 760.0;
+    const int height = static_cast<int>((desktop_lyrics_double_line_
+        ? std::max(148.0, desktop_lyrics_font_size_ * 2.84 + 90)
+        : 148.0) * scale);
+    if (frame.bottom - frame.top != height) {
+      ::SetWindowPos(desktop_lyrics_window_, nullptr, 0, 0,
+          frame.right - frame.left, height,
+          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
   }
   PaintDesktopLyricsWindow();
 }
@@ -1498,10 +1512,19 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
   const int toolbar_top = content_bottom - toolbar_height;
   RECT text_rect{content_left, lyric_top, content_right,
                  toolbar_top - row_gap};
+  const RECT all_text_rect = text_rect;
+  const int line_count = desktop_lyrics_double_line_ ? 2 : 1;
+  bool any_scrolling = false;
+  for (int line_index = 0; line_index < line_count; ++line_index) {
+    const auto& line_text = line_index == 0 ? desktop_lyrics_text_ : desktop_lyrics_next_text_;
+    text_rect = all_text_rect;
+    const int line_height = (all_text_rect.bottom - all_text_rect.top) / line_count;
+    text_rect.top += line_height * line_index;
+    text_rect.bottom = text_rect.top + line_height;
   SIZE lyric_size = {};
   ::GetTextExtentPoint32W(
-      hdc, desktop_lyrics_text_.c_str(),
-      static_cast<int>(desktop_lyrics_text_.length()), &lyric_size);
+      hdc, line_text.c_str(),
+      static_cast<int>(line_text.length()), &lyric_size);
   const int text_width = text_rect.right - text_rect.left;
   const int text_height = text_rect.bottom - text_rect.top;
   const int lyric_hit_height = std::min(
@@ -1534,12 +1557,12 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
           }
           RECT stroke_rect = target;
           ::OffsetRect(&stroke_rect, dx, dy);
-          draw_alpha_text(desktop_lyrics_text_, stroke_rect, format);
+          draw_alpha_text(line_text, stroke_rect, format);
         }
       }
     }
-    ::SetTextColor(hdc, desktop_lyrics_text_color_);
-    draw_alpha_text(desktop_lyrics_text_, target, format);
+    ::SetTextColor(hdc, line_textcolor_);
+    draw_alpha_text(line_text, target, format);
   };
   const bool lyrics_overflow = lyric_size.cx > text_width;
   if (lyrics_overflow) {
@@ -1562,11 +1585,7 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
                 : (raw_progress - 0.16) / 0.68;
     const bool lyrics_scrolling =
         desktop_lyrics_playing_ && elapsed < duration_ms;
-    if (desktop_lyrics_scrolling_ != lyrics_scrolling) {
-      desktop_lyrics_scrolling_ = lyrics_scrolling;
-      ::SetTimer(desktop_lyrics_window_, 1, lyrics_scrolling ? 33 : 100,
-                 nullptr);
-    }
+    any_scrolling = any_scrolling || lyrics_scrolling;
     const int saved_dc = ::SaveDC(hdc);
     ::IntersectClipRect(hdc, text_rect.left, text_rect.top, text_rect.right,
                         text_rect.bottom);
@@ -1577,12 +1596,14 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
     ::RestoreDC(hdc, saved_dc);
   } else {
-    if (desktop_lyrics_scrolling_) {
-      desktop_lyrics_scrolling_ = false;
-      ::SetTimer(desktop_lyrics_window_, 1, 100, nullptr);
-    }
     draw_lyrics(text_rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE |
                                DT_END_ELLIPSIS);
+  }
+  }
+  if (desktop_lyrics_double_line_) desktop_lyrics_lyric_hit_bounds_ = all_text_rect;
+  if (desktop_lyrics_scrolling_ != any_scrolling) {
+    desktop_lyrics_scrolling_ = any_scrolling;
+    ::SetTimer(desktop_lyrics_window_, 1, any_scrolling ? 33 : 100, nullptr);
   }
 
   if (desktop_lyrics_panel_visible_ && !desktop_lyrics_buttons_.empty()) {

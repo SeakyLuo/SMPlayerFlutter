@@ -253,7 +253,7 @@ extension _SearchPageContent on _SearchPageState {
             child: Stack(
               children: [
                 EdgeAutoHideScrollbar(
-                  crossAxisMargin: 1,
+                  scrollbarGutter: _searchPageHorizontalInset,
                   thickness: 6,
                   hoverThickness: 6,
                   builder:

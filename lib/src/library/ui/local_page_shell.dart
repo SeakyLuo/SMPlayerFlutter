@@ -15,6 +15,9 @@ const localPageWideScrollbarGutter = 18.0;
 double localPageScrollbarGutter(bool compact) =>
     compact ? localPageCompactScrollbarGutter : localPageWideScrollbarGutter;
 
+double localPageOuterInset(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < _localPageCompactBreakpoint ? 4 : 6;
+
 class LocalPageScaffold extends StatelessWidget {
   const LocalPageScaffold({super.key, required this.child});
 
@@ -22,16 +25,17 @@ class LocalPageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final horizontal = localPageOuterInset(context);
     final compact =
         MediaQuery.sizeOf(context).width < _localPageCompactBreakpoint;
     final underWorkspaceHeader = WorkspaceNavigationAppBarScope.of(context);
     return Padding(
-      padding:
-          compact
-              ? const EdgeInsets.fromLTRB(4, 6, 0, 0)
-              : underWorkspaceHeader
-              ? const EdgeInsets.fromLTRB(6, 0, 6, 0)
-              : const EdgeInsets.fromLTRB(6, 18, 6, 0),
+      padding: EdgeInsets.fromLTRB(
+        horizontal,
+        compact ? 6 : (underWorkspaceHeader ? 0 : 18),
+        horizontal,
+        0,
+      ),
       child: SizedBox.expand(child: child),
     );
   }
@@ -125,7 +129,7 @@ class _LocalScrollableContent extends StatelessWidget {
             ),
             Positioned(
               top: 0,
-              right: 0,
+              right: (padding.right - scrollbarGutter) / 2,
               bottom: 0,
               width: scrollbarGutter,
               child: _LocalPageScrollbar(controller: controller),

@@ -328,6 +328,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final i18n = context.smPlayerI18n;
     final colors = SettingsPageColors.of(context);
+    const scrollbarGutter = 18.0;
 
     return _settingsNoTextScaling(
       context,
@@ -335,39 +336,46 @@ class _SettingsPageState extends State<SettingsPage> {
         color: ShellThemeColors.of(context).workspaceSolidSurface,
         child: Stack(
           children: [
-            SingleChildScrollView(
-              controller: _scrollController,
-              padding: EdgeInsets.fromLTRB(
-                18,
-                24,
-                18 + DuoWorkspaceInset.of(context),
-                42,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.error != null)
-                    _ErrorBanner(message: widget.error!),
-                  _buildSettingsColumns(i18n),
-                  const SizedBox(height: 18),
-                  if (_appVersion case final appVersion?)
-                    Align(
-                      alignment: Alignment.center,
-                      child: Opacity(
-                        opacity: 0.82,
-                        child: Text(
-                          '${i18n.t('app.shell')} $appVersion',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: colors.textMuted,
-                            fontSize: 12,
-                            height: 1.4,
-                            fontWeight: FontWeight.w700,
+            Padding(
+              padding: EdgeInsets.only(right: DuoWorkspaceInset.of(context)),
+              child: SmPlayerAutoHideScrollbar(
+                controller: _scrollController,
+                trailingGutter: scrollbarGutter,
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(
+                    18,
+                    24,
+                    scrollbarGutter,
+                    42,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.error != null)
+                        _ErrorBanner(message: widget.error!),
+                      _buildSettingsColumns(i18n),
+                      const SizedBox(height: 18),
+                      if (_appVersion case final appVersion?)
+                        Align(
+                          alignment: Alignment.center,
+                          child: Opacity(
+                            opacity: 0.82,
+                            child: Text(
+                              '${i18n.t('app.shell')} $appVersion',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: colors.textMuted,
+                                fontSize: 12,
+                                height: 1.4,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
             if (_isDataTransferBusy && !_isExportingData)

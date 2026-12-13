@@ -1,5 +1,13 @@
 part of 'library_models.dart';
 
+class WatchedFolderBatch {
+  WatchedFolderBatch(this.moves, this.confirmedMissing);
+  final Map<String, String> moves;
+  final Set<String> confirmedMissing;
+  final missing = <String>{};
+  final movedFrom = <String, String>{};
+}
+
 class LocalFolderRefreshResult {
   const LocalFolderRefreshResult({
     required this.libraryChanged,

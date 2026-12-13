@@ -104,9 +104,9 @@ app="$archive/Products/Applications/Simple Melody Player.app"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Contents/Info.plist")" == "$build_number" ]]
 for arch in arm64 x86_64; do /usr/bin/lipo "$app/Contents/MacOS/Simple Melody Player" -verify_arch "$arch"; done
 pkgutil --check-signature "$export_dir/Simple Melody Player.pkg"
-mkdir -p "$(dirname "$counter")"
-if [[ ! -f "$counter" ]] || (( build_number > $(cat "$counter") )); then
-  echo "$build_number" > "$counter"
+if [[ "$build_number" == *.*.* ]]; then
+  mkdir -p "$(dirname "$counter")"
+  echo "${build_number##*.}" > "$counter"
 fi
 echo "打包完成：$export_dir/Simple Melody Player.pkg"
 echo '安装包未上传；请在 App Store Connect 中上传并检查处理结果。'

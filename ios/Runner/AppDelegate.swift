@@ -2,19 +2,26 @@ import Flutter
 import UIKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@objc class AppDelegate: FlutterAppDelegate {
+  // The phone and CarPlay can connect in either order and share one player.
+  let playerEngine = FlutterEngine(name: "smplayer")
+  private(set) var carAudio: CarAudio!
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    playerEngine.run()
+    GeneratedPluginRegistrant.register(with: playerEngine)
+    carAudio = CarAudio(messenger: playerEngine.binaryMessenger)
+    registerPlayerViews()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
-    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+  private func registerPlayerViews() {
     #if compiler(>=6.4)
     if #available(iOS 27.1, *),
-       let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SMPlayerDuoLayout") {
+       let registrar = playerEngine.registrar(forPlugin: "SMPlayerDuoLayout") {
       FlutterMethodChannel(
         name: "smplayer_flutter/duo_layout", binaryMessenger: registrar.messenger()
       ).setMethodCallHandler { call, result in
@@ -47,8 +54,30 @@ import UIKit
     }
     #endif
     if #available(iOS 26.0, *) {
-      engineBridge.pluginRegistry.registrar(forPlugin: "SMPlayerNativeGlass")?.register(
+      playerEngine.registrar(forPlugin: "SMPlayerNativeGlass")?.register(
         NativeGlassViewFactory(), withId: "smplayer_flutter/liquid_glass")
     }
+  }
+}
+
+final class PlayerSceneDelegate: FlutterSceneDelegate {
+  override func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+                      options connectionOptions: UIScene.ConnectionOptions) {
+    guard let scene = scene as? UIWindowScene else { return }
+    let app = UIApplication.shared.delegate as! AppDelegate
+    registerSceneLifeCycle(with: app.playerEngine)
+    let playerWindow = UIWindow(windowScene: scene)
+    playerWindow.rootViewController = FlutterViewController(
+      engine: app.playerEngine, nibName: nil, bundle: nil)
+    window = playerWindow
+    super.scene(scene, willConnectTo: session, options: connectionOptions)
+    playerWindow.makeKeyAndVisible()
+  }
+
+  override func sceneDidDisconnect(_ scene: UIScene) {
+    super.sceneDidDisconnect(scene)
+    let app = UIApplication.shared.delegate as! AppDelegate
+    unregisterSceneLifeCycle(with: app.playerEngine)
+    window = nil
   }
 }

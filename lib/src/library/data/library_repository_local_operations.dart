@@ -251,6 +251,7 @@ mixin _LibraryRepositoryLocalOperations {
 
   Future<LocalFolderRefreshResult> refreshLocalFolder(
     String folderPath, {
+    WatchedFolderBatch? watchBatch,
     Future<void> Function(LocalFolderRefreshResult result)? onLibraryCommitted,
     void Function(LocalFolderRefreshProgress progress)? onProgress,
     LocalFolderScanCancellation? cancellation,
@@ -264,6 +265,7 @@ mixin _LibraryRepositoryLocalOperations {
           .refreshLocalFolder(
             databaseFile,
             folderPath,
+            watchBatch: watchBatch,
             cacheSongArtwork: _cacheSongArtwork,
             readAutoLyricsEnabled: _lyricsService.readAutoLyricsEnabled,
             autoAddInternetLyricsForPaths: _autoAddInternetLyricsForPaths,

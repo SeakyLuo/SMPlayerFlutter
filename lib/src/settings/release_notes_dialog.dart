@@ -48,6 +48,7 @@ class _ReleaseNotesDialogState extends State<ReleaseNotesDialog> {
         padding: const EdgeInsets.fromLTRB(28, 0, 28, 44),
         child: SmPlayerAutoHideScrollbar(
           controller: _scrollController,
+          trailingGutter: 14,
           child: ScrollConfiguration(
             behavior: ScrollConfiguration.of(
               context,

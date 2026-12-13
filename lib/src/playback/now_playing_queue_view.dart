@@ -134,6 +134,7 @@ class NowPlayingQueueView extends StatelessWidget {
     return SmPlayerAutoHideScrollbar(
       key: const ValueKey('NowPlayingQueue.Scrollbar'),
       controller: scrollController,
+      trailingGutter: scrollbarGutter.right,
       child: Padding(padding: scrollbarGutter, child: playlist),
     );
   }

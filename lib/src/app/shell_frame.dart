@@ -1,3 +1,6 @@
+import 'dart:io';
+import '../settings/settings_controller.dart';
+import 'folder_watch_host.dart';
 import '../remote/music_share_approval_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +12,8 @@ class SmPlayerShellFrame extends StatefulWidget {
   const SmPlayerShellFrame({
     super.key,
     required this.colors,
+    this.watchSettings,
+    this.watchBottom,
     required this.isMiniMode,
     required this.miniModeHost,
     required this.children,
@@ -16,6 +21,8 @@ class SmPlayerShellFrame extends StatefulWidget {
   });
 
   final ShellThemeColors colors;
+  final SettingsController? watchSettings;
+  final double? watchBottom;
   final bool isMiniMode;
   final Widget miniModeHost;
   final List<Widget> children;
@@ -171,6 +178,13 @@ class _SmPlayerShellFrameState extends State<SmPlayerShellFrame>
                             ),
                           ),
                         ),
+                      ),
+                    if ((Platform.isWindows || Platform.isMacOS) &&
+                        widget.watchSettings != null)
+                      FolderWatchHost(
+                        widget.watchSettings!,
+                        widget.isMiniMode ? null : widget.watchBottom,
+                        key: const ValueKey('folder-watch'),
                       ),
                     if (_miniModeMounted)
                       IgnorePointer(

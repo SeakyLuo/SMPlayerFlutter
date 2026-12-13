@@ -421,7 +421,7 @@ class _AlbumArtLibraryPickerScrollableListState
     final i18n = context.smPlayerI18n;
     final listPadding =
         widget.mobile
-            ? const EdgeInsets.fromLTRB(0, 4, 0, 12)
+            ? const EdgeInsets.fromLTRB(0, 4, 10, 12)
             : const EdgeInsets.only(right: 10);
     final list =
         widget.loading
@@ -468,13 +468,13 @@ class _AlbumArtLibraryPickerScrollableListState
 
     return _SongDialogScrollbarHost(
       controller: _controller,
-      right: widget.mobile ? -14 : -8.5,
+      right: 0,
       bottom: 4,
-      trackWidth: widget.mobile ? 16 : 9,
-      normalThumbLeft: widget.mobile ? 5 : 2,
-      normalThumbRight: widget.mobile ? 6 : 2,
-      hoverThumbLeft: widget.mobile ? 4 : 1,
-      hoverThumbRight: widget.mobile ? 5 : 1,
+      trackWidth: 10,
+      normalThumbLeft: 2.5,
+      normalThumbRight: 2.5,
+      hoverThumbLeft: 1.5,
+      hoverThumbRight: 1.5,
       frameKey: const ValueKey('AlbumArtLibraryPicker.ListFrame'),
       positionKey: const ValueKey('AlbumArtLibraryPicker.Scrollbar.Position'),
       thumbKey: const ValueKey('AlbumArtLibraryPicker.Scrollbar.Thumb'),

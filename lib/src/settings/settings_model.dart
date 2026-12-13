@@ -88,6 +88,7 @@ class SettingsSnapshot {
     required this.notificationSend,
     required this.notificationDisplay,
     required this.showNotifications,
+    this.watchMusicFolder = true,
     required this.autoLyrics,
     required this.showLyricsInNotification,
     required this.notificationLyricsSource,
@@ -98,6 +99,7 @@ class SettingsSnapshot {
     required this.desktopLyricsLocked,
     required this.desktopLyricsColor,
     required this.desktopLyricsStrokeColor,
+    this.desktopLyricsDoubleLine = false,
     required this.desktopLyricsFontSize,
     required this.desktopLyricsFontFamily,
     required this.desktopLyricsOpacity,
@@ -146,6 +148,7 @@ class SettingsSnapshot {
       notificationSend = NotificationSendMode.never,
       notificationDisplay = NotificationDisplayMode.normal,
       showNotifications = false,
+      watchMusicFolder = true,
       autoLyrics = true,
       showLyricsInNotification = false,
       notificationLyricsSource = LyricsRequestMode.internet,
@@ -156,6 +159,7 @@ class SettingsSnapshot {
       desktopLyricsLocked = false,
       desktopLyricsColor = '#4aa8ff',
       desktopLyricsStrokeColor = '#111111',
+      desktopLyricsDoubleLine = false,
       desktopLyricsFontSize = 28,
       desktopLyricsFontFamily = 'system',
       desktopLyricsOpacity = 88,
@@ -202,6 +206,7 @@ class SettingsSnapshot {
   final NotificationSendMode notificationSend;
   final NotificationDisplayMode notificationDisplay;
   final bool showNotifications;
+  final bool watchMusicFolder;
   final bool autoLyrics;
   final bool showLyricsInNotification;
   final LyricsRequestMode notificationLyricsSource;
@@ -212,6 +217,7 @@ class SettingsSnapshot {
   final bool desktopLyricsLocked;
   final String desktopLyricsColor;
   final String desktopLyricsStrokeColor;
+  final bool desktopLyricsDoubleLine;
   final int desktopLyricsFontSize;
   final String desktopLyricsFontFamily;
   final int desktopLyricsOpacity;
@@ -267,6 +273,7 @@ class SettingsSnapshot {
     NotificationSendMode? notificationSend,
     NotificationDisplayMode? notificationDisplay,
     bool? showNotifications,
+    bool? watchMusicFolder,
     bool? autoLyrics,
     bool? showLyricsInNotification,
     LyricsRequestMode? notificationLyricsSource,
@@ -277,6 +284,7 @@ class SettingsSnapshot {
     bool? desktopLyricsLocked,
     String? desktopLyricsColor,
     String? desktopLyricsStrokeColor,
+    bool? desktopLyricsDoubleLine,
     int? desktopLyricsFontSize,
     String? desktopLyricsFontFamily,
     int? desktopLyricsOpacity,
@@ -326,6 +334,7 @@ class SettingsSnapshot {
       notificationSend: notificationSend ?? this.notificationSend,
       notificationDisplay: notificationDisplay ?? this.notificationDisplay,
       showNotifications: showNotifications ?? this.showNotifications,
+      watchMusicFolder: watchMusicFolder ?? this.watchMusicFolder,
       autoLyrics: autoLyrics ?? this.autoLyrics,
       showLyricsInNotification:
           showLyricsInNotification ?? this.showLyricsInNotification,
@@ -342,6 +351,8 @@ class SettingsSnapshot {
       desktopLyricsColor: desktopLyricsColor ?? this.desktopLyricsColor,
       desktopLyricsStrokeColor:
           desktopLyricsStrokeColor ?? this.desktopLyricsStrokeColor,
+      desktopLyricsDoubleLine:
+          desktopLyricsDoubleLine ?? this.desktopLyricsDoubleLine,
       desktopLyricsFontSize:
           desktopLyricsFontSize ?? this.desktopLyricsFontSize,
       desktopLyricsFontFamily:
@@ -404,6 +415,7 @@ class AppSettingsUpdate {
     this.notificationSend,
     this.notificationDisplay,
     this.showNotifications,
+    this.watchMusicFolder,
     this.autoLyrics,
     this.showLyricsInNotification,
     this.notificationLyricsSource,
@@ -414,6 +426,7 @@ class AppSettingsUpdate {
     this.desktopLyricsLocked,
     this.desktopLyricsColor,
     this.desktopLyricsStrokeColor,
+    this.desktopLyricsDoubleLine,
     this.desktopLyricsFontSize,
     this.desktopLyricsFontFamily,
     this.desktopLyricsOpacity,
@@ -449,6 +462,7 @@ class AppSettingsUpdate {
   final NotificationSendMode? notificationSend;
   final NotificationDisplayMode? notificationDisplay;
   final bool? showNotifications;
+  final bool? watchMusicFolder;
   final bool? autoLyrics;
   final bool? showLyricsInNotification;
   final LyricsRequestMode? notificationLyricsSource;
@@ -459,6 +473,7 @@ class AppSettingsUpdate {
   final bool? desktopLyricsLocked;
   final String? desktopLyricsColor;
   final String? desktopLyricsStrokeColor;
+  final bool? desktopLyricsDoubleLine;
   final int? desktopLyricsFontSize;
   final String? desktopLyricsFontFamily;
   final int? desktopLyricsOpacity;
@@ -498,6 +513,7 @@ extension AppSettingsUpdateApply on SettingsSnapshot {
       notificationSend: update.notificationSend,
       notificationDisplay: update.notificationDisplay,
       showNotifications: update.showNotifications,
+      watchMusicFolder: update.watchMusicFolder,
       autoLyrics: update.autoLyrics,
       showLyricsInNotification: update.showLyricsInNotification,
       notificationLyricsSource: update.notificationLyricsSource,
@@ -508,6 +524,7 @@ extension AppSettingsUpdateApply on SettingsSnapshot {
       desktopLyricsLocked: update.desktopLyricsLocked,
       desktopLyricsColor: update.desktopLyricsColor,
       desktopLyricsStrokeColor: update.desktopLyricsStrokeColor,
+      desktopLyricsDoubleLine: update.desktopLyricsDoubleLine,
       desktopLyricsFontSize: update.desktopLyricsFontSize,
       desktopLyricsFontFamily: update.desktopLyricsFontFamily,
       desktopLyricsOpacity: update.desktopLyricsOpacity,

@@ -21,6 +21,12 @@ extension MusicShareHostManagement on MusicShareController {
     grantIdentities: grantIdentities,
     mobileGrants: mobileGrants,
     writeGrants: writeGrants,
+    renameClient:
+        (hash, value) => _runHostMutation(() async {
+          if (server case final MusicShareServer host) {
+            await host.updateClientName(hash, value, _persistHostSettings);
+          }
+        }),
     onChanged: _notify,
     onLibraryChanged: () => onCatalogChanged('local'),
     onPeerConnected: (value) {
@@ -312,6 +318,26 @@ extension MusicShareHostManagement on MusicShareController {
     } catch (_) {
       name = previous;
       rethrow;
+    }
+    for (final peer in peers) {
+      if (peer.status == MusicPeerStatus.online ||
+          _peerSyncs.containsKey(peer.id)) {
+        unawaited(_announceName(peer));
+      }
+    }
+  }
+
+  Future<void> _announceName(MusicPeer peer) async {
+    try {
+      await _peerSyncs[peer.id];
+      if (_disposed ||
+          !peers.contains(peer) ||
+          peer.status != MusicPeerStatus.online) {
+        return;
+      }
+      await syncPeer(peer, heartbeat: true);
+    } catch (_) {
+      // syncPeer logs the failure and sends the current name on reconnect.
     }
   }
 

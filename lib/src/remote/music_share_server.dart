@@ -48,6 +48,7 @@ class MusicShareServer implements MusicShareHost {
     required this.onChanged,
     required this.onLibraryChanged,
     required this.onPeerConnected,
+    required this.renameClient,
     MusicShareEventHub? eventHub,
   }) : events = eventHub ?? MusicShareEventHub();
 
@@ -61,6 +62,25 @@ class MusicShareServer implements MusicShareHost {
   final void Function() onChanged;
   final void Function() onLibraryChanged;
   final void Function(String name) onPeerConnected;
+  final Future<void> Function(String hash, String name) renameClient;
+
+  Future<void> updateClientName(
+    String hash,
+    String value,
+    Future<void> Function() persist,
+  ) async {
+    final previous = grants[hash];
+    if (previous == null || previous == value) return;
+    grants[hash] = value;
+    try {
+      await persist();
+    } catch (_) {
+      grants[hash] = previous;
+      rethrow;
+    }
+    onChanged();
+  }
+
   final _connectedClients = <String>{};
   final requests = <String, MusicPairRequest>{};
   final _streams = <String, Set<HttpResponse>>{};

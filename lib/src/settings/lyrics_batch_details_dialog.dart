@@ -112,7 +112,7 @@ class _LyricsBatchDetailsDialogState extends State<LyricsBatchDetailsDialog> {
               ).copyWith(scrollbars: false),
               child: SmPlayerAutoHideScrollbar(
                 controller: _scrollController,
-                crossAxisMargin: (scrollbarGutter - 7) / 2,
+                trailingGutter: scrollbarGutter,
                 child: Padding(
                   padding: EdgeInsets.only(right: scrollbarGutter),
                   child: ListView.separated(

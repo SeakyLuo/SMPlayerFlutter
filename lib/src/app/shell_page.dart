@@ -88,6 +88,7 @@ part 'shell_page_voice_methods.dart';
 part 'shell_page_queue_methods.dart';
 part 'shell_page_agent_methods.dart';
 part 'shell_mac_menus.dart';
+part 'shell_car_audio.dart';
 
 bool _globalNavigationCollapsed = false;
 
@@ -230,6 +231,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   String? _lastPersistedPage;
   Future<void>? _pendingQuit;
 
+  late final _carAudio = _CarAudioBridge(this);
   late final _macMenus = _MacMusicMenuBridge(this);
 
   @override
@@ -262,6 +264,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
       }),
     );
     _mediaControlController.addListener(_syncAudioPlayerFromController);
+    if (Platform.isIOS) _carAudio.attach();
     _settingsController.addListener(_handleSettingsChanged);
     _audioSubscriptions = [
       _audioPlayer.positionStream.listen(_handleAudioPositionChanged),
@@ -332,6 +335,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   @override
   void dispose() {
     if (Platform.isMacOS) _macMenus.dispose();
+    if (Platform.isIOS) _carAudio.dispose();
     HardwareKeyboard.instance.removeHandler(_handlePlaybackShortcutKey);
     WidgetsBinding.instance.removeObserver(this);
     _mediaControlController.removeListener(_syncAudioPlayerFromController);
@@ -411,6 +415,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
         previous.desktopLyricsLocked != next.desktopLyricsLocked ||
         previous.desktopLyricsColor != next.desktopLyricsColor ||
         previous.desktopLyricsStrokeColor != next.desktopLyricsStrokeColor ||
+        previous.desktopLyricsDoubleLine != next.desktopLyricsDoubleLine ||
         previous.desktopLyricsFontSize != next.desktopLyricsFontSize ||
         previous.desktopLyricsFontFamily != next.desktopLyricsFontFamily ||
         previous.desktopLyricsOpacity != next.desktopLyricsOpacity ||
@@ -608,6 +613,9 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
         colors: shellColors,
         isMiniMode: _isMiniMode,
         miniModeHost: _buildMiniModeHost(),
+        watchSettings: _settingsController,
+        watchBottom:
+            _isImmersiveModeOverlayVisible ? null : layout.playerHeight,
         extendTrailingBackground: layout.duoBar != null,
         children: [
           ShellWorkspaceHost(
@@ -741,16 +749,6 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
         ],
       ),
     );
-  }
-
-  LibrarySong? _resolvePlayerSong(
-    MediaControlState mediaControlState,
-    LibraryContentData? snapshot,
-  ) {
-    final track = mediaControlState.track;
-    return ref.read(librarySongOverridesProvider)[track.id] ??
-        resolveShellPlayerSong(snapshot, track.id) ??
-        track.song;
   }
 
   bool _handlePlaybackShortcutKey(KeyEvent event) {

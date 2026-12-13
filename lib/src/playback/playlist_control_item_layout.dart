@@ -370,7 +370,7 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
             ? const Color(0xfff4f8fc)
             : _PlaylistControlItemColors.accentStrong;
     final favoriteSwipeLabel = i18n.t(
-      widget.song.favorite ? 'context.removeFavorite' : 'context.addFavorite',
+      widget.song.favorite ? 'common.cancel' : 'common.favorite',
     );
     final addToLabel =
         widget.addToPlaylistLabel ?? i18n.t('context.addToPlaylist');

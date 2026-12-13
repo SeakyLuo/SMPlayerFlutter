@@ -105,7 +105,7 @@ class _ArtistsMaster extends StatelessWidget {
                       clipBehavior: Clip.none,
                       children: [
                         Positioned.fill(
-                          right: 0,
+                          right: _artistsScrollbarWidth,
                           child: ScrollConfiguration(
                             key: const ValueKey(
                               'Artists.MasterScrollConfiguration',

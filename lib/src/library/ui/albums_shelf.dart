@@ -207,6 +207,7 @@ class _AlbumsShelf extends StatelessWidget {
             : shellColors.workspaceSurface;
     return SmPlayerAutoHideScrollbar(
       controller: controller,
+      trailingGutter: padding.right,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: CustomScrollView(

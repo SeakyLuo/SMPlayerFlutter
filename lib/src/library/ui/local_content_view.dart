@@ -17,6 +17,7 @@ import '../data/library_queries.dart'
 import 'local_folder_model.dart';
 import 'grid_view_folder.dart';
 import 'local_page_model.dart';
+import 'local_page_shell.dart';
 import 'tree_view.dart';
 
 class LocalContentView extends StatelessWidget {
@@ -193,91 +194,96 @@ class LocalContentView extends StatelessWidget {
       onMenu: (position) => onOpenSongMenu(song, position),
     );
 
+    final gutter = localPageScrollbarGutter(isCompactLayout);
     final scrollView = SmPlayerAutoHideScrollbar(
       controller: scrollController!,
-      child: CustomScrollView(
-        controller: scrollController,
-        slivers: [
-          if (childFolders.isNotEmpty && !useFolderTree)
-            SliverToBoxAdapter(child: folderContent),
-          if (useFolderTree && compactTreeRows.isNotEmpty)
-            SliverList.builder(
-              itemCount: compactTreeRows.length,
-              itemBuilder: (context, index) {
-                final row = compactTreeRows[index];
-                if (row.type == LocalCompactTreeRowType.placeholder) {
-                  onAccessFolderSong(row.folder!.path, row.songIndex!);
-                  return const LibrarySongPlaceholder();
-                }
-                // A single tree row keeps the existing folder and song interactions.
-                return LocalTreeView(
-                  rows: [row],
-                  nodes: nodes,
-                  songsById: songsById,
-                  selectedFolderPaths: selectedFolderPaths,
-                  selectedSongIds: selectedSongIds,
-                  selectedTrackId: selectedTrackId,
-                  isPlaying: isPlaying,
-                  multiSelect: multiSelect,
-                  queueSongIds: compactQueueSongIds,
-                  i18n: i18n,
-                  onToggleTreeFolderExpanded: onToggleTreeFolderExpanded,
-                  onPlayFolder: onPlayFolder,
-                  onAddFolder: onAddFolder,
-                  onRefreshFolder: onRefreshFolder,
-                  onSearchFolder: onSearchFolder,
-                  onRevealFolder: onRevealFolder,
-                  onOpenFolder: onOpenFolder,
-                  onOpenFolderMenu: onOpenFolderMenu,
-                  onToggleFolderSelection: onToggleFolderSelection,
-                  onMoveLocalItemsToFolder: onMoveLocalItemsToFolder,
-                  onPlayTrack: onPlayTrack,
-                  onPlaySong: onPlaySong,
-                  onTogglePlayPause: onTogglePlayPause,
-                  onToggleSongSelection: onToggleSongSelection,
-                  onPlayNext: onPlayNext,
-                  onToggleFavorite: onToggleFavorite,
-                  onAddSong: onAddSong,
-                  onOpenSongMenu: onOpenSongMenu,
-                );
-              },
-            ),
-          if (totalSongs > 0)
-            const SliverToBoxAdapter(child: SizedBox(height: 18)),
-          if (isCompactLayout)
-            SliverFixedExtentList.builder(
-              key: songSliverKey,
-              itemExtent:
-                  PlaylistControlItemMetrics.rowHeight(
-                    MediaQuery.sizeOf(context).width,
-                  ) +
-                  1,
-              itemCount: totalSongs,
-              itemBuilder: (context, index) {
-                final song = songRows[index];
-                _requestSongWindow(index, song);
-                if (song == null) {
-                  return const LibrarySongPlaceholder();
-                }
-                return songContent(song, index);
-              },
-            )
-          else
-            SliverGrid.builder(
-              key: songSliverKey,
-              gridDelegate: const LocalSongGridDelegate(),
-              itemCount: totalSongs,
-              itemBuilder: (context, index) {
-                final song = songRows[index];
-                _requestSongWindow(index, song);
-                if (song == null) {
-                  return const LibrarySongPlaceholder();
-                }
-                return songContent(song, index);
-              },
-            ),
-          const SliverToBoxAdapter(child: SizedBox(height: 80)),
-        ],
+      trailingGutter: gutter - localPageOuterInset(context),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: gutter),
+        child: CustomScrollView(
+          controller: scrollController,
+          slivers: [
+            if (childFolders.isNotEmpty && !useFolderTree)
+              SliverToBoxAdapter(child: folderContent),
+            if (useFolderTree && compactTreeRows.isNotEmpty)
+              SliverList.builder(
+                itemCount: compactTreeRows.length,
+                itemBuilder: (context, index) {
+                  final row = compactTreeRows[index];
+                  if (row.type == LocalCompactTreeRowType.placeholder) {
+                    onAccessFolderSong(row.folder!.path, row.songIndex!);
+                    return const LibrarySongPlaceholder();
+                  }
+                  // A single tree row keeps the existing folder and song interactions.
+                  return LocalTreeView(
+                    rows: [row],
+                    nodes: nodes,
+                    songsById: songsById,
+                    selectedFolderPaths: selectedFolderPaths,
+                    selectedSongIds: selectedSongIds,
+                    selectedTrackId: selectedTrackId,
+                    isPlaying: isPlaying,
+                    multiSelect: multiSelect,
+                    queueSongIds: compactQueueSongIds,
+                    i18n: i18n,
+                    onToggleTreeFolderExpanded: onToggleTreeFolderExpanded,
+                    onPlayFolder: onPlayFolder,
+                    onAddFolder: onAddFolder,
+                    onRefreshFolder: onRefreshFolder,
+                    onSearchFolder: onSearchFolder,
+                    onRevealFolder: onRevealFolder,
+                    onOpenFolder: onOpenFolder,
+                    onOpenFolderMenu: onOpenFolderMenu,
+                    onToggleFolderSelection: onToggleFolderSelection,
+                    onMoveLocalItemsToFolder: onMoveLocalItemsToFolder,
+                    onPlayTrack: onPlayTrack,
+                    onPlaySong: onPlaySong,
+                    onTogglePlayPause: onTogglePlayPause,
+                    onToggleSongSelection: onToggleSongSelection,
+                    onPlayNext: onPlayNext,
+                    onToggleFavorite: onToggleFavorite,
+                    onAddSong: onAddSong,
+                    onOpenSongMenu: onOpenSongMenu,
+                  );
+                },
+              ),
+            if (totalSongs > 0)
+              const SliverToBoxAdapter(child: SizedBox(height: 18)),
+            if (isCompactLayout)
+              SliverFixedExtentList.builder(
+                key: songSliverKey,
+                itemExtent:
+                    PlaylistControlItemMetrics.rowHeight(
+                      MediaQuery.sizeOf(context).width,
+                    ) +
+                    1,
+                itemCount: totalSongs,
+                itemBuilder: (context, index) {
+                  final song = songRows[index];
+                  _requestSongWindow(index, song);
+                  if (song == null) {
+                    return const LibrarySongPlaceholder();
+                  }
+                  return songContent(song, index);
+                },
+              )
+            else
+              SliverGrid.builder(
+                key: songSliverKey,
+                gridDelegate: const LocalSongGridDelegate(),
+                itemCount: totalSongs,
+                itemBuilder: (context, index) {
+                  final song = songRows[index];
+                  _requestSongWindow(index, song);
+                  if (song == null) {
+                    return const LibrarySongPlaceholder();
+                  }
+                  return songContent(song, index);
+                },
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 80)),
+          ],
+        ),
       ),
     );
     if (songQuickJumpMap.isEmpty) return scrollView;

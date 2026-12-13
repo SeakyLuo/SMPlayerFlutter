@@ -56,6 +56,16 @@ extension _SettingsPageSections on _SettingsPageState {
               i18n.t('library.refreshing'),
               style: TextStyle(color: colors.textMuted, fontSize: 13),
             ),
+          if (Platform.isMacOS || Platform.isWindows)
+            ToggleSettingRow(
+              label: i18n.t('settings.watchMusicFolder'),
+              hint: i18n.t('settings.watchHint'),
+              checked: _snapshot.watchMusicFolder,
+              onChange:
+                  (value) => _updateSettings(
+                    AppSettingsUpdate(watchMusicFolder: value),
+                  ),
+            ),
           ToggleSettingRow(
             label: i18n.t('settings.loadUsingFilename'),
             checked: _snapshot.useFilenameNotMusicName,
@@ -232,6 +242,14 @@ extension _SettingsPageSections on _SettingsPageState {
                   );
                 },
               ),
+            ToggleSettingRow(
+              label: i18n.t('settings.desktopLyricsDoubleLine'),
+              checked: _snapshot.desktopLyricsDoubleLine,
+              onChange:
+                  (value) => _updateSettings(
+                    AppSettingsUpdate(desktopLyricsDoubleLine: value),
+                  ),
+            ),
             SelectSettingRow<String>(
               label: i18n.t('settings.desktopLyricsFontFamily'),
               value: _snapshot.desktopLyricsFontFamily,
@@ -278,6 +296,7 @@ extension _SettingsPageSections on _SettingsPageState {
                       const AppSettingsUpdate(
                         desktopLyricsColor: '#4aa8ff',
                         desktopLyricsStrokeColor: '#111111',
+                        desktopLyricsDoubleLine: false,
                         desktopLyricsFontSize: 28,
                         desktopLyricsFontFamily: 'system',
                         desktopLyricsOpacity: 88,

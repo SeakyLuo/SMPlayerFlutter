@@ -214,13 +214,13 @@ class _LyricsCandidateListState extends State<_LyricsCandidateList> {
         MediaQuery.sizeOf(context).width <= popupDialogMobileBreakpoint;
     return _SongDialogScrollbarHost(
       controller: _controller,
-      right: mobile ? -14 : -8,
+      right: 0,
       bottom: 8,
-      trackWidth: mobile ? 16 : 9,
-      normalThumbLeft: mobile ? 5 : 2,
-      normalThumbRight: mobile ? 6 : 2,
-      hoverThumbLeft: mobile ? 4 : 1,
-      hoverThumbRight: mobile ? 5 : 1,
+      trackWidth: 10,
+      normalThumbLeft: 2.5,
+      normalThumbRight: 2.5,
+      hoverThumbLeft: 1.5,
+      hoverThumbRight: 1.5,
       frameKey: const ValueKey('LyricsSearchPicker.ListFrame'),
       positionKey: const ValueKey('LyricsSearchPicker.Scrollbar.Position'),
       thumbKey: const ValueKey('LyricsSearchPicker.Scrollbar.Thumb'),
@@ -228,7 +228,7 @@ class _LyricsCandidateListState extends State<_LyricsCandidateList> {
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: ListView.separated(
           controller: _controller,
-          padding: EdgeInsets.only(right: mobile ? 0 : 8, bottom: 8),
+          padding: const EdgeInsets.only(right: 10, bottom: 8),
           itemCount: widget.candidates.length,
           separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
@@ -601,6 +601,7 @@ class _LyricsCandidateTextPreviewState
       constraints: BoxConstraints(maxHeight: widget.maxExpandedHeight!),
       child: SmPlayerAutoHideScrollbar(
         controller: _controller,
+        trailingGutter: 10,
         showOnHover: true,
         child: SingleChildScrollView(
           controller: _controller,
@@ -652,6 +653,7 @@ class _LyricsCandidateFullPreviewState
       ),
       child: SmPlayerAutoHideScrollbar(
         controller: _controller,
+        trailingGutter: 16,
         child: SingleChildScrollView(
           controller: _controller,
           padding: const EdgeInsets.all(16),

@@ -7,6 +7,8 @@ final libraryScanTaskCoordinator = LibraryScanTaskCoordinator();
 class LibraryScanTaskCoordinator {
   final _activeTasks = <LibraryScanTaskHandle>{};
 
+  bool get busy => _activeTasks.isNotEmpty;
+
   LibraryScanTaskHandle begin(LocalFolderScanCancellation cancellation) {
     final task = LibraryScanTaskHandle._(this, cancellation);
     _activeTasks.add(task);

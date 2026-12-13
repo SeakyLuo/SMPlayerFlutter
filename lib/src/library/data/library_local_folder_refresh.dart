@@ -40,6 +40,7 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
   Future<LocalFolderRefreshResult> refreshLocalFolder(
     File databaseFile,
     String folderPath, {
+    WatchedFolderBatch? watchBatch,
     required CacheSongArtwork cacheSongArtwork,
     required bool Function(Database db) readAutoLyricsEnabled,
     required Future<void> Function(List<String> songPaths)
@@ -54,11 +55,41 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
     );
     try {
       final settings = _readService.readLibrarySettings(db);
+      if (watchBatch != null &&
+          !p.isWithin(settings.rootPath, folderPath) &&
+          !p.equals(settings.rootPath, folderPath)) {
+        throw LocalFolderScanCanceledException();
+      }
       final hiddenPaths = _hiddenStorageService.readActiveHiddenStoragePaths(
         db,
       );
+      if (watchBatch != null &&
+          (hiddenPaths.folderPaths.any(
+                (hidden) =>
+                    p.equals(hidden, folderPath) ||
+                    p.isWithin(hidden, folderPath),
+              ) ||
+              p.split(folderPath).any((name) => name.endsWith('.logicx')))) {
+        return const LocalFolderRefreshResult(
+          libraryChanged: false,
+          requiresFullReload: false,
+          filesAdded: [],
+          filesUpdated: [],
+          filesRemoved: [],
+          filesMoved: [],
+          artistSplitsApplied: [],
+          artistSplitSuggestions: [],
+          artistMergeSuggestions: [],
+        );
+      }
       final preparedFolderCount =
-          await countScannableFolders(folderPath, hiddenPaths.folderPaths) + 1;
+          watchBatch == null
+              ? await countScannableFolders(
+                    folderPath,
+                    hiddenPaths.folderPaths,
+                  ) +
+                  1
+              : 1;
       var checkedFolderCount = 0;
       int folderProgressMax() => max(preparedFolderCount, checkedFolderCount);
       final scannedPaths = await findScannableAudioFiles(
@@ -117,6 +148,10 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
       final removedCandidates =
           existingRows
               .where((row) {
+                final path = row['path'] as String;
+                if (watchBatch != null && !p.isWithin(folderPath, path)) {
+                  return false;
+                }
                 return !scannedPathKeys.contains(
                   localScanPathComparisonKey(row['path'] as String),
                 );
@@ -128,10 +163,14 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
                 );
               })
               .toList();
-      final movedFiles = detectMovedLocalAudioFiles(
-        addedPaths: addedCandidates,
-        removedPaths: removedCandidates.map((song) => song.path).toList(),
-      );
+      final movedFiles =
+          watchBatch == null
+              ? detectMovedLocalAudioFiles(
+                addedPaths: addedCandidates,
+                removedPaths:
+                    removedCandidates.map((song) => song.path).toList(),
+              )
+              : _watchedMoves(watchBatch, addedCandidates, removedCandidates);
       final movedNewPathKeys =
           movedFiles
               .map((file) => localScanPathComparisonKey(file.newPath))
@@ -140,17 +179,13 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
           movedFiles
               .map((file) => localScanPathComparisonKey(file.oldPath))
               .toSet();
+      final removedIds = {
+        for (final song in removedCandidates) song.path: song.id,
+      };
       final movedSongs = [
         for (final movedFile in movedFiles)
           RefreshMovedSong(
-            id:
-                removedCandidates
-                    .firstWhere(
-                      (song) =>
-                          localScanPathComparisonKey(song.path) ==
-                          localScanPathComparisonKey(movedFile.oldPath),
-                    )
-                    .id,
+            id: removedIds[movedFile.oldPath]!,
             oldPath: movedFile.oldPath,
             newPath: movedFile.newPath,
           ),
@@ -173,6 +208,13 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
                     ),
               )
               .toList();
+      if (watchBatch != null) {
+        removedSongs.removeWhere((song) {
+          if (watchBatch.confirmedMissing.contains(song.path)) return false;
+          watchBatch.missing.add(song.path);
+          return true;
+        });
+      }
       final addedPathKeys = addedPaths.map(localScanPathComparisonKey).toSet();
       final readTotal = max(scannedPaths.length, 1);
       var readAddedCount = 0;
@@ -232,7 +274,10 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
       final rootPath =
           settings.rootPath.isEmpty ? folderPath : settings.rootPath;
       addedPaths.removeWhere((path) => !metadataByPath.containsKey(path));
-      final folders = nonEmptyScannedFolders(rootPath, scannedPaths);
+      final folders = nonEmptyScannedFolders(rootPath, [
+        ...scannedPaths,
+        ...?watchBatch?.missing,
+      ]);
       final hasDatabaseChanges =
           changedMetadataPaths.isNotEmpty ||
           movedSongs.isNotEmpty ||
@@ -329,4 +374,30 @@ mixin _LibraryLocalFolderRefresh on _LibraryLocalRefreshOperations {
       db.dispose();
     }
   }
+}
+
+// Only preserve identity when the OS supplied an unambiguous move pair.
+List<LocalMovedAudioFile> _watchedMoves(
+  WatchedFolderBatch batch,
+  List<String> added,
+  List<_RefreshRemovedSong> removed,
+) {
+  final destinations = added.toSet();
+  final result = <LocalMovedAudioFile>[];
+  for (final song in removed) {
+    var source = song.path;
+    while (!batch.moves.containsKey(source) && source != p.dirname(source)) {
+      source = p.dirname(source);
+    }
+    final target = batch.moves[source];
+    if (target == null) continue;
+    final path =
+        source == song.path
+            ? target
+            : p.join(target, p.relative(song.path, from: source));
+    if (!destinations.remove(path)) continue;
+    batch.movedFrom[path] = song.path;
+    result.add(LocalMovedAudioFile(oldPath: song.path, newPath: path));
+  }
+  return result;
 }
