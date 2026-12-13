@@ -4,12 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 project_dir="$PWD"
 flutter_sdk="${FLUTTER_ROOT:-$HOME/Documents/flutter}"
-version="$(sed -n 's/^version: *\([^ ]*\).*/\1/p' pubspec.yaml)"
-build_name="${version%%+*}"
-build_number="${version#*+}"
-[[ "$version" == *+* ]] || { echo 'pubspec.yaml 必须包含版本号和构建号，例如 4.0.2+1'; exit 1; }
-archive="$project_dir/build/macos/archive/Simple Melody Player-$build_name-build-$build_number.xcarchive"
-export_dir="$project_dir/build/macos/appstore-$build_name-build-$build_number"
+source scripts/macos-appstore-version.sh
+resolve_store_version package
 if [[ -e "$archive" || -e "$export_dir" ]]; then
   if [[ "${1:-}" != '--overwrite' ]]; then
     printf '该版本已有打包文件，覆盖后将重新生成。继续吗？[y/N] '
@@ -83,9 +79,9 @@ else
   build_flutter="$flutter_sdk/bin/flutter"
 fi
 
-"$build_flutter" build macos --release --no-pub
+"$build_flutter" build macos --release --no-pub --build-number="$build_number"
 xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release \
-  -destination 'generic/platform=macOS' -archivePath "$archive" \
+  FLUTTER_BUILD_NUMBER="$build_number" -destination 'generic/platform=macOS' -archivePath "$archive" \
   -derivedDataPath "$project_dir/build/macos/store-$build_name-build-$build_number" archive
 
 cat > "$temp_dir/ExportOptions.plist" <<'EOF'
@@ -108,5 +104,9 @@ app="$archive/Products/Applications/Simple Melody Player.app"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Contents/Info.plist")" == "$build_number" ]]
 for arch in arm64 x86_64; do /usr/bin/lipo "$app/Contents/MacOS/Simple Melody Player" -verify_arch "$arch"; done
 pkgutil --check-signature "$export_dir/Simple Melody Player.pkg"
+mkdir -p "$(dirname "$counter")"
+if [[ ! -f "$counter" ]] || (( build_number > $(cat "$counter") )); then
+  echo "$build_number" > "$counter"
+fi
 echo "打包完成：$export_dir/Simple Melody Player.pkg"
 echo '安装包未上传；请在 App Store Connect 中上传并检查处理结果。'

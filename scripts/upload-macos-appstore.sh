@@ -1,12 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="$(sed -n 's/^version: *\([^ ]*\).*/\1/p' pubspec.yaml)"
-[[ "$version" == *+* ]] || { echo 'pubspec.yaml 必须包含版本号和构建号。'; exit 1; }
-build_name="${version%%+*}"
-build_number="${version#*+}"
-archive="$PWD/build/macos/archive/Simple Melody Player-$build_name-build-$build_number.xcarchive"
+source scripts/macos-appstore-version.sh
+resolve_store_version upload
 [[ -d "$archive" ]] || { echo "找不到 $version 的归档，请先运行 macOS App Store 打包。"; exit 1; }
+[[ -f "$export_dir/Simple Melody Player.pkg" ]] || { echo "$version 未完成导出，请先重新打包。"; exit 1; }
+actual_name="$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$archive/Info.plist")"
+actual_number="$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleVersion" "$archive/Info.plist")"
+[[ "$actual_name+$actual_number" == "$version" ]] || { echo "归档实际版本 $actual_name+$actual_number 与 $version 不符，已停止上传。"; exit 1; }
 options="$(mktemp "${TMPDIR:-/tmp}/smplayer-upload.XXXXXXXX")"
 trap 'rm -f "$options"' EXIT
 cat > "$options" <<'PLIST'
