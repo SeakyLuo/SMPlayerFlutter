@@ -29,6 +29,7 @@ class _RecentPlaylistGrid extends StatelessWidget {
         final key = 'playlists:${playlist.playlist.id}';
         return GridViewHolder(
           playlist: playlist.playlist,
+          fillWidth: true,
           songs: playlist.songs,
           subtitle: formatRecentDateTime(playlist.playedAt),
           playTooltip: context.smPlayerI18n.t('context.play'),
@@ -188,14 +189,17 @@ class _RecentAlbumCardState extends State<_RecentAlbumCard> {
         alignment: Alignment.topLeft,
         child: GestureDetector(
           onTap: widget.onOpen,
+          onLongPress:
+              mobileControls(context) && !widget.selectionMode
+                  ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))
+                  : null,
           onSecondaryTapDown: (details) {
             unawaited(_openContextMenu(details.globalPosition));
           },
           child: AnimatedContainer(
             key: const ValueKey('RecentAlbum.Card'),
             duration: const Duration(milliseconds: 120),
-            width: gridViewHolderWidth,
-            constraints: const BoxConstraints(minHeight: gridViewHolderHeight),
+            width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color:
@@ -238,6 +242,7 @@ class _RecentAlbumCardState extends State<_RecentAlbumCard> {
                     )
                     : null,
             child: GridArtworkCardContent(
+              fillWidth: true,
               title: widget.album.name,
               subtitle: widget.subtitle,
               artworkUrls: artworkUrls,
@@ -269,12 +274,7 @@ class _RecentAlbumCardState extends State<_RecentAlbumCard> {
                   onPressed: () {
                     final box = context.findRenderObject() as RenderBox;
                     widget.onAdd(
-                      box.localToGlobal(
-                        Offset(
-                          gridViewHolderWidth / 2,
-                          gridViewHolderHeight / 2,
-                        ),
-                      ),
+                      box.localToGlobal(box.size.center(Offset.zero)),
                     );
                   },
                 ),
@@ -409,6 +409,7 @@ class _RecentArtistList extends StatelessWidget {
                           );
                           return ArtistListItem(
                             artist: artistGroup,
+                            selectionMode: multiSelect,
                             active: selectedKeys.contains(key),
                             i18n: context.smPlayerI18n,
                             locateHighlighted: false,
@@ -464,39 +465,38 @@ class _RecentCollectionGrid<T> extends StatelessWidget {
     final groups = _groupRecentItems(items, playedAt, context.smPlayerI18n);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = _recentCollectionColumnCount(
+        final grid = collectionSliverGridLayout(
+          context,
           constraints.maxWidth - recentScrollbarGutter,
+          const EdgeInsets.fromLTRB(
+            8,
+            0,
+            _recentCollectionGridRightPadding,
+            22,
+          ),
+          captionExtent: gridViewHolderHeight - gridViewHolderWidth,
         );
+        final columns = grid.delegate.crossAxisCount;
         return RecentScrollbar(
           trailingGutter: recentScrollbarGutter,
           builder:
               (controller) => _RecentTimelineScrollView(
                 controller: controller,
                 groups: groups,
-                contentExtentForGroup:
-                    (group) =>
-                        ((group.items.length + columns - 1) ~/ columns) *
-                            (_recentCollectionTileHeight +
-                                _recentCollectionRowGap) +
-                        22,
+                contentExtentForGroup: (group) {
+                  final rows = (group.items.length + columns - 1) ~/ columns;
+                  return rows * grid.cardSize.height +
+                      (rows - 1) * grid.delegate.mainAxisSpacing +
+                      grid.padding.vertical;
+                },
                 onTimelineLabelChange: onTimelineLabelChange,
                 slivers: [
                   for (final group in groups) ...[
                     _RecentTimeGroupHeader(label: group.label),
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        8,
-                        0,
-                        _recentCollectionGridRightPadding,
-                        22,
-                      ),
+                      padding: grid.padding,
                       sliver: SliverGrid.builder(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: columns,
-                          mainAxisExtent: _recentCollectionTileHeight,
-                          crossAxisSpacing: _recentCollectionColumnGap,
-                          mainAxisSpacing: _recentCollectionRowGap,
-                        ),
+                        gridDelegate: grid.delegate,
                         itemCount: group.items.length,
                         itemBuilder:
                             (context, index) =>
@@ -534,14 +534,6 @@ class _RecentTimeGroupHeader extends StatelessWidget {
       ),
     );
   }
-}
-
-int _recentCollectionColumnCount(double width) {
-  final available = (width - 22).clamp(0.0, double.infinity);
-  return ((available + _recentCollectionColumnGap) /
-          (_recentCollectionTileWidth + _recentCollectionColumnGap))
-      .floor()
-      .clamp(1, 8);
 }
 
 int _recentArtistColumnCount(double width) {

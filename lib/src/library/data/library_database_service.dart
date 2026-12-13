@@ -10,7 +10,7 @@ class LibraryDatabaseService {
   const LibraryDatabaseService();
 
   // Increment when changing tables, columns, indexes, or the lyrics FTS schema.
-  static const schemaVersion = 8;
+  static const schemaVersion = 9;
 
   static const queuedWriteBusyTimeout = Duration(seconds: 3);
   static const _defaultBusyTimeout = Duration(milliseconds: 150);
@@ -119,6 +119,7 @@ class LibraryDatabaseService {
         );
         db.execute('ALTER TABLE Music DROP COLUMN RemoteAvailable');
       }
+      if (version < 9) migrateNowPlayingDisplayMode(db);
       db.execute('PRAGMA user_version = $schemaVersion');
       db.execute('COMMIT');
     } catch (_) {

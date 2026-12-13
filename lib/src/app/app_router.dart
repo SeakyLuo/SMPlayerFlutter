@@ -206,6 +206,7 @@ GoRouter createSmPlayerRouter({
                       state: state,
                       settingsController: settingsController,
                       child: NowPlayingPage(
+                        settingsController: settingsController,
                         searchQuery: state.uri.queryParameters['search'] ?? '',
                         initialGallery:
                             state.uri.queryParameters['view'] == 'gallery',

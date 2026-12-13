@@ -1,5 +1,14 @@
 part of 'settings_page.dart';
 
+Future<void> showSmPlayerAccountDialog(BuildContext context) {
+  final i18n = context.smPlayerI18n;
+  return showScopedPopupDialog<void>(
+    context: context,
+    builder:
+        (_) => SmPlayerI18nScope(i18n: i18n, child: const _SettingsAccount()),
+  );
+}
+
 class _SettingsAccountButton extends ConsumerWidget {
   const _SettingsAccountButton({required this.i18n});
 
@@ -14,15 +23,7 @@ class _SettingsAccountButton extends ConsumerWidget {
           : 'account.title',
     );
     return SettingsActionButton(
-      onClick:
-          () => showScopedPopupDialog<void>(
-            context: context,
-            builder:
-                (_) => SmPlayerI18nScope(
-                  i18n: i18n,
-                  child: const _SettingsAccount(),
-                ),
-          ),
+      onClick: () => showSmPlayerAccountDialog(context),
       child: Text(label),
     );
   }

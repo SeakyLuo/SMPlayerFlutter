@@ -78,18 +78,6 @@ extension _RecentPagePlaybackActions on _RecentPageState {
     await record();
   }
 
-  String _routeForSearchHistory(SearchHistoryEntry entry) {
-    final query = Uri.encodeQueryComponent(entry.query);
-    return switch (entry.type) {
-      SearchHistoryType.sidebar => '/search?query=$query',
-      SearchHistoryType.artists => '/artists?artist=$query',
-      SearchHistoryType.albums => '/albums?album=$query',
-      SearchHistoryType.songs => '/songs?search=$query',
-      SearchHistoryType.playlists => '/playlists?search=$query',
-      SearchHistoryType.folders => '/search?type=folders',
-    };
-  }
-
   void _playNext(int songId) {
     final snapshot = ref.read(recentPageDataProvider).value!;
     playSongNextWithUndo(

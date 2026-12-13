@@ -352,3 +352,15 @@ bool sameCalendarDate(DateTime left, DateTime right) {
       left.month == right.month &&
       left.day == right.day;
 }
+
+String routeForRecentSearch(SearchHistoryEntry entry) {
+  final query = Uri.encodeQueryComponent(entry.query);
+  return switch (entry.type) {
+    SearchHistoryType.sidebar => '/search?query=$query',
+    SearchHistoryType.artists => '/artists?artist=$query',
+    SearchHistoryType.albums => '/albums?album=$query',
+    SearchHistoryType.songs => '/songs?search=$query',
+    SearchHistoryType.playlists => '/playlists?search=$query',
+    SearchHistoryType.folders => '/search?type=folders',
+  };
+}

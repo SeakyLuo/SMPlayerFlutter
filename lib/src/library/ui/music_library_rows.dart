@@ -69,6 +69,24 @@ class _CompactSongList extends StatelessWidget {
             itemBuilder: (context, index) {
               final song = songs[index];
               if (song == null) return const _SongWindowPlaceholder();
+              if (mobileControls(context)) {
+                return PlaylistControlItem(
+                  song: song,
+                  selected: selectedSongIds.contains(song.id),
+                  current: song.id == selectedTrackId,
+                  playing: song.id == selectedTrackId && isPlaying,
+                  selectionMode: multiSelect,
+                  onPlayTrack: () => onAddNextAndPlay(song.id),
+                  onTogglePlayPause: onTogglePlayPause,
+                  onToggleSelection: () => onToggleSelection(song.id),
+                  onToggleFavoriteClick: () => onToggleFavorite(song.id),
+                  onPlayNextClick: () => onPlayNext(song.id),
+                  onAddToPlaylistClick:
+                      (anchor) => onOpenAddToPlaylistMenu(anchor, song),
+                  onOpenContextMenu:
+                      (position) => onOpenContextMenu(position, song),
+                );
+              }
               return _CompactSongRow(
                 song: song,
                 selected: selectedSongIds.contains(song.id),

@@ -17,6 +17,7 @@ enum DesktopFeatureCommand {
   desktopLyricsOffsetForward,
   resetDesktopLyricsOffset,
   openSettings,
+  openNowPlaying,
   quit,
   playRecentSong,
   openExternalAudioFiles,
@@ -92,6 +93,17 @@ class DesktopTrayState {
   final List<DesktopRecentSong> recentSongs;
   final DesktopTrayLabels labels;
 
+  Map<String, Object> get macMenuPayload => {
+    'items':
+        buildDesktopTrayMenuEntries(
+          this,
+          includeQuit: false,
+        ).map((entry) => entry.toNativeMenuItem()).toList(),
+    'playbackTitle': labels.play,
+    'viewTitle': labels.view,
+    'nowPlayingTitle': labels.nowPlaying,
+  };
+
   String get signature {
     final recentSignature = recentSongs
         .take(desktopRecentSongLimit)
@@ -120,6 +132,8 @@ class DesktopTrayLabels {
     required this.next,
     required this.quickPlay,
     required this.desktopLyrics,
+    required this.nowPlaying,
+    required this.view,
     required this.recent,
     required this.settings,
     required this.quit,
@@ -137,6 +151,8 @@ class DesktopTrayLabels {
       next: i18n.t('player.next'),
       quickPlay: i18n.t('nowPlaying.quickPlay'),
       desktopLyrics: i18n.t('player.desktopLyrics'),
+      nowPlaying: i18n.t('common.nowPlaying'),
+      view: i18n.t('context.view'),
       recent: i18n.t('common.recent'),
       settings: i18n.t('common.settings'),
       quit: i18n.t('tray.quit'),
@@ -153,6 +169,8 @@ class DesktopTrayLabels {
   final String next;
   final String quickPlay;
   final String desktopLyrics;
+  final String nowPlaying;
+  final String view;
   final String recent;
   final String settings;
   final String quit;
@@ -169,6 +187,8 @@ class DesktopTrayLabels {
       next,
       quickPlay,
       desktopLyrics,
+      nowPlaying,
+      view,
       recent,
       settings,
       quit,

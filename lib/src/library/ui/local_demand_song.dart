@@ -50,6 +50,10 @@ class LocalDemandSong extends StatelessWidget {
   Widget build(BuildContext context) {
     final row = DraggableLocalSong(
       key: GlobalObjectKey(song),
+      song: song,
+      selected: selectedIds.contains(song.id),
+      multiSelect: multiSelect,
+      onMenu: onMenu,
       payload: LocalItemsDragPayload(
         songIds:
             selectedIds.contains(song.id) ? selectedIds.toList() : [song.id],

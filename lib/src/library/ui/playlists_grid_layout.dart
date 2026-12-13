@@ -10,25 +10,18 @@ const _playlistScrollbarGutter = 18.0;
 _playlistGridLayout(BuildContext context, double width, bool workspaceAppBar) {
   final mobile = Platform.isAndroid || Platform.isIOS;
   final padding = EdgeInsets.fromLTRB(
-    mobile ? 8 : 38,
+    // Align artwork with the toolbar search field, accounting for card padding.
+    mobile ? 8 : 24 + 12 - 10,
     workspaceAppBar ? 20 : 8,
     mobile ? 8 : 14,
     116,
   );
-  final contentWidth = width - padding.horizontal - _playlistScrollbarGutter;
-  final columns = collectionGridColumns(context, contentWidth);
-  final spacing = collectionGridSpacing(columns);
-  final cardWidth = (contentWidth - spacing * (columns - 1)) / columns;
-  final cardHeight = cardWidth + gridViewHolderHeight - gridViewHolderWidth;
-  return (
-    padding: padding,
-    cardSize: Size(cardWidth, cardHeight),
-    delegate: SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: columns,
-      mainAxisExtent: cardHeight,
-      crossAxisSpacing: spacing,
-      mainAxisSpacing: spacing,
-    ),
+  return collectionSliverGridLayout(
+    context,
+    width - _playlistScrollbarGutter,
+    padding,
+    centerGrid: mobile,
+    captionExtent: gridViewHolderHeight - gridViewHolderWidth,
   );
 }
 

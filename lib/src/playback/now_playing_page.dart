@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:smplayer_flutter/src/app/shell_colors.dart';
 import 'package:smplayer_flutter/src/app/loading_state.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
+import 'now_playing_view_switch.dart';
 import 'package:smplayer_flutter/src/app/undoable_notification.dart';
 import 'package:smplayer_flutter/src/app/workspace_app_bar_portal.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
@@ -33,6 +34,9 @@ import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
 import 'package:smplayer_flutter/src/playback/now_playing_gallery.dart';
 import 'package:smplayer_flutter/src/playback/now_playing_queue_view.dart';
 import 'package:smplayer_flutter/src/playback/playback_queue_actions.dart';
+import 'package:smplayer_flutter/src/settings/settings_controller.dart';
+import 'package:smplayer_flutter/src/settings/settings_model.dart'
+    show NowPlayingDisplayMode;
 import 'playlist_control_item.dart';
 
 part 'now_playing_page_actions.dart';
@@ -45,10 +49,12 @@ class NowPlayingPage extends ConsumerStatefulWidget {
     super.key,
     this.searchQuery = '',
     this.initialGallery = false,
+    this.settingsController,
   });
 
   final String searchQuery;
   final bool initialGallery;
+  final SettingsController? settingsController;
 
   @override
   ConsumerState<NowPlayingPage> createState() => _NowPlayingPageState();
@@ -62,12 +68,17 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
   final _appBarPortalOwner = Object();
   String? _appBarPortalSignature;
   late final StateController<WorkspaceAppBarPortalEntry?> _appBarPortalNotifier;
-  late bool _showGallery = widget.initialGallery;
+  late bool _showGallery = _initialGallery;
   late int _galleryLocateRevision = 0;
   MusicDialogEntry? _songDialog;
   final _attemptedWindows = <int>{};
   LibraryDataQuery? _windowQuery;
   List<int> _queueReadIds = const [];
+
+  bool get _initialGallery =>
+      widget.initialGallery ||
+      widget.settingsController?.snapshot.nowPlayingDisplayMode ==
+          NowPlayingDisplayMode.gallery;
 
   @override
   void initState() {
@@ -80,7 +91,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
   void didUpdateWidget(covariant NowPlayingPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialGallery != widget.initialGallery) {
-      _showGallery = widget.initialGallery;
+      _showGallery = _initialGallery;
       if (_showGallery) {
         _selection.cancel();
         _songDialog = null;
@@ -154,7 +165,8 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
     }
     final queueSongIds =
         queueOverride ?? contextValue.requireValue.nowPlaying.songIds;
-    if (_queueReadPositions(queueSongIds, _queueReadIds) == null) {
+    final positions = _queueReadPositions(queueSongIds, _queueReadIds);
+    if (positions == null) {
       _queueReadIds = queueSongIds;
     }
     final searchQuery = LibraryDataQuery(
@@ -173,16 +185,17 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
           )
           : loadingContent;
     }
-    final matchingIds = searchValue.requireValue.toSet();
-    final matchingIndexes = [
-      for (var index = 0; index < queueSongIds.length; index++)
-        if (matchingIds.contains(queueSongIds[index])) index,
-    ];
-    final visibleSongIds = [
-      for (final index in matchingIndexes) queueSongIds[index],
-    ];
-    final readSongIds = _queueReadIds.where(matchingIds.contains).toList();
-    final readPositions = _queueReadPositions(visibleSongIds, readSongIds)!;
+    final (
+      matchingIndexes,
+      visibleSongIds,
+      readSongIds,
+      readPositions,
+    ) = _queueViewRows(
+      queueSongIds,
+      _queueReadIds,
+      positions,
+      widget.searchQuery.isEmpty ? null : searchValue.requireValue,
+    );
     final query = LibraryDataQuery(
       LibraryQueryKind.queue,
       limit: 200,
@@ -327,13 +340,13 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
           },
         );
         final useWorkspaceAppBar = WorkspaceNavigationAppBarScope.of(context);
-        final galleryButton = CommandBarButton(
-          iconWidget: const SmPlayerGalleryIcon(),
-          label: i18n.t('nowPlaying.gallery'),
-          showLabel: !compact,
-          active: _showGallery,
-          activeMatchesHover: true,
-          onPressed: _toggleGallery,
+        final viewSwitch = nowPlayingViewSwitch(
+          i18n: i18n,
+          mode:
+              _showGallery
+                  ? NowPlayingDisplayMode.gallery
+                  : NowPlayingDisplayMode.list,
+          onChanged: _setDisplayMode,
         );
         final appBarOverflowItems =
             queueSongs.isEmpty
@@ -370,11 +383,10 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                     },
                   ),
                   MenuFlyoutItem(
-                    key: 'now-playing-appbar-gallery',
-                    text: galleryButton.label,
-                    iconWidget: galleryButton.iconWidget,
-                    checked: _showGallery,
-                    onPressed: galleryButton.onPressed,
+                    key: 'now-playing-appbar-view',
+                    text: viewSwitch.label,
+                    icon: viewSwitch.icon,
+                    submenu: viewSwitch.overflowSubmenu,
                   ),
                 ];
         final hasQueueCommands = queueSongs.isNotEmpty;
@@ -409,7 +421,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                         },
                       ),
                     ],
-                    if (queueSongs.isEmpty) galleryButton,
+                    if (!hasQueueCommands) viewSwitch,
                   ],
                 );
         _syncAppBarPortal(
@@ -598,98 +610,93 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
                                 _locateCurrent(currentVisibleIndex);
                               },
                             ),
-                            galleryButton,
                           ],
-                          if (queueSongs.isEmpty) galleryButton,
+                          viewSwitch,
                         ],
                       ),
                     ),
                     const SizedBox(height: 8),
                   ],
                   Expanded(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Visibility(
-                          visible: !_showGallery,
-                          maintainState: true,
-                          child: NowPlayingQueueView(
-                            queueSongs: queueSongs,
-                            totalCount: matchingIndexes.length,
-                            queueIndexAt: (index) => matchingIndexes[index],
-                            songAt:
-                                (index) =>
-                                    snapshot.songRows[readPositions[index]],
-                            onAccessRow:
-                                (index) => _prefetchQueueRow(
-                                  readPositions[index],
-                                  query,
-                                  snapshot,
-                                ),
-                            visibleEntries: visibleEntries,
-                            searchQuery: widget.searchQuery,
-                            scrollController: _listController,
-                            scrollbarGutter: _queueScrollbarGutter,
-                            selectedQueueIndex: mediaState.selectedQueueIndex,
-                            selectedTrackId: mediaState.trackId,
-                            isPlaying: mediaState.isPlaying,
-                            selectionMode: _selection.multiSelect,
-                            isSelected: _selection.isSelected,
-                            onReorderVisible: (oldIndex, newIndex) {
-                              _moveVisibleQueueSongItem(
-                                queueSongIds,
-                                visibleQueueIndexes,
-                                oldIndex,
-                                newIndex,
-                              );
-                            },
-                            onPlayQueueTrack: playQueueTrack,
-                            onTogglePlayPause:
-                                ref
-                                    .read(mediaControlControllerProvider)
-                                    .onTogglePlayPause,
-                            onToggleQueueSelection: _toggleQueueSelection,
-                            onToggleFavorite: (song) async {
-                              await setSongsFavoriteFromControl(ref, [
-                                song.id,
-                              ], !song.favorite);
-                            },
-                            onOpenAddToPlaylist: openAddToPlaylist,
-                            onRemoveQueueIndex: removeQueueTrack,
-                            onOpenArtist: (artist) {
-                              context.go(
-                                '/artists?artist=${Uri.encodeQueryComponent(artist)}',
-                              );
-                            },
-                            onOpenAlbum: (album) {
-                              context.go(
-                                '/albums?album=${Uri.encodeQueryComponent(album)}',
-                              );
-                            },
-                            onOpenContextMenu: openQueueMenu,
-                          ),
-                        ),
-                        if (_showGallery)
-                          NowPlayingGallery(
-                            queueIds: visibleSongIds,
-                            readQueueIds: readSongIds,
-                            queuePageSongs: snapshot.songs,
-                            queuePageComplete:
-                                readSongIds.length <= query.limit!,
-                            locateRevision: _galleryLocateRevision,
-                            queueIndexes: matchingIndexes,
-                            selectedIndexes:
-                                _selection.multiSelect
-                                    ? _selection.selectedItems
-                                    : null,
-                            onToggleSelection: _toggleGallerySelection,
-                            onRemoveQueueIndex: removeQueueTrack,
-                            onPlayQueueTrack: playQueueTrack,
-                            onOpenAddToPlaylist: openAddToPlaylist,
-                            onOpenContextMenu: openQueueMenu,
-                          ),
-                      ],
-                    ),
+                    child:
+                        _showGallery
+                            ? NowPlayingGallery(
+                              queueIds: visibleSongIds,
+                              songsById: songsById,
+                              currentVisibleIndex: currentVisibleIndex,
+                              isPlaying: mediaState.isPlaying,
+                              onFocusWindow: _galleryWindowLoader(
+                                query,
+                                readPositions,
+                              ),
+                              locateRevision: _galleryLocateRevision,
+                              queueIndexes: matchingIndexes,
+                              selectedIndexes:
+                                  _selection.multiSelect
+                                      ? _selection.selectedItems
+                                      : null,
+                              onToggleSelection: _toggleQueueSelection,
+                              onRemoveQueueIndex: removeQueueTrack,
+                              onPlayQueueTrack: playQueueTrack,
+                              onOpenAddToPlaylist: openAddToPlaylist,
+                              onOpenContextMenu: openQueueMenu,
+                            )
+                            : NowPlayingQueueView(
+                              key: const PageStorageKey('now-playing-queue'),
+                              queueSongs: queueSongs,
+                              totalCount: matchingIndexes.length,
+                              queueIndexAt: (index) => matchingIndexes[index],
+                              songAt:
+                                  (index) =>
+                                      snapshot.songRows[readPositions[index]],
+                              onAccessRow:
+                                  (index) => _prefetchQueueRow(
+                                    readPositions[index],
+                                    query,
+                                    snapshot,
+                                  ),
+                              visibleEntries: visibleEntries,
+                              searchQuery: widget.searchQuery,
+                              scrollController: _listController,
+                              scrollbarGutter: _queueScrollbarGutter,
+                              selectedQueueIndex: mediaState.selectedQueueIndex,
+                              selectedTrackId: mediaState.trackId,
+                              isPlaying: mediaState.isPlaying,
+                              selectionMode: _selection.multiSelect,
+                              isSelected: _selection.isSelected,
+                              onReorderVisible: (oldIndex, newIndex) {
+                                _moveVisibleQueueSongItem(
+                                  queueSongIds,
+                                  visibleQueueIndexes,
+                                  oldIndex,
+                                  newIndex,
+                                );
+                              },
+                              onPlayQueueTrack: playQueueTrack,
+                              onTogglePlayPause:
+                                  ref
+                                      .read(mediaControlControllerProvider)
+                                      .onTogglePlayPause,
+                              onToggleQueueSelection: _toggleQueueSelection,
+                              onToggleFavorite: (song) async {
+                                await setSongsFavoriteFromControl(ref, [
+                                  song.id,
+                                ], !song.favorite);
+                              },
+                              onOpenAddToPlaylist: openAddToPlaylist,
+                              onRemoveQueueIndex: removeQueueTrack,
+                              onOpenArtist: (artist) {
+                                context.go(
+                                  '/artists?artist=${Uri.encodeQueryComponent(artist)}',
+                                );
+                              },
+                              onOpenAlbum: (album) {
+                                context.go(
+                                  '/albums?album=${Uri.encodeQueryComponent(album)}',
+                                );
+                              },
+                              onOpenContextMenu: openQueueMenu,
+                            ),
                   ),
                 ],
               ),

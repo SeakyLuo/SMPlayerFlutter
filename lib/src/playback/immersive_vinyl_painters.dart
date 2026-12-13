@@ -169,31 +169,111 @@ class _VinylArmPainter extends CustomPainter {
   final double contact;
   final Animation<double> rotation;
 
+  static const _counterweight = Rect.fromLTWH(-3.6, -11, 7.2, 4.6);
+
+  static const _playAngle = .20;
+  static const _sway = .010;
+  static const _secondHarmonic = .003;
+  static const _hubRadius = 3.65;
+
+  static const _clearance = 1.0;
+  static final _outerRadius = _counterweight.topRight.distance + _clearance;
+  static final _track = _buildCounterweightTrack();
+
+  static Path _buildCounterweightTrack() {
+    // The end walls follow the weight at rest and at its furthest rotation.
+    const travel = _playAngle + _sway + _secondHarmonic;
+    const corner = Radius.circular(1.9);
+    final halfWidth = _counterweight.right + _clearance;
+    final inner = -_counterweight.bottom - _clearance;
+    final tangent = math.asin(
+      (halfWidth - corner.x) / (_outerRadius - corner.x),
+    );
+    final wallTop = -(_outerRadius - corner.x) * math.cos(tangent);
+    Offset rotated(double x, double y) => Offset(
+      x * math.cos(travel) - y * math.sin(travel),
+      x * math.sin(travel) + y * math.cos(travel),
+    );
+    final wallEnd = rotated(halfWidth, -inner - corner.y);
+
+    return Path()
+      ..moveTo(-halfWidth, wallTop)
+      ..arcToPoint(
+        Offset.fromDirection(-math.pi / 2 - tangent, _outerRadius),
+        radius: corner,
+      )
+      ..arcTo(
+        Rect.fromCircle(center: Offset.zero, radius: _outerRadius),
+        -math.pi / 2 - tangent,
+        travel + 2 * tangent,
+        false,
+      )
+      ..arcToPoint(rotated(halfWidth, wallTop), radius: corner)
+      ..lineTo(wallEnd.dx, wallEnd.dy)
+      ..arcToPoint(rotated(halfWidth - corner.x, -inner), radius: corner)
+      ..arcTo(
+        Rect.fromCircle(center: Offset.zero, radius: inner),
+        -math.pi / 2 + travel,
+        -travel,
+        false,
+      )
+      ..lineTo(-halfWidth + corner.x, -inner)
+      ..arcToPoint(Offset(-halfWidth, -inner - corner.y), radius: corner)
+      ..close();
+  }
+
+  void _paintCounterweightTrack(Canvas canvas, Offset pivot) {
+    final track = _track.shift(pivot);
+    final bounds = Rect.fromCircle(center: pivot, radius: _outerRadius);
+    final rim =
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = .36;
+    canvas.drawPath(
+      track.shift(const Offset(0, .14)),
+      rim..color = const Color(0x40ffffff),
+    );
+    canvas.drawPath(track, rim..color = const Color(0x99000000));
+    canvas.drawPath(
+      track,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [
+            Color(0x46000000),
+            Color(0x18000000),
+            Color(0x38000000),
+            Color(0xb0000000),
+          ],
+          stops: [.43, .56, .86, 1],
+        ).createShader(bounds),
+    );
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 100, size.height / 100);
-    const pivot = Offset(90, 10);
+    const pivot = Offset(89, 14);
+    _paintCounterweightTrack(canvas, pivot);
     final shadow =
         Paint()
           ..color = const Color(0x96000000)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2);
-    final mount = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: pivot.translate(0, 2), width: 12, height: 17),
-      const Radius.circular(6),
-    );
-    canvas.drawRRect(
-      mount,
+    canvas.drawCircle(
+      pivot.translate(.78, 1.05),
+      _hubRadius,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0x66000000), Color(0x25000000), Color(0x15ffffff)],
-        ).createShader(mount.outerRect),
+        ..color = const Color(0x78000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .76),
     );
-    canvas.drawCircle(pivot.translate(1, 1.5), 5.1, shadow);
+    canvas.drawCircle(
+      pivot.translate(0, .65),
+      _hubRadius,
+      Paint()..color = const Color(0xff202124),
+    );
     final rest = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: pivot.translate(0, 29), width: 6, height: 3.4),
+      Rect.fromCenter(center: pivot.translate(0, 25), width: 6, height: 3.4),
       const Radius.circular(0.85),
     );
     canvas.drawRRect(rest.shift(const Offset(0.45, 0.8)), shadow);
@@ -216,14 +296,15 @@ class _VinylArmPainter extends CustomPainter {
     canvas.save();
     canvas.translate(pivot.dx, pivot.dy);
     final phase = rotation.value * 2 * math.pi;
-    final sway = 0.010 * math.sin(phase) + 0.003 * math.sin(phase * 2);
-    canvas.rotate(contact * (0.20 + sway));
-    const headshell = Offset(-9, 67);
+    final sway =
+        _sway * math.sin(phase) + _secondHarmonic * math.sin(phase * 2);
+    canvas.rotate(contact * (_playAngle + sway));
+    const headshell = Offset(-8, 63);
     final arm =
         Path()
           ..moveTo(0, -7)
-          ..lineTo(0, 47)
-          ..cubicTo(0, 55, -3, 58, headshell.dx, headshell.dy);
+          ..lineTo(0, 43)
+          ..cubicTo(0, 51, -3, 54, headshell.dx, headshell.dy);
     final metal =
         Paint()
           ..style = PaintingStyle.stroke
@@ -252,7 +333,7 @@ class _VinylArmPainter extends CustomPainter {
         ..color = const Color(0xffedeae5)
         ..strokeWidth = 0.46,
     );
-    const counterweight = Rect.fromLTWH(-3.8, -11, 7.6, 5);
+    const counterweight = _counterweight;
     final weight = RRect.fromRectAndRadius(
       counterweight,
       const Radius.circular(0.55),
@@ -277,17 +358,17 @@ class _VinylArmPainter extends CustomPainter {
           ],
         ).createShader(counterweight),
     );
-    for (final y in [-10.1, -7.0]) {
+    for (final y in [counterweight.top + .8, counterweight.bottom - .9]) {
       canvas.drawLine(
-        Offset(-3.8, y),
-        Offset(3.8, y),
+        Offset(counterweight.left, y),
+        Offset(counterweight.right, y),
         metal
           ..color = const Color(0x80000000)
           ..strokeWidth = 0.22,
       );
       canvas.drawLine(
-        Offset(-3.8, y + 0.22),
-        Offset(3.8, y + 0.22),
+        Offset(counterweight.left, y + 0.22),
+        Offset(counterweight.right, y + 0.22),
         metal
           ..color = const Color(0x6affffff)
           ..strokeWidth = 0.16,
@@ -340,18 +421,21 @@ class _VinylArmPainter extends CustomPainter {
       Paint()..color = const Color(0xff303033),
     );
     canvas.restore();
-    final hub = Rect.fromCircle(center: pivot, radius: 4.8);
-    canvas.drawCircle(pivot, 5.1, Paint()..color = const Color(0xff151517));
+    final hub = Rect.fromCircle(center: pivot, radius: _hubRadius - .22);
     canvas.drawCircle(
       pivot,
-      4.8,
+      _hubRadius,
+      Paint()..color = const Color(0xff151517),
+    );
+    canvas.drawOval(
+      hub,
       Paint()
         ..shader = const SweepGradient(
           colors: [
             Color(0xff414246),
             Color(0xffedeae1),
             Color(0xff5a5b5f),
-            Color(0xff242528),
+            Color(0xff99999b),
             Color(0xffe2ded7),
             Color(0xff414246),
           ],
@@ -359,7 +443,7 @@ class _VinylArmPainter extends CustomPainter {
     );
     canvas.drawCircle(
       pivot,
-      3.7,
+      _hubRadius * .72,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
@@ -367,13 +451,13 @@ class _VinylArmPainter extends CustomPainter {
           colors: [Color(0xff707074), Color(0xff151518), Color(0xff37383c)],
         ).createShader(hub),
     );
-    canvas.drawCircle(pivot, 1.25, Paint()..color = const Color(0xffaaa9a5));
+    canvas.drawCircle(pivot, .98, Paint()..color = const Color(0xffaaa9a5));
     canvas.drawLine(
-      pivot.translate(-.68, .34),
-      pivot.translate(.68, -.34),
+      pivot.translate(-.54, .27),
+      pivot.translate(.54, -.27),
       Paint()
         ..color = const Color(0xff39393c)
-        ..strokeWidth = .32,
+        ..strokeWidth = .25,
     );
     canvas.restore();
   }

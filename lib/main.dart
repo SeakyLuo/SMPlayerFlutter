@@ -85,6 +85,7 @@ class _SmPlayerBootstrapState extends State<SmPlayerBootstrap> {
     final settingsSnapshot = await repository.initializeSettingsSnapshot();
     final settingsController = SettingsController(settingsSnapshot, repository);
     final settings = settingsController.snapshot;
+    setSmPlayerGlobalSettingsSnapshot(settings);
     if (Platform.isWindows) {
       await showNativeSplash(nightMode: isAppNightMode(settings));
     }
@@ -366,8 +367,8 @@ Future<void> _initializeDesktopWindow(SettingsSnapshot settings) async {
   await Future.wait([
     windowManager.setTitleBarStyle(TitleBarStyle.hidden),
     windowManager.setPreventClose(true),
-    _restoreMainWindowState(settings),
   ]);
+  await _restoreMainWindowState(settings);
 }
 
 Future<void> _restoreMainWindowState(SettingsSnapshot settings) async {
@@ -377,6 +378,8 @@ Future<void> _restoreMainWindowState(SettingsSnapshot settings) async {
     savedBounds,
     await _mainWindowWorkAreas(),
   );
+  // AppKit restores the full-screen Space independently of the saved desktop frame.
+  if (Platform.isMacOS && await windowManager.isFullScreen()) return;
   await windowManager.setBounds(bounds);
   await ensureMainWindowVisibleWithPlatformCoordinates();
   if (settings.mainWindowMaximized) {

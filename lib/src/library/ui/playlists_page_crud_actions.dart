@@ -1,48 +1,56 @@
 part of 'playlists_page.dart';
 
 extension _PlaylistsPageCrudActions on _PlaylistsPageState {
-  Future<void> _createPlaylist(
-    BuildContext context,
-    SmPlayerI18n i18n,
-    LibraryContentData snapshot, [
-    List<int> songIds = const [],
-  ]) async {
+  Future<void> _createPlaylist() async {
+    final i18n = context.smPlayerI18n;
+    final dataSource = ref.read(selectedLibraryDataSourceProvider);
     try {
-      if (!canCreateSourcePlaylist()) {
+      if (!dataSource.canWrite) {
         throw const MusicShareException('share.readOnlyPermission');
       }
+      final page = ref.read(
+        browsingLibraryPageProvider(
+          const LibraryDataQuery(LibraryQueryKind.playlists),
+        ),
+      );
+      final playlists =
+          applyLibraryPlaylistOverridesToPlaylists(
+            page.valueOrNull?.playlists ??
+                ref.read(currentLibraryPlaylistsProvider),
+            ref.read(libraryPlaylistOverridesProvider),
+            ref.read(libraryDeletedPlaylistIdsProvider),
+          ).where((playlist) => playlist.source == dataSource.source).toList();
       final name = await _requestPlaylistName(
         context: context,
         i18n: i18n,
         title: i18n.t('playlists.createNew'),
-        defaultName: getNextPlaylistName(
-          i18n.t('common.playlist'),
-          snapshot.playlists,
-        ),
+        defaultName: getNextPlaylistName(i18n.t('common.playlist'), playlists),
         confirmText: i18n.t('playlists.create'),
-        playlists: snapshot.playlists,
+        playlists: playlists,
         currentName: '',
       );
       if (name == null) {
         return;
       }
 
-      if (!context.mounted) return;
-      final source = LibrarySource.fromDevice(
-        activeMusicShareAccess!.selectedSource,
-      );
-      final repository = ref.read(libraryRepositoryProvider);
-      final playlist = await repository.createPlaylist(name, songIds, source);
+      if (!mounted) return;
+      final playlist = await dataSource.createPlaylist(name, const []);
+      if (!mounted) return;
       _addLocalPlaylist(playlist);
-      if (context.mounted) {
-        showPlaylistCreatedNotification(
+      showPlaylistCreatedNotification(
+        context: context,
+        i18n: i18n,
+        playlist: playlist,
+      );
+    } on PlaylistNameConflict {
+      if (mounted) {
+        showAppNotification(
           context: context,
-          i18n: i18n,
-          playlist: playlist,
+          message: i18n.t('playlists.nameUsed'),
         );
       }
     } catch (error) {
-      if (context.mounted) {
+      if (mounted) {
         showAppNotification(
           context: context,
           message: context.smPlayerI18n.t(
@@ -253,6 +261,21 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
       context,
       position: position,
       items: [
+        if (mobileControls(context) && playlist.songIds.isNotEmpty)
+          MenuFlyoutItem(
+            key: 'play-playlist',
+            text: i18n.t('context.play'),
+            icon: FluentIcons.play_20_regular,
+            onPressed: () {
+              unawaited(recordRecentPlaylistPlayback(ref, playlist.id));
+              _playTrack(
+                snapshot,
+                i18n,
+                playlist.songIds.first,
+                playlist.songIds,
+              );
+            },
+          ),
         MenuFlyoutItem(
           key: 'rename-playlist',
           disabled: !canEditPlaylist(playlist),

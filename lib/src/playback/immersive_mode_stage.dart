@@ -194,19 +194,27 @@ class _WideImmersiveModeStage extends StatelessWidget {
         final pageHeight = MediaQuery.sizeOf(context).height;
         final midCompact = pageWidth <= 1100;
         final gap = midCompact ? 32.0 : clampDouble(pageWidth * 0.05, 40, 72);
-        final availableColumnWidth = (constraints.maxWidth - 48 - gap) / 2;
+        final columnWidth = (constraints.maxWidth - 48 - gap) / 2;
+        final contentHeight = constraints.maxHeight - 8;
+        if (contentHeight <= 0 || columnWidth <= 0) {
+          return const SizedBox.shrink();
+        }
         final artworkSize = min(
-          immersiveModeWideArtworkSize,
-          availableColumnWidth,
+          columnWidth,
+          min(
+            max(immersiveModeWideArtworkBaseSize, columnWidth * 0.76),
+            contentHeight * 0.68,
+          ),
         );
         final stageHeight = artworkSize + 132;
         final contentPadding = immersiveModeContentPadding(pageWidth);
-        final lyricStageHeight = min(stageHeight, constraints.maxHeight - 8);
-        final lyricAnchorOffset = lyricStageHeight / 2;
         final lyricsVerticalCorrection =
             (contentPadding.bottom + 8 - contentPadding.top) / 2;
-        final rowWidth = constraints.maxWidth - 48;
-        final columnWidth = (rowWidth - gap) / 2;
+        final lyricStageHeight = max(
+          0.0,
+          contentHeight - 2 * lyricsVerticalCorrection.abs(),
+        );
+        final lyricAnchorOffset = lyricStageHeight / 2;
         final stageTop =
             contentPadding.top +
             max(0.0, (constraints.maxHeight - stageHeight) / 2) -
@@ -231,38 +239,29 @@ class _WideImmersiveModeStage extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Transform.translate(
                     offset: const Offset(0, -10),
-                    child: SizedBox(
-                      height: stageHeight,
-                      child: OverflowBox(
-                        maxHeight: double.infinity,
-                        alignment: Alignment.center,
-                        child: Center(
-                          child: _ImmersiveEntranceMotion(
-                            motionKey: const ValueKey(
-                              'ImmersiveMode.SongInfoEntrance',
-                            ),
-                            animation: entranceAnimation,
-                            startOffset: songInfoStartOffset,
-                            startScale: 72 / artworkSize,
-                            startOpacity: 1,
-                            child: SizedBox(
-                              width: artworkSize,
-                              child: ImmersiveModeSongInfo(
-                                key: songInfoKey,
-                                onRecordSwipe: onRecordSwipe,
-                                song: song,
-                                onOpenArtist: onOpenArtist,
-                                onOpenAlbum: onOpenAlbum,
-                                onOpenArtwork: onOpenArtwork,
-                                artworkPath: artworkPath,
-                                coverColor: coverColor,
-                                artworkSize: artworkSize,
-                                vinyl: true,
-                                playing: mediaControlState.isPlaying,
-                                compact: false,
-                              ),
-                            ),
-                          ),
+                    child: _ImmersiveEntranceMotion(
+                      motionKey: const ValueKey(
+                        'ImmersiveMode.SongInfoEntrance',
+                      ),
+                      animation: entranceAnimation,
+                      startOffset: songInfoStartOffset,
+                      startScale: 72 / artworkSize,
+                      startOpacity: 1,
+                      child: SizedBox(
+                        width: artworkSize,
+                        child: ImmersiveModeSongInfo(
+                          key: songInfoKey,
+                          onRecordSwipe: onRecordSwipe,
+                          song: song,
+                          onOpenArtist: onOpenArtist,
+                          onOpenAlbum: onOpenAlbum,
+                          onOpenArtwork: onOpenArtwork,
+                          artworkPath: artworkPath,
+                          coverColor: coverColor,
+                          artworkSize: artworkSize,
+                          vinyl: true,
+                          playing: mediaControlState.isPlaying,
+                          compact: false,
                         ),
                       ),
                     ),

@@ -113,6 +113,7 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
             query.directWindows.length == 1) {
           quickJump = _readDirectoryQuickJump(db, query);
         }
+        final isQueue = query.kind == LibraryQueryKind.queue;
         final songs =
             query.directWindows.isNotEmpty
                 ? directoryRows.values.expand((rows) => rows.values).toList()
@@ -151,15 +152,23 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
                   substringSearch: query.substringSearch,
                   unknownArtist: query.unknownArtist,
                   unknownAlbum: query.unknownAlbum,
-                  onCount: (count) => totalSongs = count,
-                  onDuration: (duration) => totalDuration = duration,
+                  onCount: isQueue ? null : (count) => totalSongs = count,
+                  onDuration:
+                      isQueue ? null : (duration) => totalDuration = duration,
                   anchorSongId: query.anchorSongId,
-                  onPagePosition: (offset, anchor) {
-                    pageOffset = offset;
-                    anchorIndex = anchor;
-                  },
+                  // Queue IDs have already been sliced at query.offset.
+                  // The local lookup starts at zero within that slice.
+                  onPagePosition:
+                      isQueue
+                          ? null
+                          : (offset, anchor) {
+                            pageOffset = offset;
+                            anchorIndex = anchor;
+                          },
                   onQuickJump:
-                      query.limit != null ? (value) => quickJump = value : null,
+                      !isQueue && query.limit != null
+                          ? (value) => quickJump = value
+                          : null,
                 );
         final songsById = {for (final song in songs) song.id: song};
         final rows =

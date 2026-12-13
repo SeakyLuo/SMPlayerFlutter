@@ -389,6 +389,12 @@ class _MainNavigationPlaylistItemButtonState
                 _focusNode.requestFocus();
                 widget.onPressed();
               },
+              onLongPress:
+                  mobileControls(context)
+                      ? () => unawaited(
+                        _showPlaylistMenu(context, touchMenuAnchor(context)),
+                      )
+                      : null,
               onSecondaryTapDown: (details) {
                 _focusNode.requestFocus();
                 unawaited(_showPlaylistMenu(context, details.globalPosition));
@@ -433,59 +439,61 @@ class _MainNavigationPlaylistItemButtonState
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 30,
-                        child: Opacity(
-                          opacity: showRandomPlay ? 1 : 0,
-                          child: Tooltip(
-                            message: widget.randomPlayLabel,
-                            child: Center(
-                              child: MouseRegion(
-                                cursor:
-                                    randomPlayEnabled
-                                        ? SystemMouseCursors.click
-                                        : SystemMouseCursors.basic,
-                                onEnter: (_) {
-                                  setState(() {
-                                    _randomHovered = true;
-                                  });
-                                },
-                                onExit: (_) {
-                                  setState(() {
-                                    _randomHovered = false;
-                                  });
-                                },
-                                child: Focus(
-                                  onFocusChange: (focused) {
+                      if (!mobileControls(context)) ...[
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 30,
+                          child: Opacity(
+                            opacity: showRandomPlay ? 1 : 0,
+                            child: Tooltip(
+                              message: widget.randomPlayLabel,
+                              child: Center(
+                                child: MouseRegion(
+                                  cursor:
+                                      randomPlayEnabled
+                                          ? SystemMouseCursors.click
+                                          : SystemMouseCursors.basic,
+                                  onEnter: (_) {
                                     setState(() {
-                                      _randomFocused = focused;
+                                      _randomHovered = true;
                                     });
                                   },
-                                  child: Semantics(
-                                    button: true,
-                                    enabled: randomPlayEnabled,
-                                    label: widget.randomPlayLabel,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap:
-                                          randomPlayEnabled
-                                              ? widget.onRandomPlay
-                                              : null,
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color:
-                                              randomHighlighted
-                                                  ? colors.clearButtonHover
-                                                  : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(
-                                            16,
+                                  onExit: (_) {
+                                    setState(() {
+                                      _randomHovered = false;
+                                    });
+                                  },
+                                  child: Focus(
+                                    onFocusChange: (focused) {
+                                      setState(() {
+                                        _randomFocused = focused;
+                                      });
+                                    },
+                                    child: Semantics(
+                                      button: true,
+                                      enabled: randomPlayEnabled,
+                                      label: widget.randomPlayLabel,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap:
+                                            randomPlayEnabled
+                                                ? widget.onRandomPlay
+                                                : null,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color:
+                                                randomHighlighted
+                                                    ? colors.clearButtonHover
+                                                    : Colors.transparent,
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
                                           ),
-                                        ),
-                                        child: SizedBox.square(
-                                          dimension: 32,
-                                          child: ShuffleIcon(
-                                            color: colors.clearForeground,
+                                          child: SizedBox.square(
+                                            dimension: 32,
+                                            child: ShuffleIcon(
+                                              color: colors.clearForeground,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -496,7 +504,7 @@ class _MainNavigationPlaylistItemButtonState
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -505,6 +513,7 @@ class _MainNavigationPlaylistItemButtonState
           ),
         );
 
+        if (mobileControls(context)) return child;
         return Draggable<int>(
           data: widget.playlist.id,
           feedback: Material(
@@ -581,6 +590,15 @@ class _MainNavigationPlaylistItemButtonState
         context,
         position: position,
         items: [
+          if (mobileControls(context) &&
+              widget.onRandomPlay != null &&
+              widget.playlist.songCount > 0)
+            MenuFlyoutItem(
+              key: 'random-playlist',
+              text: widget.randomPlayLabel,
+              icon: FluentIcons.arrow_shuffle_20_regular,
+              onPressed: widget.onRandomPlay!,
+            ),
           MenuFlyoutItem(
             key: 'rename-playlist',
             disabled:

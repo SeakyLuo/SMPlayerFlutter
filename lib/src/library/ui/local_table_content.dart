@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import '../../remote/music_share_models.dart';
 import '../../remote/music_share_access.dart';
 import 'dart:async';
@@ -116,7 +117,7 @@ class LocalTableContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isCompactLayout) {
+    if (isCompactLayout || mobileControls(context)) {
       return LocalCompactTableContent(
         scrollController: scrollController,
         childFolders: childFolders,
@@ -424,6 +425,7 @@ class LocalTableContent extends StatelessWidget {
                 ),
               );
               return Draggable<LocalItemsDragPayload>(
+                maxSimultaneousDrags: mobileControls(context) ? 0 : null,
                 data: _folderDragPayload(folder),
                 feedback: Material(
                   color: Colors.transparent,
@@ -454,6 +456,7 @@ class LocalTableContent extends StatelessWidget {
       children: [
         TableCell(
           child: Draggable<LocalItemsDragPayload>(
+            maxSimultaneousDrags: mobileControls(context) ? 0 : null,
             data: _songDragPayload(song),
             feedback: Material(
               color: Colors.transparent,

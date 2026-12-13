@@ -14,6 +14,30 @@ List<int>? _queueReadPositions(List<int> liveIds, List<int> readIds) {
   return positions;
 }
 
+(List<int>, List<int>, List<int>, List<int>) _queueViewRows(
+  List<int> liveIds,
+  List<int> readIds,
+  List<int>? positions,
+  List<int>? searchResults,
+) {
+  if (searchResults == null) {
+    final indexes = List<int>.generate(
+      liveIds.length,
+      (i) => i,
+      growable: false,
+    );
+    return (indexes, liveIds, readIds, positions ?? indexes);
+  }
+  final matchingIds = searchResults.toSet();
+  final indexes = [
+    for (var i = 0; i < liveIds.length; i++)
+      if (matchingIds.contains(liveIds[i])) i,
+  ];
+  final visible = [for (final i in indexes) liveIds[i]];
+  final filtered = readIds.where(matchingIds.contains).toList();
+  return (indexes, visible, filtered, _queueReadPositions(visible, filtered)!);
+}
+
 extension _NowPlayingQueuePaging on _NowPlayingPageState {
   LibraryContentData _applyQueueSongOverrides(LibraryContentData snapshot) {
     final songOverrides = ref.watch(librarySongOverridesProvider);
@@ -30,6 +54,37 @@ extension _NowPlayingQueuePaging on _NowPlayingPageState {
         for (final (index, row) in rows.indexed) row.key: songs[index],
       },
     );
+  }
+
+  ValueChanged<int> _galleryWindowLoader(
+    LibraryDataQuery query,
+    List<int> positions,
+  ) {
+    final pages = ref.read(libraryPagedQueryProvider(query).notifier);
+    final size = query.limit!;
+    return (index) {
+      final center = positions[index];
+      var target = center;
+      if (pages.hasWindow(center)) {
+        final left =
+            positions[(index - libraryWindowPrefetchRows).clamp(0, index)];
+        final right =
+            positions[(index + libraryWindowPrefetchRows).clamp(
+              index,
+              positions.length - 1,
+            )];
+        if (!pages.hasWindow(left)) {
+          target = left;
+        } else if (!pages.hasWindow(right)) {
+          target = right;
+        } else {
+          return;
+        }
+      }
+      _attemptedWindows.clear();
+      // Use the page start so a speculative load cannot prefetch a fourth page.
+      unawaited(pages.loadWindow(target ~/ size * size));
+    };
   }
 
   void _prefetchQueueRow(

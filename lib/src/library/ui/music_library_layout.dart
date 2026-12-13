@@ -1,5 +1,11 @@
 part of 'music_library_page.dart';
 
+const _minimumSongIndexCount = 6;
+
+bool _songIndexVisible(LibraryContentData snapshot) =>
+    snapshot.totalSongCount >= _minimumSongIndexCount &&
+    snapshot.quickJumpOffsets.isNotEmpty;
+
 extension _MusicLibraryLayout on _MusicLibraryPageState {
   Widget _buildLibraryPage(BuildContext context) {
     if (!TickerMode.valuesOf(context).enabled) return const SizedBox.shrink();
@@ -34,13 +40,18 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
     listenLibraryPageFailure(ref, _pageQuery);
     final snapshotValue = ref.watch(browsingLibraryPageProvider(_pageQuery));
 
-    Widget withoutSongs(Widget child) {
+    Widget withoutSongs(Widget child, {bool showQuickJump = false}) {
       _syncAppBarPortal(
         showPortal: true,
         routePath: '/songs',
         title: i18n.t('library.allSongs'),
         showActions: false,
+        showQuickJump: showQuickJump,
         quickJumpActive: false,
+        quickJumpLabel:
+            libraryIndex != LibraryIndex.standard
+                ? i18n.t('quickJump.index')
+                : null,
         multiSelect: false,
         multiSelectLabel: i18n.t('albums.multiSelect'),
         exitMultiSelectTooltip: i18n.t('common.exitMultiSelectTooltip'),
@@ -51,15 +62,29 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
     return snapshotValue.when(
       skipLoadingOnReload: true,
       skipError: true,
-      loading:
-          () => withoutSongs(
-            _MusicLibraryLoadingState(
-              i18n: i18n,
-              columnWidths: _columnWidths,
-              sortCriterion: _sortCriterion,
-              sortDirection: _sortDirection,
-            ),
+      loading: () {
+        final previous = snapshotValue.valueOrNull;
+        final localUnfiltered =
+            widget.searchQuery.isEmpty &&
+            ref.watch(selectedLibraryDataSourceProvider).source.deviceId ==
+                'local';
+        final showQuickJump =
+            previous != null
+                ? _songIndexVisible(previous)
+                : localUnfiltered &&
+                    (ref.watch(librarySongCountProvider).valueOrNull ?? 0) >=
+                        _minimumSongIndexCount;
+        return withoutSongs(
+          _MusicLibraryLoadingState(
+            i18n: i18n,
+            columnWidths: _columnWidths,
+            sortCriterion: _sortCriterion,
+            sortDirection: _sortDirection,
+            showQuickJump: showQuickJump,
           ),
+          showQuickJump: showQuickJump,
+        );
+      },
       error:
           (_, _) => withoutSongs(LibraryLoadFailure.forQuery(ref, _pageQuery)),
       data: (snapshot) {
@@ -164,6 +189,7 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
           ),
         );
         final quickJumpMap = snapshot.quickJumpOffsets;
+        final showQuickJump = _songIndexVisible(snapshot);
 
         return SmPlayerI18nScope(
           i18n: i18n,
@@ -173,7 +199,9 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
               final useWorkspaceAppBar = WorkspaceNavigationAppBarScope.of(
                 context,
               );
-              final compact = constraints.maxWidth < 720 && useWorkspaceAppBar;
+              final compact =
+                  mobileControls(context) ||
+                  (constraints.maxWidth < 720 && useWorkspaceAppBar);
               _compactLayout = compact;
               _syncAppBarPortal(
                 showPortal: true,
@@ -184,6 +212,7 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
                           'count': snapshot.totalSongCount,
                         })
                         : i18n.t('library.allSongs'),
+                showQuickJump: showQuickJump,
                 quickJumpActive: _quickJumpPanelOpen,
                 quickJumpLabel:
                     libraryIndex != LibraryIndex.standard
@@ -193,7 +222,7 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
                 multiSelectLabel: i18n.t('albums.multiSelect'),
                 exitMultiSelectTooltip: i18n.t('common.exitMultiSelectTooltip'),
               );
-              if (!compact && _quickJumpPanelOpen) {
+              if ((!compact || !showQuickJump) && _quickJumpPanelOpen) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) {
                     _updateLibraryState(() {
@@ -280,7 +309,10 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
                                             : const EdgeInsets.all(10),
                                     child: Row(
                                       children: [
-                                        if (!compact)
+                                        if (showQuickJump &&
+                                            (!compact ||
+                                                (mobileControls(context) &&
+                                                    !useWorkspaceAppBar)))
                                           _QuickJumpRail(
                                             activeKey: activeQuickJumpKey,
                                             keys: quickJumpKeys,
@@ -501,7 +533,7 @@ extension _MusicLibraryLayout on _MusicLibraryPageState {
                       ),
                     ),
                   ),
-                  if (compact)
+                  if (compact && showQuickJump)
                     LibraryQuickJumpPanel(
                       keyPrefix: 'MusicLibrary',
                       visible: _quickJumpPanelOpen,

@@ -87,7 +87,8 @@ class _ArtistSplitGroupState extends State<_ArtistSplitGroup> {
             for (final item in widget.items)
               _ArtistSplitTile(
                 item: item,
-                selected: !widget.disabled &&
+                selected:
+                    !widget.disabled &&
                     widget.selectedSongIds.contains(item.songId),
                 disabled: widget.disabled,
                 editing: _editingSongId == item.songId,
@@ -333,7 +334,10 @@ class _ArtistSplitTileState extends State<_ArtistSplitTile> {
                 if (!widget.disabled) ...[
                   const SizedBox(width: 12),
                   AnimatedOpacity(
-                    opacity: _hovered || widget.editing ? 1 : 0,
+                    opacity:
+                        mobileControls(context) || _hovered || widget.editing
+                            ? 1
+                            : 0,
                     duration: const Duration(milliseconds: 140),
                     curve: Curves.easeOut,
                     child:

@@ -1,6 +1,7 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'collection_grid_columns.dart';
 import 'library_scope_access.dart';
-import '../data/library_source.dart';
+import '../data/library_playlist_service.dart' show PlaylistNameConflict;
 import 'library_load_failure.dart';
 import 'package:smplayer_flutter/src/remote/music_source_selector.dart';
 import 'package:smplayer_flutter/src/remote/music_share_models.dart';
@@ -148,10 +149,9 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
     required SmPlayerI18n i18n,
     required List<String> searchSuggestions,
     required List<SearchHistoryEntry> searchHistoryEntries,
-    required VoidCallback? onCreatePlaylist,
   }) {
     final signature =
-        '$showPortal:$routePath:$title:$_appBarSearchOpen:$_searchDraft:$_searchQuery:$_searchFocused:${searchSuggestions.length}:${searchHistoryEntries.length}:${onCreatePlaylist != null}';
+        '$showPortal:$routePath:$title:$_appBarSearchOpen:$_searchDraft:$_searchQuery:$_searchFocused:${searchSuggestions.length}:${searchHistoryEntries.length}';
     if (_appBarPortalSignature == signature) {
       return;
     }
@@ -206,7 +206,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
           onSelectSearchSuggestion: _selectSearchQuery,
           onRemoveRecentSearch: _removeRecentSearch,
           onClearRecentSearches: _clearRecentSearches,
-          onCreatePlaylist: onCreatePlaylist,
+          onCreatePlaylist: _createPlaylist,
         ),
         replacesTitle: _appBarSearchOpen,
       );

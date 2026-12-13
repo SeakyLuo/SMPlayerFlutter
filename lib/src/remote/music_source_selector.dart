@@ -33,12 +33,13 @@ Future<void> runMusicShareAction(
 MenuFlyoutItem? buildMusicSourceMenuItem(
   BuildContext context, {
   Future<void> Function(String source)? onSelectSource,
+  bool alwaysShow = false,
 }) {
   final share = ProviderScope.containerOf(
     context,
     listen: false,
   ).read(musicShareProvider);
-  if (share.peers.isEmpty && !share.sharing) return null;
+  if (!alwaysShow && share.peers.isEmpty && !share.sharing) return null;
   final i18n = context.smPlayerI18n;
   final peer =
       share.peers.where((peer) => peer.id == share.selectedSource).firstOrNull;

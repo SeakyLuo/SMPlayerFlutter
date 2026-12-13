@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:smplayer_flutter/src/app/app_interaction_colors.dart';
@@ -219,7 +220,7 @@ class _RecentSearchRowState extends State<_RecentSearchRow> {
                   ),
                   if (!widget.multiSelect)
                     SizedBox(
-                      width: 42,
+                      width: mobileControls(context) ? 44 : 42,
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Tooltip(
@@ -248,7 +249,7 @@ class _RecentSearchRowState extends State<_RecentSearchRow> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: SizedBox.square(
-                                  dimension: 32,
+                                  dimension: mobileControls(context) ? 44 : 32,
                                   child: Icon(
                                     FluentIcons.dismiss_16_regular,
                                     size: 15,

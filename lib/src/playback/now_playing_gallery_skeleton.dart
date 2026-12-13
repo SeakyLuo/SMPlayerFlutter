@@ -42,7 +42,7 @@ class NowPlayingGallerySkeleton extends StatelessWidget {
                                   direction *
                                       (size / 2 +
                                           sideWidth * (0.75 + i * 1.25)),
-                                  0,
+                                  -size * 0.06,
                                 ),
                                 child: SmPlayerSkeletonBlock(
                                   width: sideWidth,
@@ -52,10 +52,13 @@ class NowPlayingGallerySkeleton extends StatelessWidget {
                               ),
                             ),
                         Center(
-                          child: SmPlayerSkeletonBlock(
-                            width: size,
-                            height: size,
-                            radius: 3,
+                          child: Transform.translate(
+                            offset: Offset(0, -size * 0.06),
+                            child: SmPlayerSkeletonBlock(
+                              width: size,
+                              height: size,
+                              radius: 3,
+                            ),
                           ),
                         ),
                       ],
@@ -74,6 +77,11 @@ class NowPlayingGallerySkeleton extends StatelessWidget {
                       SmPlayerSkeletonBlock(
                         width: math.min(84.0, size * 0.48),
                         height: captionSpace * 0.17,
+                      ),
+                      SizedBox(height: captionSpace * 0.06),
+                      SmPlayerSkeletonBlock(
+                        width: math.min(32.0, size * 0.18),
+                        height: captionSpace * 0.13,
                       ),
                     ],
                   ),

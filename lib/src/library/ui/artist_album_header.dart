@@ -25,13 +25,21 @@ class _ArtistAlbumHeader extends StatelessWidget {
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
             : const EdgeInsets.symmetric(horizontal: 18, vertical: 16);
     final headerGap = compact ? 14.0 : 16.0;
+    final touch = mobileControls(context);
     final expandedActionWidth =
-        compact
+        touch
+            ? (compact ? 92.0 : 94.0)
+            : compact
             ? 72.0
             : responsive
             ? 36.0
             : 84.0;
-    final actionButtonSize = compact ? 32.0 : 38.0;
+    final actionButtonSize =
+        touch
+            ? 44.0
+            : compact
+            ? 32.0
+            : 38.0;
     final actionIconSize = compact ? 14.0 : 20.0;
     final shuffleIconSize = compact ? 13.0 : 18.0;
     return ConstrainedBox(
@@ -95,7 +103,7 @@ class _ArtistAlbumHeader extends StatelessWidget {
                   height: actionButtonSize,
                   child: OverflowBox(
                     minWidth: 0,
-                    maxWidth: 84,
+                    maxWidth: touch ? expandedActionWidth : 84,
                     alignment: Alignment.centerRight,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

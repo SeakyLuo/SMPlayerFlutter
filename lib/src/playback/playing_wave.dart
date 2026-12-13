@@ -88,9 +88,14 @@ class SmPlayerPlayingWaveGlass extends StatelessWidget {
               colorFilter: smPlayerPlayingWaveSaturate150,
               child: SizedBox.square(
                 dimension: dimension,
-                child: SmPlayerPlayingWaveBars(
-                  playing: playing,
-                  keyPrefix: keyPrefix,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SmPlayerPlayingWaveBars(
+                      playing: playing,
+                      keyPrefix: keyPrefix,
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -13,6 +13,7 @@ import 'package:smplayer_flutter/src/library/ui/song_display_helpers.dart'
     as song_display;
 import 'package:smplayer_flutter/src/playback/immersive_mode_theme.dart';
 import 'immersive_vinyl_turntable.dart';
+import 'song_metadata_link_style.dart';
 
 class ImmersiveModeSongInfo extends ConsumerWidget {
   const ImmersiveModeSongInfo({
@@ -126,6 +127,7 @@ class ImmersiveModeSongInfo extends ConsumerWidget {
         ),
         SizedBox(height: compact ? 7 : 8),
         _metadataLabel(
+          context,
           song == null
               ? i18n.t('common.artistUnknown')
               : song_display.displayArtists(song!, i18n),
@@ -135,6 +137,7 @@ class ImmersiveModeSongInfo extends ConsumerWidget {
         ),
         SizedBox(height: compact ? 7 : 8),
         _metadataLabel(
+          context,
           song == null
               ? i18n.t('common.albumUnknown')
               : song_display.displayAlbum(song!, i18n),
@@ -147,6 +150,7 @@ class ImmersiveModeSongInfo extends ConsumerWidget {
   }
 
   Widget _metadataLabel(
+    BuildContext context,
     String label, {
     required Color color,
     required int maxLines,
@@ -172,25 +176,12 @@ class ImmersiveModeSongInfo extends ConsumerWidget {
 
     return TextButton(
       onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: color,
-        padding: EdgeInsets.zero,
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.standard,
+      style: songMetadataLinkStyle(
+        context,
+        color: color,
+        textStyle: style,
         alignment: AlignmentDirectional.centerStart,
-      ).copyWith(
-        textStyle: WidgetStateProperty.resolveWith(
-          (states) => style.copyWith(
-            decoration:
-                states.contains(WidgetState.hovered) ||
-                        states.contains(WidgetState.focused)
-                    ? TextDecoration.underline
-                    : TextDecoration.none,
-            decorationColor: color,
-          ),
-        ),
-      ),
+      ).copyWith(visualDensity: VisualDensity.standard),
       child: text,
     );
   }

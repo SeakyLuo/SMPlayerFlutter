@@ -71,6 +71,8 @@ new = """    for (final arch in archList) {
       }
     }
 """
+if "for (final arch in archList)" in text:
+    raise SystemExit(0)
 if text.count(old) != 1:
     raise SystemExit('Flutter 架构校验代码发生变化，请检查后再打包。')
 path.write_text(text.replace(old, new))

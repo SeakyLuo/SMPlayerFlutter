@@ -1,4 +1,6 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'collection_card_grid.dart';
+import 'collection_grid_columns.dart';
 import 'album_cover_hero.dart' show albumDetailLocation;
 import 'library_scope_access.dart';
 import '../../playback/source_group_play.dart';
@@ -477,8 +479,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final unknownAlbumGroups = <String>[];
     for (final section in sections) {
       for (final card in section.cards) {
-        if (!_selection.isSelected(getSearchResultCardKey(section.type, card)))
+        if (!_selection.isSelected(
+          getSearchResultCardKey(section.type, card),
+        )) {
           continue;
+        }
         final scope = card.scope;
         if (scope == null) {
           ids.addAll(card.songIds);
@@ -498,7 +503,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       }
     }
     // Resolve each selected aggregation dimension with one set query.
-    if (artists.isNotEmpty)
+    if (artists.isNotEmpty) {
       ids.addAll(
         watchLibraryScopeIds(
               ref,
@@ -511,7 +516,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ).valueOrNull ??
             const [],
       );
-    if (albums.isNotEmpty || unknownAlbumGroups.isNotEmpty)
+    }
+    if (albums.isNotEmpty || unknownAlbumGroups.isNotEmpty) {
       ids.addAll(
         watchLibraryScopeIds(
               ref,
@@ -525,7 +531,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ).valueOrNull ??
             const [],
       );
-    if (folders.isNotEmpty)
+    }
+    if (folders.isNotEmpty) {
       ids.addAll(
         watchLibraryScopeIds(
               ref,
@@ -537,6 +544,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ).valueOrNull ??
             const [],
       );
+    }
     return ids.toList();
   }
 

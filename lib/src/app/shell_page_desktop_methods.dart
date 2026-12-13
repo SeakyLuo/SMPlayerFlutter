@@ -19,6 +19,7 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
       );
     }
 
+    if (Platform.isMacOS) _macMenus.sync(i18n, mediaControlState);
     final trayState = DesktopTrayState(
       appTitle: i18n.t('app.shell'),
       isPlaying: mediaControlState.isPlaying,
@@ -359,7 +360,15 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
       case DesktopFeatureCommand.resetDesktopLyricsOffset:
         _resetCurrentDesktopLyricsOffset();
       case DesktopFeatureCommand.openSettings:
-        _navigateTo('/settings');
+      case DesktopFeatureCommand.openNowPlaying:
+        if (_isMiniMode) _exitMiniMode();
+        if (_isImmersiveModeOverlayVisible) _exitImmersiveMode();
+        _navigateTo(
+          action.command == DesktopFeatureCommand.openSettings
+              ? '/settings'
+              : '/now-playing',
+        );
+        unawaited(_desktopFeatureService.showWindow());
       case DesktopFeatureCommand.quit:
         _requestDesktopQuit();
       case DesktopFeatureCommand.playRecentSong:

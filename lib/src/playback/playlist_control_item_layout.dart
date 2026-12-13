@@ -14,7 +14,8 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
       constraints.maxWidth,
     );
     final hoverActionsVisible = _hoverActive;
-    final showActionSlot = !widget.selectionMode;
+    final mobile = mobileControls(context);
+    final showActionSlot = !mobile && !widget.selectionMode;
     final multiSelectSelected = widget.selectionMode && widget.selected;
     final transparentHover = colors.hover.withValues(alpha: 0);
     final rowHovered = _hoverActive;
@@ -43,6 +44,15 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
       highlightColor: Colors.transparent,
       splashColor: Colors.transparent,
       onTap: available || widget.selectionMode ? _activateRow : null,
+      onLongPress:
+          mobile && widget.longPressMenuEnabled && !widget.selectionMode
+              ? () => unawaited(
+                _openPinnedMenu(
+                  _PlaylistControlMenuPin.contextMenu,
+                  () => widget.onOpenContextMenu(touchMenuAnchor(context)),
+                ),
+              )
+              : null,
       onSecondaryTapDown: (details) {
         unawaited(
           _openPinnedMenu(
@@ -199,15 +209,24 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
                         song: widget.song,
                         searchQuery: widget.searchQuery,
                         current: widget.current,
-                        showAlbum: widget.showAlbum && compact,
+                        showAlbum:
+                            widget.showAlbum &&
+                            compact &&
+                            (!mobile || widget.song.album.trim().isNotEmpty),
                         compactVariant: compactVariant,
-                        onSeeAlbum: widget.onSeeAlbum,
-                        onSeeArtist: widget.onSeeArtist,
+                        onSeeAlbum:
+                            mobile && widget.selectionMode
+                                ? null
+                                : widget.onSeeAlbum,
+                        onSeeArtist:
+                            mobile && widget.selectionMode
+                                ? null
+                                : widget.onSeeArtist,
                         colors: colors,
                       ),
                     ),
                   ),
-                  if (!compact) ...[
+                  if (!compact && !mobile) ...[
                     const SizedBox(width: 14),
                     ConstrainedBox(
                       constraints: const BoxConstraints(minWidth: 170),
@@ -232,11 +251,20 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
                                 ? colors.currentMuted
                                 : colors.textMuted,
                         hoverColor: colors.currentForeground,
-                        onTap: widget.onSeeAlbum,
+                        onTap:
+                            mobile && widget.selectionMode
+                                ? null
+                                : widget.onSeeAlbum,
                       ),
                     ),
                   ],
                   SizedBox(width: compact ? 12 : 18),
+                  if (mobile && widget.song.favorite && !widget.selectionMode)
+                    const SmPlayerFavoriteIcon(
+                      favorite: true,
+                      size: 16,
+                      color: Colors.red,
+                    ),
                   duration(),
                 ],
               ),
@@ -349,24 +377,7 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
     final playNextLabel = widget.playNextLabel ?? i18n.t('context.playNext');
     final removeLabel = widget.removeLabel ?? i18n.t('nowPlaying.remove');
     final moreLabel = widget.moreLabel ?? i18n.t('player.more');
-    final startSwipeActions = <Widget>[
-      if (_showFavoriteSwipeAction)
-        _QueueSwipeAction(
-          label: favoriteSwipeLabel,
-          icon: Icon(
-            widget.song.favorite
-                ? FluentIcons.heart_20_filled
-                : FluentIcons.heart_20_regular,
-            size: 19,
-          ),
-          foregroundColor: Colors.white,
-          backgroundColor: _PlaylistControlItemColors.favorite,
-          toggled: widget.song.favorite,
-          onPressed: () {
-            _resetSwipe();
-            widget.onToggleFavoriteClick!();
-          },
-        ),
+    final addActions = <Widget>[
       if (widget.onAddToPlaylistClick != null)
         Builder(
           builder:
@@ -387,7 +398,28 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
               ),
         ),
     ];
+    final startSwipeActions = <Widget>[
+      if (_showFavoriteSwipeAction)
+        _QueueSwipeAction(
+          label: favoriteSwipeLabel,
+          icon: Icon(
+            widget.song.favorite
+                ? FluentIcons.heart_20_filled
+                : FluentIcons.heart_20_regular,
+            size: 19,
+          ),
+          foregroundColor: Colors.white,
+          backgroundColor: _PlaylistControlItemColors.favorite,
+          toggled: widget.song.favorite,
+          onPressed: () {
+            _resetSwipe();
+            widget.onToggleFavoriteClick!();
+          },
+        ),
+      if (!mobile) ...addActions,
+    ];
     final endSwipeActions = <Widget>[
+      if (mobile) ...addActions,
       if (widget.onPlayNextClick != null)
         _QueueSwipeAction(
           label: playNextLabel,
@@ -399,28 +431,29 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
             widget.onPlayNextClick!();
           },
         ),
-      Builder(
-        builder:
-            (buttonContext) => _QueueSwipeAction(
-              label: moreLabel,
-              icon: const SmPlayerMoreHorizontalIcon(size: 20),
-              foregroundColor: neutralSwipeForeground,
-              backgroundColor: alternateSwipeBackground,
-              active: _menuPin == _PlaylistControlMenuPin.more,
-              onPressed: () {
-                final box = buttonContext.findRenderObject() as RenderBox;
-                final offset = box.localToGlobal(
-                  Offset(0, box.size.height + 8),
-                );
-                unawaited(
-                  _openSwipePinnedMenu(
-                    _PlaylistControlMenuPin.more,
-                    () => widget.onOpenContextMenu(offset),
-                  ),
-                );
-              },
-            ),
-      ),
+      if (!mobile)
+        Builder(
+          builder:
+              (buttonContext) => _QueueSwipeAction(
+                label: moreLabel,
+                icon: const SmPlayerMoreHorizontalIcon(size: 20),
+                foregroundColor: neutralSwipeForeground,
+                backgroundColor: alternateSwipeBackground,
+                active: _menuPin == _PlaylistControlMenuPin.more,
+                onPressed: () {
+                  final box = buttonContext.findRenderObject() as RenderBox;
+                  final offset = box.localToGlobal(
+                    Offset(0, box.size.height + 8),
+                  );
+                  unawaited(
+                    _openSwipePinnedMenu(
+                      _PlaylistControlMenuPin.more,
+                      () => widget.onOpenContextMenu(offset),
+                    ),
+                  );
+                },
+              ),
+        ),
       if (widget.onRemoveFromListClick != null)
         _QueueSwipeAction(
           label: removeLabel,

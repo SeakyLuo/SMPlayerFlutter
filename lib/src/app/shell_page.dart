@@ -1,6 +1,8 @@
 import 'package:window_manager/window_manager.dart';
 import '../remote/music_share_background_platform.dart';
 import 'package:smplayer_flutter/src/playback/source_quick_play.dart';
+import '../remote/music_share_file_actions.dart';
+import '../recent/recent_page_model.dart' as recent;
 import '../remote/music_share_access.dart';
 import '../remote/music_share_controller.dart';
 import '../remote/music_share_models.dart';
@@ -71,6 +73,8 @@ import 'package:smplayer_flutter/src/remote/ai_agent_remote_controller.dart';
 import 'package:smplayer_flutter/src/remote/ai_agent_settings_codec.dart';
 import 'package:smplayer_flutter/src/settings/settings_controller.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart';
+import 'package:smplayer_flutter/src/settings/settings_page.dart'
+    show showSmPlayerAccountDialog;
 
 part 'shell_page_playback_methods.dart';
 part 'shell_page_audio_source.dart';
@@ -81,6 +85,7 @@ part 'shell_page_desktop_methods.dart';
 part 'shell_page_voice_methods.dart';
 part 'shell_page_queue_methods.dart';
 part 'shell_page_agent_methods.dart';
+part 'shell_mac_menus.dart';
 
 bool _globalNavigationCollapsed = false;
 
@@ -148,6 +153,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   var _isMinimalNavigationOpen = false;
   var _isNavigationSearchHistoryOpen = false;
   var _navigationSearchDismissEpoch = 0;
+  var _navigationSearchFocusEpoch = 0;
   var _isImmersiveModeOverlayVisible = false;
   final _immersiveTransitionProgress = ValueNotifier(0.0);
   late var _isMiniMode = widget.initialDisplayMode == SmPlayerDisplayMode.mini;
@@ -222,9 +228,12 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   String? _lastPersistedPage;
   Future<void>? _pendingQuit;
 
+  late final _macMenus = _MacMusicMenuBridge(this);
+
   @override
   void initState() {
     super.initState();
+    if (Platform.isMacOS) _macMenus.attach();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handlePlaybackShortcutKey);
     _ownsSettingsController = widget.settingsController == null;
@@ -320,6 +329,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
 
   @override
   void dispose() {
+    if (Platform.isMacOS) _macMenus.dispose();
     HardwareKeyboard.instance.removeHandler(_handlePlaybackShortcutKey);
     WidgetsBinding.instance.removeObserver(this);
     _mediaControlController.removeListener(_syncAudioPlayerFromController);
@@ -497,6 +507,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
       onRecentSearchSelected: _openSearchWithoutRecording,
       onSearchCleared: _clearSearch,
       searchHistoryDismissEpoch: _navigationSearchDismissEpoch,
+      searchFocusEpoch: _navigationSearchFocusEpoch,
       onSearchHistoryOpenChanged: (open) {
         if (_isNavigationSearchHistoryOpen == open) {
           return;
@@ -583,14 +594,8 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
                       _showVoiceAssistantDialog(snapshot, i18n);
                     }
                     : null,
-            onExitWindowFullScreen: () async {
-              await _desktopFeatureService.setWindowFullScreen(false);
-              if (mounted && _isWindowFullScreen) {
-                setState(() {
-                  _isWindowFullScreen = false;
-                });
-              }
-            },
+            onCloseWindow: _closeDesktopWindow,
+            onExitWindowFullScreen: _exitDesktopWindowFullScreen,
             onToggleWindowFullScreen: _toggleDesktopWindowFullScreen,
             isWindowFullScreen: _isWindowFullScreen,
             onEnterMiniMode: _enterMiniMode,
@@ -711,6 +716,8 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
             immersiveOverlayVisible: _isImmersiveModeOverlayVisible,
             windowControlsLight: _lastWindowControlsLight,
             isWindowMaximized: _isWindowMaximized,
+            isWindowFullScreen: _isWindowFullScreen,
+            onExitFullScreen: _exitDesktopWindowFullScreen,
             onPaneToggle: _toggleNavigationPane,
             onGoBack: _goBack,
             onWindowDragStart: _startWindowDrag,

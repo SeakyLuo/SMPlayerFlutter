@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -123,6 +124,12 @@ class _AlbumTileState extends State<AlbumTile> {
       child: GestureDetector(
         onTap:
             widget.multiSelect ? widget.onToggleSelection : widget.onOpenAlbum,
+        onLongPress:
+            mobileControls(context) &&
+                    !widget.multiSelect &&
+                    widget.onOpenContextMenu != null
+                ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))
+                : null,
         onSecondaryTapDown: (details) {
           if (widget.onOpenContextMenu != null) {
             unawaited(_openContextMenu(details.globalPosition));

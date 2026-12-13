@@ -1,10 +1,14 @@
 part of 'albums_page.dart';
 
 extension _AlbumsPageQuickJumpActions on _AlbumsPageState {
-  Widget _buildAlbumQuickJumpToggle(SmPlayerI18n i18n) {
+  Widget _buildAlbumQuickJumpToggle(
+    SmPlayerI18n i18n, {
+    bool disabled = false,
+  }) {
     final standard = i18n.libraryIndex == LibraryIndex.standard;
     return CommandBarButton(
       key: const ValueKey('Albums.QuickJumpToggle'),
+      disabled: disabled,
       label: standard ? LibraryQuickJumpIcon.label : i18n.t('quickJump.index'),
       iconWidget: standard ? const LibraryQuickJumpIcon() : null,
       showLabel: !standard,

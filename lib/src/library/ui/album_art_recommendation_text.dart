@@ -166,8 +166,35 @@ class _AlbumArtRecommendationButtonState
     return TextButton(
       key: const ValueKey('MusicDialog.AlbumArtRecommendationButton'),
       onPressed: () => widget.onApply(widget.recommendation),
+      onLongPress:
+          mobileControls(context)
+              ? () => showDialog<void>(
+                context: context,
+                builder:
+                    (dialogContext) => SimpleDialog(
+                      title: Text(label),
+                      children: [
+                        Center(
+                          child: _AlbumArtRecommendationPreview(
+                            recommendation: widget.recommendation,
+                            visible: true,
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: CloseButton(
+                            onPressed: () => Navigator.pop(dialogContext),
+                          ),
+                        ),
+                      ],
+                    ),
+              )
+              : null,
       onHover: (value) => _updatePreview(hovered: value),
-      onFocusChange: (value) => _updatePreview(focused: value),
+      onFocusChange:
+          mobileControls(context)
+              ? null
+              : (value) => _updatePreview(focused: value),
       style: TextButton.styleFrom(
         foregroundColor: colors.accentStrong,
         padding: const EdgeInsets.symmetric(horizontal: 3),

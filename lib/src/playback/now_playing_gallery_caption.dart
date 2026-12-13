@@ -15,6 +15,18 @@ class _GalleryCaption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (album.isLoading) {
+      return const SizedBox(
+        height: 80,
+        child: Column(
+          children: [
+            SmPlayerSkeletonBlock(width: 142, height: 24),
+            SizedBox(height: 10),
+            SmPlayerSkeletonBlock(width: 104, height: 16),
+          ],
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final title = Text(
       album.title,

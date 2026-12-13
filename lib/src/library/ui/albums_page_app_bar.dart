@@ -16,9 +16,10 @@ extension _AlbumsPageAppBar on _AlbumsPageState {
     required List<String> searchSuggestions,
     required List<SearchHistoryEntry> searchHistoryEntries,
     required bool showQuickJump,
+    bool quickJumpDisabled = false,
   }) {
     final signature =
-        '$showPortal:$routePath:$title:$_appBarSearchOpen:$_searchDraft:$_searchQuery:$_sortCriterion:$_searchFocused:$showQuickJump:$_albumQuickJumpPanelOpen:${searchSuggestions.length}:${searchHistoryEntries.length}';
+        '$showPortal:$routePath:$title:$_appBarSearchOpen:$_searchDraft:$_searchQuery:$_sortCriterion:$_searchFocused:$showQuickJump:$quickJumpDisabled:$_albumQuickJumpPanelOpen:${searchSuggestions.length}:${searchHistoryEntries.length}';
     if (_appBarPortalSignature == signature) {
       return;
     }
@@ -45,6 +46,7 @@ extension _AlbumsPageAppBar on _AlbumsPageState {
           searchSuggestions: searchSuggestions,
           searchHistoryEntries: searchHistoryEntries,
           showQuickJump: showQuickJump,
+          quickJumpDisabled: quickJumpDisabled,
         ),
         replacesTitle: _appBarSearchOpen,
       );
@@ -56,10 +58,14 @@ extension _AlbumsPageAppBar on _AlbumsPageState {
     required List<String> searchSuggestions,
     required List<SearchHistoryEntry> searchHistoryEntries,
     required bool showQuickJump,
+    required bool quickJumpDisabled,
   }) {
     return _AlbumsAppBarActions(
       searchOpen: _appBarSearchOpen,
-      quickJump: showQuickJump ? _buildAlbumQuickJumpToggle(i18n) : null,
+      quickJump:
+          showQuickJump
+              ? _buildAlbumQuickJumpToggle(i18n, disabled: quickJumpDisabled)
+              : null,
       searchDraft: _searchDraft,
       searchHasText: _searchDraft.isNotEmpty || _searchQuery.isNotEmpty,
       sortCriterion: _sortCriterion,

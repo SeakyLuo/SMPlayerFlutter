@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:smplayer_flutter/src/app/smplayer_vector_icons.dart';
@@ -26,6 +27,8 @@ class GridArtworkCardContent extends StatelessWidget {
     required this.fallback,
     required this.actions,
     required this.showActions,
+    this.touchPlay = false,
+
     required this.textStrongColor,
     required this.textMutedColor,
     this.artworkKey,
@@ -41,6 +44,8 @@ class GridArtworkCardContent extends StatelessWidget {
   final Widget fallback;
   final List<GridArtworkAction> actions;
   final bool showActions;
+  final bool touchPlay;
+
   final Color textStrongColor;
   final Color textMutedColor;
   final Key? artworkKey;
@@ -85,6 +90,8 @@ class GridArtworkCardContent extends StatelessWidget {
             SizedBox(
               width: fillWidth ? double.infinity : 160,
               child: Tooltip(
+                triggerMode:
+                    mobileControls(context) ? TooltipTriggerMode.manual : null,
                 message: title,
                 child: SearchMatchText(
                   text: title,
@@ -118,6 +125,18 @@ class GridArtworkCardContent extends StatelessWidget {
             ),
           ],
         ),
+        if (touchPlay && !showActions && actions.first.onPressed != null)
+          Positioned(
+            right: 4,
+            top: 4,
+            child: ArtworkFloatingActionButton(
+              tooltip: actions.first.title,
+              icon: actions.first.icon,
+              onPressed: actions.first.onPressed,
+              size: 44,
+              showTooltip: false,
+            ),
+          ),
         if (showActions && actions.isNotEmpty)
           Positioned.fill(
             top: 56,

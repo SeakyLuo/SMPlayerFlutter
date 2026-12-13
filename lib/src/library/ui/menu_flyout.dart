@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../app/touch_actions.dart';
 import '../../app/undoable_notification.dart';
 import '../../i18n/app_i18n.dart';
 import '../../remote/music_share_models.dart';
@@ -19,6 +20,7 @@ import 'package:smplayer_flutter/src/app/touch_context_menu.dart';
 import 'package:smplayer_flutter/src/app/uniform_multi_select_icon.dart';
 
 part 'menu_flyout_panel.dart';
+part 'menu_flyout_sheet.dart';
 part 'menu_flyout_item.dart';
 part 'menu_flyout_theme.dart';
 
@@ -147,6 +149,9 @@ Future<void> showMenuFlyout(
   MenuFlyoutLayer layer = MenuFlyoutLayer.defaultLayer,
   MenuFlyoutDensity? density,
 }) {
+  if (mobileControls(context) && usesTouchMenuDensity) {
+    return _showTouchMenu(context, items, itemsListenable, loadItems);
+  }
   final overlay = Overlay.of(context, rootOverlay: true);
   final overlayBox = overlay.context.findRenderObject() as RenderBox;
   final resolvedPosition =

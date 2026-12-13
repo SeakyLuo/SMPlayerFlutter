@@ -62,7 +62,7 @@ class _GridViewMusicItemControlState extends State<_GridViewMusicItemControl>
   bool get _hoverActive => _hovered || _menuPin != _RecentSongMenuPin.none;
 
   void _syncHoverActions() {
-    if (_hoverActive && !widget.multiSelect) {
+    if (!mobileControls(context) && _hoverActive && !widget.multiSelect) {
       _hoverActionsController.forward();
     } else {
       _hoverActionsController.reverse();
@@ -193,6 +193,15 @@ class _GridViewMusicItemControlState extends State<_GridViewMusicItemControl>
         splashFactory: NoSplash.splashFactory,
         hoverColor: Colors.transparent,
         highlightColor: Colors.transparent,
+        onLongPress:
+            mobileControls(context) && !widget.multiSelect
+                ? () => unawaited(
+                  _openPinnedMenu(
+                    _RecentSongMenuPin.contextMenu,
+                    () => widget.onOpenContextMenu(touchMenuAnchor(context)),
+                  ),
+                )
+                : null,
         onSecondaryTapDown: (details) {
           unawaited(
             _openPinnedMenu(

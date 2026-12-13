@@ -529,7 +529,9 @@ class _PreferenceItemRowState extends State<_PreferenceItemRow> {
 
     final compact =
         MediaQuery.sizeOf(context).width <= popupDialogMobileBreakpoint;
-    final showRemove = widget.item.canRemove && (_hovered || _removeFocused);
+    final showRemove =
+        widget.item.canRemove &&
+        (mobileControls(context) || _hovered || _removeFocused);
     final rowColor =
         _hovered
             ? colors.accentHover
@@ -586,7 +588,12 @@ class _PreferenceItemRowState extends State<_PreferenceItemRow> {
             ),
             SizedBox(width: compact ? 8 : 14),
             SizedBox(
-              width: compact ? 30 : 48,
+              width:
+                  mobileControls(context)
+                      ? 44
+                      : compact
+                      ? 30
+                      : 48,
               child:
                   item.canRemove
                       ? AnimatedSlide(
@@ -672,7 +679,12 @@ class _PreferenceRemoveButtonState extends State<_PreferenceRemoveButton>
   @override
   Widget build(BuildContext context) {
     final colors = SettingsPageColors.of(context);
-    final size = widget.compact ? 28.0 : 34.0;
+    final size =
+        mobileControls(context)
+            ? 44.0
+            : widget.compact
+            ? 28.0
+            : 34.0;
     final foreground = _hovered ? colors.accentStrong : colors.textMuted;
 
     return MouseRegion(

@@ -2,23 +2,27 @@ part of 'artists_page.dart';
 
 class _ArtistQuickJump extends StatelessWidget {
   const _ArtistQuickJump({
+    required this.artistCount,
     required this.activeKey,
     required this.keys,
     required this.enabledKeys,
     required this.i18n,
     required this.onJump,
+    this.padding = const EdgeInsets.only(right: 4),
   });
 
+  final int artistCount;
   final String activeKey;
   final List<String> keys;
   final Set<String> enabledKeys;
   final SmPlayerI18n i18n;
   final ValueChanged<String> onJump;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    return SizedBox(
+    final rail = SizedBox(
       width: 22,
       child: QuickJumpRailColumn(
         keys: keys,
@@ -109,6 +113,16 @@ class _ArtistQuickJump extends StatelessWidget {
           );
         },
       ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final listHeight =
+            artistCount * artistRowHeight + _artistsMasterPlayerSafeBottom;
+        if (artistCount <= 5 || listHeight <= constraints.maxHeight) {
+          return const SizedBox.shrink();
+        }
+        return Padding(padding: padding, child: rail);
+      },
     );
   }
 }

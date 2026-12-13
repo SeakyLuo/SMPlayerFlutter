@@ -12,6 +12,7 @@ class ArtistListItem extends StatefulWidget {
     required this.locateHighlighted,
     required this.locatePulse,
     this.compactNavMinimal = false,
+    this.selectionMode = false,
     this.subtitle,
   });
 
@@ -24,6 +25,7 @@ class ArtistListItem extends StatefulWidget {
   final bool locateHighlighted;
   final int locatePulse;
   final bool compactNavMinimal;
+  final bool selectionMode;
   final String? subtitle;
 
   @override
@@ -105,7 +107,9 @@ class _ArtistListItemState extends State<ArtistListItem>
     );
     final activeMuted = _ArtistsColors.artistRowActiveMuted(brightness);
     final hoverActive = _hovered || _focused || _contextMenuOpen;
-    final revealPlay = hoverActive || _focusNode.hasFocus;
+    final revealPlay =
+        !(mobileControls(context) && widget.selectionMode) &&
+        (hoverActive || _focusNode.hasFocus);
     final rowBorderRadius = BorderRadius.circular(10);
     return SizedBox(
       height: artistRowHeight,
@@ -159,6 +163,12 @@ class _ArtistListItemState extends State<ArtistListItem>
                       return null;
                     }),
                     onTap: widget.onPressed,
+                    onLongPress:
+                        mobileControls(context) && !widget.selectionMode
+                            ? () => unawaited(
+                              _openContextMenu(touchMenuAnchor(context)),
+                            )
+                            : null,
                     onSecondaryTapDown: (details) {
                       unawaited(_openContextMenu(details.globalPosition));
                     },
@@ -235,6 +245,10 @@ class _ArtistListItemState extends State<ArtistListItem>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Tooltip(
+                                  triggerMode:
+                                      mobileControls(context)
+                                          ? TooltipTriggerMode.manual
+                                          : null,
                                   message: widget.artist.name,
                                   child: Text(
                                     widget.artist.name,

@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'album_cover_hero.dart' show albumDetailLocation;
 import 'library_scope_access.dart';
 import 'package:smplayer_flutter/src/remote/music_source_selector.dart';

@@ -1,3 +1,5 @@
+import 'package:smplayer_flutter/src/app/hold_menu_drag.dart';
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'package:flutter/material.dart';
 
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
@@ -138,8 +140,18 @@ class PlaylistControl extends StatelessWidget {
         itemBuilder: (context, index) {
           final entry =
               entryBuilder == null ? entries[index] : entryBuilder!(index);
-          if (entry == null)
+          if (entry == null) {
             return LibrarySongPlaceholder(key: ValueKey(index));
+          }
+          if (mobileControls(context)) {
+            return HoldMenuReorderListener(
+              onMenu: entry.onOpenContextMenu,
+              key: entry.key,
+              index: index,
+              enabled: !entry.selectionMode,
+              child: _buildEntry(context, index, entry),
+            );
+          }
           return ReorderableDragStartListener(
             key: entry.key,
             index: index,
@@ -181,6 +193,7 @@ class PlaylistControl extends StatelessWidget {
   ) {
     final item = PlaylistControlItem(
       key: entry.key,
+      longPressMenuEnabled: onReorder == null,
       song: entry.song,
       current: entry.current,
       playing: entry.playing,

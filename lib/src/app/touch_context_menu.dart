@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'touch_actions.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +12,8 @@ var _dispatchingSyntheticContextMenu = false;
 var _lastPointerDeviceKind = PointerDeviceKind.mouse;
 
 bool get usesTouchMenuDensity =>
-    _lastPointerDeviceKind == PointerDeviceKind.touch;
+    _lastPointerDeviceKind == PointerDeviceKind.touch ||
+    _lastPointerDeviceKind == PointerDeviceKind.stylus;
 
 bool takeTouchContextMenuInvocation() {
   final pending = _pendingTouchContextMenuInvocation;
@@ -44,7 +46,9 @@ class _TouchContextMenuAdapterState extends State<TouchContextMenuAdapter> {
       _lastPointerDeviceKind = event.kind;
       _pendingTouchContextMenuInvocation = false;
     }
-    if (event.kind != PointerDeviceKind.touch ||
+    // Mobile widgets use native gesture recognizers alongside swipe and reorder.
+    if (mobileControls(context) ||
+        event.kind != PointerDeviceKind.touch ||
         event.buttons != kPrimaryButton) {
       return;
     }

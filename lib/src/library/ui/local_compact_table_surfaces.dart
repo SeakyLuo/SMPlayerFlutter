@@ -1,5 +1,8 @@
 part of 'local_compact_table_content.dart';
 
+double _treeIndent(BuildContext context, int depth) =>
+    mobileControls(context) ? (depth * 12.0).clamp(0.0, 36.0) : depth * 22.0;
+
 class _FolderRowSurface extends StatelessWidget {
   const _FolderRowSurface({
     required this.folder,
@@ -25,7 +28,12 @@ class _FolderRowSurface extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 58),
       margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: EdgeInsets.fromLTRB(14 + (treeRow?.depth ?? 0) * 22.0, 0, 14, 0),
+      padding: EdgeInsets.fromLTRB(
+        14 + _treeIndent(context, treeRow?.depth ?? 0),
+        0,
+        14,
+        0,
+      ),
       decoration: BoxDecoration(
         color: selected ? colors.rowSelected : colors.panel,
         border: Border.all(color: colors.borderSubtle),
@@ -42,8 +50,8 @@ class _FolderRowSurface extends StatelessWidget {
         children: [
           if (treeRow != null)
             SizedBox(
-              width: 24,
-              height: 24,
+              width: mobileControls(context) ? 44 : 24,
+              height: mobileControls(context) ? 44 : 24,
               child:
                   treeRow!.expandable
                       ? IconButton(
@@ -126,7 +134,7 @@ class _SongRowSurface extends StatelessWidget {
     final colors = LocalPageColors.of(context);
     return Container(
       constraints: const BoxConstraints(minHeight: 72),
-      padding: EdgeInsets.fromLTRB(10 + depth * 22.0, 8, 8, 8),
+      padding: EdgeInsets.fromLTRB(10 + _treeIndent(context, depth), 8, 8, 8),
       decoration: BoxDecoration(
         color: selected || current ? colors.rowSelected : Colors.transparent,
         border: Border(top: BorderSide(color: colors.borderSubtle)),
@@ -207,6 +215,7 @@ class _CompactTableActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (mobileControls(context)) return const SizedBox.shrink();
     final visible = _CompactHoverState.of(context);
     return IgnorePointer(
       ignoring: !visible,
@@ -274,10 +283,13 @@ class _CompactHoverRowState extends State<_CompactHoverRow> {
                     unawaited(_openContextMenu(details.globalPosition)),
         child: Focus(
           onFocusChange: (focused) => setState(() => _focused = focused),
-          child: _CompactHoverState(
-            visible: _hovered || _focused || _contextMenuOpen,
-            child: widget.child,
-          ),
+          child:
+              mobileControls(context) && widget.onOpenContextMenu != null
+                  ? widget.child
+                  : _CompactHoverState(
+                    visible: _hovered || _focused || _contextMenuOpen,
+                    child: widget.child,
+                  ),
         ),
       ),
     );

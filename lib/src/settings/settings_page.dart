@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import '../app/button_action_progress.dart';
 import '../platform/system_log.dart';
 import '../account/account_service_client.dart';
@@ -52,6 +53,7 @@ import 'package:smplayer_flutter/src/settings/settings_formatters.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart';
 
 part 'settings_controls.dart';
+part 'settings_select.dart';
 part 'settings_account.dart';
 part 'settings_toggle_row.dart';
 part 'settings_port_setting_row.dart';
@@ -185,6 +187,8 @@ class _SettingsPageState extends State<SettingsPage> {
   late final bool _ownsSettingsController;
   final _scrollController = ScrollController();
   final _desktopLyricsKey = GlobalKey();
+  final _displaySettingsKey = GlobalKey();
+  final _remoteSettingsKey = GlobalKey();
   var _showPreferenceSettings = false;
   var _showReleaseNotes = false;
   var _showFeedbackOptions = false;
@@ -258,11 +262,15 @@ class _SettingsPageState extends State<SettingsPage> {
       .update(() => _sharedLyricsBatchState.result = value);
 
   void _scrollToInitialFragment() {
-    if (widget.initialFragment != 'desktop-lyrics') {
-      return;
-    }
+    final target = switch (widget.initialFragment) {
+      'desktop-lyrics' => _desktopLyricsKey,
+      'display' => _displaySettingsKey,
+      'remote-playback' => _remoteSettingsKey,
+      _ => null,
+    };
+    if (target == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final context = _desktopLyricsKey.currentContext;
+      final context = target.currentContext;
       if (!mounted || context == null) {
         return;
       }

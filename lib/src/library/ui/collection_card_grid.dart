@@ -9,17 +9,13 @@ class CollectionCardGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      final columns = collectionGridColumns(context, width);
-      final spacing = collectionGridSpacing(columns);
-      final itemWidth =
-          ((width - spacing * (columns - 1)) / columns).floorToDouble();
+      final layout = collectionCardLayout(context, constraints.maxWidth);
       return Wrap(
-        spacing: spacing,
-        runSpacing: spacing,
+        spacing: layout.spacing,
+        runSpacing: layout.spacing,
         children: [
           for (final child in children)
-            SizedBox(width: itemWidth, child: child),
+            SizedBox(width: layout.itemWidth, child: child),
         ],
       );
     },

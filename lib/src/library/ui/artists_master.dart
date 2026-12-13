@@ -91,6 +91,7 @@ class _ArtistsMaster extends StatelessWidget {
               child: Row(
                 children: [
                   _ArtistQuickJump(
+                    artistCount: visibleArtists.length,
                     activeKey: activeArtistQuickJumpKey,
                     keys: artistQuickJumpKeys,
                     enabledKeys: artistQuickJumpMap.keys.toSet(),
@@ -99,7 +100,6 @@ class _ArtistsMaster extends StatelessWidget {
                       onJumpToArtistKey(artistQuickJumpMap, key);
                     },
                   ),
-                  const SizedBox(width: 4),
                   Expanded(
                     child: Stack(
                       clipBehavior: Clip.none,

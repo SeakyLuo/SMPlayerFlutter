@@ -168,7 +168,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
   void _scheduleControlsHide([PointerEvent? _]) {
     _controlsHideTimer?.cancel();
     if (_voiceAssistantOpen || _moreOpen || widget.activePanel != null) return;
-    _controlsHideTimer = Timer(const Duration(seconds: 2), () {
+    _controlsHideTimer = Timer(playerControlsHideDelay, () {
       if (!mounted) {
         return;
       }

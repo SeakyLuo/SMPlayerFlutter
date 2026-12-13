@@ -1,3 +1,4 @@
+import 'collection_grid_columns.dart';
 import 'local_demand_song.dart';
 import '../../playback/playlist_control.dart';
 import 'local_page_quick_jump.dart';
@@ -151,56 +152,25 @@ class LocalContentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final folderContent =
-        isCompactLayout
-            ? LocalTreeView(
-              rows: compactTreeRows,
-              nodes: nodes,
-              songsById: songsById,
-              selectedFolderPaths: selectedFolderPaths,
-              selectedSongIds: selectedSongIds,
-              selectedTrackId: selectedTrackId,
-              isPlaying: isPlaying,
-              multiSelect: multiSelect,
-              queueSongIds: compactQueueSongIds,
-              i18n: i18n,
-              onToggleTreeFolderExpanded: onToggleTreeFolderExpanded,
-              onPlayFolder: onPlayFolder,
-              onAddFolder: onAddFolder,
-              onRefreshFolder: onRefreshFolder,
-              onSearchFolder: onSearchFolder,
-              onRevealFolder: onRevealFolder,
-              onOpenFolder: onOpenFolder,
-              onOpenFolderMenu: onOpenFolderMenu,
-              onToggleFolderSelection: onToggleFolderSelection,
-              onMoveLocalItemsToFolder: onMoveLocalItemsToFolder,
-              onPlayTrack: onPlayTrack,
-              onPlaySong: onPlaySong,
-              onTogglePlayPause: onTogglePlayPause,
-              onToggleSongSelection: onToggleSongSelection,
-              onPlayNext: onPlayNext,
-              onToggleFavorite: onToggleFavorite,
-              onAddSong: onAddSong,
-              onOpenSongMenu: onOpenSongMenu,
-            )
-            : LocalGridViewFolder(
-              childFolders: childFolders,
-              nodes: nodes,
-              songsById: songsById,
-              selectedFolderPaths: selectedFolderPaths,
-              multiSelect: multiSelect,
-              isCompactLayout: isCompactLayout,
-              i18n: i18n,
-              onPlayFolder: onPlayFolder,
-              onAddFolder: onAddFolder,
-              onRefreshFolder: onRefreshFolder,
-              onSearchFolder: onSearchFolder,
-              onRevealFolder: onRevealFolder,
-              onOpenFolder: onOpenFolder,
-              onOpenFolderMenu: onOpenFolderMenu,
-              onToggleFolderSelection: onToggleFolderSelection,
-              onMoveLocalItemsToFolder: onMoveLocalItemsToFolder,
-            );
+    final useFolderTree = isCompactLayout && !usesMobileCollectionGrid;
+    final folderContent = LocalGridViewFolder(
+      childFolders: childFolders,
+      nodes: nodes,
+      songsById: songsById,
+      selectedFolderPaths: selectedFolderPaths,
+      multiSelect: multiSelect,
+      isCompactLayout: false,
+      i18n: i18n,
+      onPlayFolder: onPlayFolder,
+      onAddFolder: onAddFolder,
+      onRefreshFolder: onRefreshFolder,
+      onSearchFolder: onSearchFolder,
+      onRevealFolder: onRevealFolder,
+      onOpenFolder: onOpenFolder,
+      onOpenFolderMenu: onOpenFolderMenu,
+      onToggleFolderSelection: onToggleFolderSelection,
+      onMoveLocalItemsToFolder: onMoveLocalItemsToFolder,
+    );
     Widget songContent(LibrarySong song, int index) => LocalDemandSong(
       song: song,
       compact: isCompactLayout,
@@ -228,9 +198,9 @@ class LocalContentView extends StatelessWidget {
       child: CustomScrollView(
         controller: scrollController,
         slivers: [
-          if (childFolders.isNotEmpty && !isCompactLayout)
+          if (childFolders.isNotEmpty && !useFolderTree)
             SliverToBoxAdapter(child: folderContent),
-          if (isCompactLayout && compactTreeRows.isNotEmpty)
+          if (useFolderTree && compactTreeRows.isNotEmpty)
             SliverList.builder(
               itemCount: compactTreeRows.length,
               itemBuilder: (context, index) {

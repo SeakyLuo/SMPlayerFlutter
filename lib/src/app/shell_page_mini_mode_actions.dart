@@ -166,6 +166,27 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
     Offset position, {
     bool useNativeMenu = false,
   }) async {
+    final items = _shellPlayerMenuItems(
+      anchor,
+      ref,
+      i18n,
+      includeFavorites: useNativeMenu,
+    );
+    await presentPlayerMoreMenu(
+      anchor,
+      items,
+      position: position,
+      useNativeMiniModeMenu: useNativeMenu,
+      showDesktopLyrics: items.any((item) => item.key == 'view'),
+    );
+  }
+
+  List<MenuFlyoutItem> _shellPlayerMenuItems(
+    BuildContext anchor,
+    WidgetRef ref,
+    SmPlayerI18n i18n, {
+    required bool includeFavorites,
+  }) {
     final controller = _mediaControlController;
     final state = controller.state;
     final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
@@ -204,17 +225,16 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
     }
 
     void navigate(String location) {
-      _exitMiniMode();
-      _navigateTo(location);
+      _openMacMenuLocation(location);
     }
 
     void showSongDialog(LibrarySong song, SongDialogMode mode) {
-      _exitMiniMode();
+      _showMenuWorkspace();
       _playerDialogNotifier.value = (song: song, mode: mode);
     }
 
-    await showMediaControlMoreMenu(
-      context: anchor,
+    return buildPlayerMoreMenuItems(
+      musicSourceItem: buildMusicSourceMenuItem(anchor),
       i18n: i18n,
       isMuted: state.isMuted,
       volumeValue: state.volume,
@@ -257,13 +277,12 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
               : () => _togglePlayerFavorite(ref, song),
       isWindowFullScreen: false,
       isCompact: true,
-      position: position,
-      useNativeMiniModeMenu: useNativeMenu,
+      includeFavoritesInAddTo: includeFavorites,
       showFavoriteWhenUnavailable: true,
       currentSong: song,
       nowPlayingSongIds: queueIds,
       playlists: playlists,
-      onResolvePreferenceLevel:
+      loadPreferenceLevel:
           song == null
               ? null
               : () => repository.getPreferenceLevel('song', '${song.id}'),

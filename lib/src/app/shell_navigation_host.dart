@@ -26,6 +26,7 @@ class ShellNavigationHost extends ConsumerWidget {
     required this.onRecentSearchSelected,
     required this.onSearchCleared,
     required this.searchHistoryDismissEpoch,
+    required this.searchFocusEpoch,
     required this.onSearchHistoryOpenChanged,
     required this.onItemInvoked,
     required this.onRecentSearchRemove,
@@ -52,6 +53,7 @@ class ShellNavigationHost extends ConsumerWidget {
   onRecentSearchSelected;
   final VoidCallback onSearchCleared;
   final int searchHistoryDismissEpoch;
+  final int searchFocusEpoch;
   final ValueChanged<bool> onSearchHistoryOpenChanged;
   final ValueChanged<String> onItemInvoked;
   final ValueChanged<int> onRecentSearchRemove;
@@ -115,6 +117,7 @@ class ShellNavigationHost extends ConsumerWidget {
     onRecentSearchSelected: onRecentSearchSelected,
     onSearchCleared: onSearchCleared,
     searchHistoryDismissEpoch: searchHistoryDismissEpoch,
+    searchFocusEpoch: searchFocusEpoch,
     onSearchHistoryOpenChanged: onSearchHistoryOpenChanged,
     onItemInvoked: onItemInvoked,
     onRecentSearchRemove: onRecentSearchRemove,
@@ -142,6 +145,7 @@ class _ShellNavigationContent extends ConsumerWidget {
     required this.onRecentSearchSelected,
     required this.onSearchCleared,
     required this.searchHistoryDismissEpoch,
+    required this.searchFocusEpoch,
     required this.onSearchHistoryOpenChanged,
     required this.onItemInvoked,
     required this.onRecentSearchRemove,
@@ -167,6 +171,7 @@ class _ShellNavigationContent extends ConsumerWidget {
   onRecentSearchSelected;
   final VoidCallback onSearchCleared;
   final int searchHistoryDismissEpoch;
+  final int searchFocusEpoch;
   final ValueChanged<bool> onSearchHistoryOpenChanged;
   final ValueChanged<String> onItemInvoked;
   final ValueChanged<int> onRecentSearchRemove;
@@ -227,11 +232,12 @@ class _ShellNavigationContent extends ConsumerWidget {
       onRecentSearchSelected: onRecentSearchSelected,
       onSearchCleared: onSearchCleared,
       searchHistoryDismissEpoch: searchHistoryDismissEpoch,
+      searchFocusEpoch: searchFocusEpoch,
       onSearchHistoryOpenChanged: onSearchHistoryOpenChanged,
       onItemInvoked: onItemInvoked,
       onRecentSearchRemove: onRecentSearchRemove,
       onRecentSearchesClear: onRecentSearchesClear,
-      onCreatePlaylist: canCreate ? onCreatePlaylist : null,
+      onCreatePlaylist: onCreatePlaylist,
       onDuplicatePlaylist: onDuplicatePlaylist,
       onRenamePlaylist: onRenamePlaylist,
       onDeletePlaylist: onDeletePlaylist,

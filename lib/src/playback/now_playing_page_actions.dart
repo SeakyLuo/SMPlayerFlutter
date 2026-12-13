@@ -166,30 +166,21 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     });
   }
 
-  void _toggleGallery() {
+  void _setDisplayMode(NowPlayingDisplayMode mode) {
     _updateNowPlayingPageState(() {
-      _showGallery = !_showGallery;
+      _showGallery = mode == NowPlayingDisplayMode.gallery;
       if (_showGallery) {
         _songDialog = null;
       }
     });
+    unawaited(
+      widget.settingsController?.saveViewState(nowPlayingDisplayMode: mode),
+    );
   }
 
   void _toggleQueueSelection(int queueIndex) {
     _updateNowPlayingPageState(() {
       _selection.toggle(queueIndex);
-    });
-  }
-
-  void _toggleGallerySelection(List<int> queueIndexes) {
-    _updateNowPlayingPageState(() {
-      final selected = {..._selection.selectedItems};
-      if (queueIndexes.every(selected.contains)) {
-        selected.removeAll(queueIndexes);
-      } else {
-        selected.addAll(queueIndexes);
-      }
-      _selection.replaceSelection(selected, selectionAnchor: queueIndexes.last);
     });
   }
 

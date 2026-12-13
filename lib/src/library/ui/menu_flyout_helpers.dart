@@ -458,6 +458,7 @@ List<MenuFlyoutItem> buildMusicMenuFlyoutItems({
       MenuFlyoutItem(
         key: 'remove',
         text: removeLabel ?? i18n.t('context.removeFromList'),
+        tooltip: i18n.t('context.removeSongTooltip', {'title': songTitle}),
         icon: FluentIcons.dismiss_20_regular,
         onPressed: onRemove,
       ),
@@ -539,6 +540,7 @@ List<MenuFlyoutItem> buildMusicMenuFlyoutItems({
         key: 'delete',
         disabled: !storageWritable,
         text: i18n.t('context.deleteFromDisk'),
+        tooltip: i18n.t('context.deleteSongTooltip', {'title': songTitle}),
         icon: FluentIcons.delete_20_regular,
         onPressed: onDelete,
       ),

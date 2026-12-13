@@ -1,3 +1,4 @@
+import 'collection_grid_columns.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'library_scope_access.dart';

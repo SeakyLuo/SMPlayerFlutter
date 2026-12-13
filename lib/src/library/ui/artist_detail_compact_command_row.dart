@@ -18,13 +18,14 @@ class _ArtistDetailCompactCommandRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final buttonSize = mobileControls(context) ? 44.0 : 32.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(workspaceAppBarBottom ? 12 : 8, 0, 16, 8),
       child: Row(
         children: [
           Expanded(
             child: SizedBox(
-              height: 32,
+              height: buttonSize,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
@@ -54,8 +55,11 @@ class _ArtistDetailCompactCommandRow extends StatelessWidget {
             key: const ValueKey('Artists.DetailHeader.Shuffle'),
             tooltip: i18n.t('nowPlaying.randomPlay'),
             icon: const ShuffleIcon(),
-            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-            style: _artistHeaderActionButtonStyle(32, brightness),
+            constraints: BoxConstraints.tightFor(
+              width: buttonSize,
+              height: buttonSize,
+            ),
+            style: _artistHeaderActionButtonStyle(buttonSize, brightness),
             onPressed: onPlaySongs,
           ),
           const SizedBox(width: 4),
@@ -69,11 +73,11 @@ class _ArtistDetailCompactCommandRow extends StatelessWidget {
                   key: const ValueKey('Artists.DetailHeader.More'),
                   tooltip: i18n.t('player.more'),
                   icon: const SmPlayerMoreHorizontalIcon(size: 17),
-                  constraints: const BoxConstraints.tightFor(
-                    width: 32,
-                    height: 32,
+                  constraints: BoxConstraints.tightFor(
+                    width: buttonSize,
+                    height: buttonSize,
                   ),
-                  style: _artistHeaderActionButtonStyle(32, brightness),
+                  style: _artistHeaderActionButtonStyle(buttonSize, brightness),
                   onPressed: () {
                     final button =
                         buttonContext.findRenderObject()! as RenderBox;

@@ -93,7 +93,9 @@ class _AlbumsShelf extends StatelessWidget {
           ),
           child: Stack(
             clipBehavior: Clip.none,
-            children: [for (final entry in positions) _buildCase(entry)],
+            children: [
+              for (final entry in positions) _buildCase(context, entry),
+            ],
           ),
         );
       },
@@ -112,7 +114,7 @@ class _AlbumsShelf extends StatelessWidget {
     );
   }
 
-  Widget _buildCase(MapEntry<int, AlbumView> entry) {
+  Widget _buildCase(BuildContext context, MapEntry<int, AlbumView> entry) {
     final album = entry.value;
     final cover = album.coverTransition;
     final checked = multiSelect && isSelected(album);
@@ -136,7 +138,10 @@ class _AlbumsShelf extends StatelessWidget {
                 onSecondaryTapDown:
                     (details) => onContextMenu(album, details.globalPosition),
                 onLongPressStart:
-                    (details) => onContextMenu(album, details.globalPosition),
+                    mobileControls(context) && multiSelect
+                        ? null
+                        : (details) =>
+                            onContextMenu(album, details.globalPosition),
                 child: InkWell(
                   onTap: () => onSelect(album),
                   splashFactory: NoSplash.splashFactory,
@@ -325,6 +330,21 @@ class _AlbumShelfItemSurfaceState extends State<_AlbumShelfItemSurface> {
               fit: StackFit.expand,
               children: [
                 widget.buildChild(showActions, _pointerDelta),
+                if (mobileControls(context) && !showActions)
+                  Positioned(
+                    left: cover.right - 51,
+                    top: widget.coverTop + widget.coverHeight - 51,
+                    child: ArtworkFloatingActionButton(
+                      tooltip: context.smPlayerI18n.t('detail.playAlbum'),
+                      showTooltip: false,
+                      icon: const SmPlayerPlayIcon(
+                        size: 20,
+                        color: Colors.white,
+                      ),
+                      size: 44,
+                      onPressed: widget.onPlay,
+                    ),
+                  ),
                 AnimatedPositioned(
                   left: 0,
                   right: 0,

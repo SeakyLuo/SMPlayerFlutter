@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'collection_card_grid.dart';
 import '../../remote/music_share_access.dart';
 import '../../remote/music_share_models.dart';
@@ -10,6 +11,7 @@ import '../../i18n/app_i18n.dart';
 import '../data/library_models.dart';
 import 'local_folder_card.dart';
 import 'local_folder_model.dart';
+import 'local_touch_drag.dart';
 import 'local_view_shared.dart';
 
 class LocalGridViewFolder extends StatelessWidget {
@@ -221,6 +223,19 @@ class DraggableLocalFolderCard extends StatelessWidget {
       onWillAcceptDrop: onWillAcceptDrop,
       onAcceptDrop: onAcceptDrop,
     );
+    if (mobileControls(context)) {
+      if (multiSelect && !selected) return card;
+      return LocalTouchDrag(
+        path: folder.path,
+        title: folder.name,
+        payload: dragPayload,
+        onMenu:
+            multiSelect
+                ? null
+                : (position) => onOpenFolderMenu(folder, position),
+        child: card,
+      );
+    }
     if (isRemoteMusicPath(folder.path) &&
         !activeMusicShareAccess!.canWrite(folder.path)) {
       return card;

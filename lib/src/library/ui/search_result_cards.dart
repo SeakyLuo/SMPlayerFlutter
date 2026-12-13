@@ -160,6 +160,10 @@ class _SearchResultCardState extends State<_SearchResultCard> {
       },
       child: GestureDetector(
         onTap: widget.multiSelect ? widget.onToggleSelection : widget.onOpen,
+        onLongPress:
+            mobileControls(context) && !widget.multiSelect
+                ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))
+                : null,
         onSecondaryTapDown: (details) {
           unawaited(_openContextMenu(details.globalPosition));
         },

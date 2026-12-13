@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -80,6 +81,10 @@ class _SearchArtistCardState extends State<SearchArtistCard> {
       },
       child: GestureDetector(
         onTap: widget.multiSelect ? widget.onToggleSelection : widget.onOpen,
+        onLongPress:
+            mobileControls(context) && !widget.multiSelect
+                ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))
+                : null,
         onSecondaryTapDown: (details) {
           unawaited(_openContextMenu(details.globalPosition));
         },

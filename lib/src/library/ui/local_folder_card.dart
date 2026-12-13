@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import '../../remote/music_share_models.dart';
 import '../../remote/music_share_access.dart';
 import 'dart:async';
@@ -166,6 +167,12 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
             ? Duration.zero
             : const Duration(milliseconds: 160);
     return GestureDetector(
+      onLongPress:
+          mobileControls(context) &&
+                  widget.onWillAcceptDrop == null &&
+                  !widget.multiSelect
+              ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))
+              : null,
       onSecondaryTapDown:
           (details) => unawaited(_openContextMenu(details.globalPosition)),
       child: InkWell(
@@ -309,6 +316,12 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
     final hasTreeToggle =
         widget.onToggleTreeExpanded != null && widget.treeExpandable;
     return GestureDetector(
+      onLongPress:
+          mobileControls(context) &&
+                  widget.onWillAcceptDrop == null &&
+                  !widget.multiSelect
+              ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))
+              : null,
       onSecondaryTapDown:
           (details) => unawaited(_openContextMenu(details.globalPosition)),
       child: InkWell(
@@ -426,7 +439,7 @@ class _LocalFolderCardState extends State<LocalFolderCard> {
                   colors: colors,
                   color: widget.selected ? selectedStyle.muted : null,
                 )
-              else
+              else if (!mobileControls(context))
                 SizedBox(
                   width: 148,
                   child: Stack(

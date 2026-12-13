@@ -179,28 +179,21 @@ class _CompactArtistsPage extends StatelessWidget {
             child: ClipRect(
               child: Row(
                 children: [
-                  Padding(
-                    key: const ValueKey('Artists.CompactQuickJump.Padding'),
-                    padding:
-                        navMinimal
-                            ? const EdgeInsets.only(
-                              top: 2,
-                              bottom: _artistsMasterPlayerSafeBottom,
-                            )
-                            : const EdgeInsets.only(
-                              bottom: _artistsMasterPlayerSafeBottom,
-                            ),
-                    child: _ArtistQuickJump(
-                      activeKey: activeArtistQuickJumpKey,
-                      keys: artistQuickJumpKeys,
-                      enabledKeys: artistQuickJumpMap.keys.toSet(),
-                      i18n: i18n,
-                      onJump: (key) {
-                        onJumpToArtistKey(artistQuickJumpMap, key);
-                      },
+                  _ArtistQuickJump(
+                    artistCount: visibleArtists.length,
+                    padding: EdgeInsets.only(
+                      top: navMinimal ? 2 : 0,
+                      right: navMinimal ? 2 : 4,
+                      bottom: _artistsMasterPlayerSafeBottom,
                     ),
+                    activeKey: activeArtistQuickJumpKey,
+                    keys: artistQuickJumpKeys,
+                    enabledKeys: artistQuickJumpMap.keys.toSet(),
+                    i18n: i18n,
+                    onJump: (key) {
+                      onJumpToArtistKey(artistQuickJumpMap, key);
+                    },
                   ),
-                  SizedBox(width: navMinimal ? 2 : 4),
                   Expanded(
                     child: Stack(
                       clipBehavior: Clip.none,

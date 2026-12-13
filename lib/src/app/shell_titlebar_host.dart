@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'macos_full_screen_controls.dart';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,8 @@ class ShellTitlebarHost extends StatelessWidget {
     required this.immersiveOverlayVisible,
     required this.windowControlsLight,
     required this.isWindowMaximized,
+    required this.isWindowFullScreen,
+    required this.onExitFullScreen,
     required this.onPaneToggle,
     required this.onGoBack,
     required this.onWindowDragStart,
@@ -30,6 +33,8 @@ class ShellTitlebarHost extends StatelessWidget {
   final bool immersiveOverlayVisible;
   final bool? windowControlsLight;
   final bool isWindowMaximized;
+  final bool isWindowFullScreen;
+  final VoidCallback onExitFullScreen;
   final VoidCallback onPaneToggle;
   final VoidCallback onGoBack;
   final VoidCallback? onWindowDragStart;
@@ -76,6 +81,11 @@ class ShellTitlebarHost extends StatelessWidget {
               onTitlebarTap: onTitlebarTap,
               headeredPlaylistAppBar: layout.headeredPlaylistAppBar,
             ),
+          ),
+        if (Platform.isMacOS && isWindowFullScreen && !immersiveModeVisible)
+          MacOSFullScreenControls(
+            onClose: onClose,
+            onExitFullScreen: onExitFullScreen,
           ),
         if (Platform.isWindows &&
             (immersiveModeVisible || layout.minimalTitlebarHeight == 0))

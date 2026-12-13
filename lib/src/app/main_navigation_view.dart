@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -78,6 +79,7 @@ class MainNavigationView extends StatefulWidget {
     this.onRecentSearchRemove,
     this.onRecentSearchesClear,
     this.searchHistoryDismissEpoch = 0,
+    this.searchFocusEpoch = 0,
     this.onSearchHistoryOpenChanged,
     this.onWindowDragStart,
     this.onWindowDragEnd,
@@ -112,6 +114,7 @@ class MainNavigationView extends StatefulWidget {
   final ValueChanged<int>? onRecentSearchRemove;
   final VoidCallback? onRecentSearchesClear;
   final int searchHistoryDismissEpoch;
+  final int searchFocusEpoch;
   final ValueChanged<bool>? onSearchHistoryOpenChanged;
   final VoidCallback? onWindowDragStart;
   final VoidCallback? onWindowDragEnd;
@@ -213,15 +216,18 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     if (oldWidget.isPaneOpen != widget.isPaneOpen && widget.isPaneOpen) {
       _floatingTooltip = null;
     }
+    final searchFocusRequested =
+        oldWidget.searchFocusEpoch != widget.searchFocusEpoch;
     if (oldWidget.searchHistoryDismissEpoch !=
         widget.searchHistoryDismissEpoch) {
       _closeSearchHistory(unfocus: true);
-      return;
+      if (!searchFocusRequested) return;
     }
-    if (_focusSearchAfterPaneOpen && widget.isPaneOpen) {
+    if ((_focusSearchAfterPaneOpen || searchFocusRequested) &&
+        widget.isPaneOpen) {
       _focusSearchAfterPaneOpen = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _searchFocusNode.requestFocus();
+        if (mounted) _searchFocusNode.requestFocus();
       });
     }
     if (!_isSearchHistoryOpen &&

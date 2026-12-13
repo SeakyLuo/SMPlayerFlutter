@@ -9,7 +9,6 @@ class LibraryPagedQuery
     extends
         AutoDisposeFamilyAsyncNotifier<LibraryContentData, LibraryDataQuery> {
   var _generation = 0;
-  void Function()? _releaseCache;
   var _visibleOffset = 0;
   var _visibleIndex = 0;
   final _pages = <int, Map<int, LibrarySong>>{};
@@ -24,13 +23,14 @@ class LibraryPagedQuery
     });
     ref.watch(libraryQueryInvalidationProvider((query.kind, query.source)));
     _watchLibraryCollectionQuery(ref, query);
-    if (query.kind == LibraryQueryKind.playlists && query.playlistId != null)
+    if (query.kind == LibraryQueryKind.playlists && query.playlistId != null) {
       ref.watch(
         libraryPlaylistQueryInvalidationProvider((
           query.source,
           query.playlistId!,
         )),
       );
+    }
     final playlistOverrides = ref.read(libraryPlaylistOverridesProvider);
     final previous = state.valueOrNull;
     final previousIndex = _visibleIndex;
@@ -63,9 +63,14 @@ class LibraryPagedQuery
       _visibleIndex = page.anchorIndex ?? previousIndex;
       _pages[page.pageOffset] = page.songRows;
       await ref.read(libraryLoadedDataProvider.notifier).publish(page, query);
-      if (_generation == generation) _releaseCache = retainLibraryQuery(ref);
+      if (_generation == generation) retainLibraryQuery(ref);
     }
     return page;
+  }
+
+  bool hasWindow(int rowIndex) {
+    final size = arg.limit!;
+    return _pages.containsKey(rowIndex ~/ size * size);
   }
 
   Future<void> loadWindow(int rowIndex) async {

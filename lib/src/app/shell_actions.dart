@@ -9,6 +9,7 @@ class SmPlayerShellActions {
   const SmPlayerShellActions({
     required this.onOpenVoiceAssistant,
     required this.onExitWindowFullScreen,
+    this.onCloseWindow,
     this.onToggleWindowFullScreen,
     this.isWindowFullScreen = false,
     this.onEnterMiniMode,
@@ -19,6 +20,7 @@ class SmPlayerShellActions {
 
   final VoidCallback? onOpenVoiceAssistant;
   final Future<void> Function()? onExitWindowFullScreen;
+  final VoidCallback? onCloseWindow;
   final VoidCallback? onToggleWindowFullScreen;
   final bool isWindowFullScreen;
   final VoidCallback? onEnterMiniMode;

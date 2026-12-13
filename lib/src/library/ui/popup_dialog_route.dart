@@ -5,6 +5,7 @@ Future<T?> showScopedPopupDialog<T>({
   required WidgetBuilder builder,
 }) {
   final container = ProviderScope.containerOf(context, listen: false);
+  closeOpenMenuFlyouts();
   return showDialog<T>(
     context: context,
     barrierColor: Colors.transparent,

@@ -149,7 +149,7 @@ extension _LocalPageContent on _LocalPageState {
       builder: (context, constraints) {
         final isCompactLayout = constraints.maxWidth < localCompactBreakpoint;
         final selectableFolderPaths =
-            isCompactLayout
+            isCompactLayout && !usesMobileCollectionGrid
                 ? localCompactFolderTreeFolderPaths
                 : childFolders.map((folder) => folder.relativePath).toList();
         final selectableFolderPathSet = selectableFolderPaths.toSet();

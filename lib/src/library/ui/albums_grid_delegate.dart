@@ -7,18 +7,14 @@ part of 'albums_page.dart';
   required bool compact,
   bool multiSelect = false,
 }) {
-  final mobileColumns = _mobileAlbumColumns(context);
+  final mobile = usesMobileCollectionGrid;
   final railGap =
-      mobileColumns != null || compact
-          ? _albumCompactGridShellGap
-          : _albumGridShellGap;
+      mobile || compact ? _albumCompactGridShellGap : _albumGridShellGap;
   final padding = EdgeInsets.fromLTRB(
     12,
     8,
     12,
-    mobileColumns == null && multiSelect
-        ? multiSelectCommandBarScrollSpacer
-        : 28,
+    !mobile && multiSelect ? multiSelectCommandBarScrollSpacer : 28,
   );
   final shelfWidth =
       width -
@@ -28,10 +24,10 @@ part of 'albums_page.dart';
     _AlbumShelfMetrics(
       width: shelfWidth,
       columns:
-          mobileColumns ??
-          (shelfWidth / _albumTileTrackWidth).floor().clamp(1, 12),
-      caseSizeLimit:
-          mobileColumns == null ? _albumTileTrackWidth : double.infinity,
+          mobile
+              ? collectionGridColumns(context, shelfWidth)
+              : (shelfWidth / _albumTileTrackWidth).floor().clamp(1, 12),
+      caseSizeLimit: !mobile ? _albumTileTrackWidth : double.infinity,
       textScaler: MediaQuery.textScalerOf(context),
     ),
     padding,
@@ -40,7 +36,9 @@ part of 'albums_page.dart';
 }
 
 class _AlbumsLoadingGrid extends StatelessWidget {
-  const _AlbumsLoadingGrid();
+  const _AlbumsLoadingGrid({this.showSections = false});
+
+  final bool showSections;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +48,7 @@ class _AlbumsLoadingGrid extends StatelessWidget {
     final compactIndex =
         WorkspaceNavigationAppBarScope.of(context) ||
         _useAlbumQuickJumpPanel(MediaQuery.sizeOf(context).width);
+    final showQuickJumpRail = showSections && !compactIndex;
     return Semantics(
       liveRegion: true,
       label: i18n.t('nowPlaying.loading'),
@@ -60,7 +59,7 @@ class _AlbumsLoadingGrid extends StatelessWidget {
               final (metrics, padding, railGap) = _albumShelfLayout(
                 context,
                 constraints.maxWidth,
-                showQuickJumpRail: !compactIndex,
+                showQuickJumpRail: showQuickJumpRail,
                 compact:
                     constraints.maxWidth +
                         _albumsPagePadding(context).horizontal <
@@ -68,7 +67,7 @@ class _AlbumsLoadingGrid extends StatelessWidget {
               );
               return Row(
                 children: [
-                  if (!compactIndex) ...[
+                  if (showQuickJumpRail) ...[
                     _AlbumsQuickJump(
                       activeKey: '',
                       keys: libraryQuickJumpKeys(index: i18n.libraryIndex),
@@ -86,13 +85,14 @@ class _AlbumsLoadingGrid extends StatelessWidget {
                           padding: padding,
                           sliver: SliverMainAxisGroup(
                             slivers: [
-                              SliverToBoxAdapter(
-                                child: _AlbumSectionHeading(
-                                  label: '#',
-                                  count: null,
-                                  i18n: i18n,
+                              if (showSections)
+                                SliverToBoxAdapter(
+                                  child: _AlbumSectionHeading(
+                                    label: '#',
+                                    count: null,
+                                    i18n: i18n,
+                                  ),
                                 ),
-                              ),
                               SliverFixedExtentList.builder(
                                 itemExtent: metrics.rowHeight,
                                 itemCount:

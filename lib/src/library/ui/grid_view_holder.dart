@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -134,6 +135,12 @@ class _GridViewHolderState extends ConsumerState<GridViewHolder> {
         alignment: Alignment.topLeft,
         child: GestureDetector(
           onTap: widget.onOpen,
+          onLongPress:
+              mobileControls(context) &&
+                      !widget.selectionMode &&
+                      widget.onContextMenu != null
+                  ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))
+                  : null,
           onSecondaryTapDown: (details) {
             if (widget.onContextMenu != null) {
               unawaited(_openContextMenu(details.globalPosition));
@@ -213,6 +220,11 @@ class _GridViewHolderState extends ConsumerState<GridViewHolder> {
                   artworkUrls: getPlaylistArtworkDisplayUrls(_artworkUrls),
                   fallback: const DefaultAlbumArtwork(),
                   selectedMark: selectedMark,
+                  touchPlay:
+                      mobileControls(context) &&
+                      !widget.selectionMode &&
+                      !widget.sorting &&
+                      widget.onContextMenu == null,
                   showActions:
                       !widget.selectionMode && !widget.sorting && _hovered,
                   artworkKey: widget.artworkKey,
@@ -237,7 +249,7 @@ class _GridViewHolderState extends ConsumerState<GridViewHolder> {
                     ),
                   ],
                 ),
-                if (widget.showDragHandle)
+                if (widget.showDragHandle && !mobileControls(context))
                   _GridViewHolderDragHandle(
                     visible: widget.dragging || (_hovered && !widget.sorting),
                     tooltip: widget.dragTooltip ?? '',

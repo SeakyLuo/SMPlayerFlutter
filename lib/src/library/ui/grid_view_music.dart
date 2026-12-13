@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 
 import 'local_song_drag.dart';
@@ -22,6 +23,8 @@ import 'local_page_model.dart';
 import 'local_page_quick_jump.dart';
 import 'quick_jump_rail.dart';
 import 'song_artwork.dart';
+
+part 'local_song_row.dart';
 
 class LocalGridViewMusic extends StatelessWidget {
   const LocalGridViewMusic({
@@ -101,6 +104,14 @@ class LocalGridViewMusic extends StatelessWidget {
                       reserveSeparatorSpace: true,
                       child: DraggableLocalSong(
                         key: GlobalObjectKey(currentSongs[index]),
+                        song: currentSongs[index],
+                        selected: selectedSongIds.contains(
+                          currentSongs[index].id,
+                        ),
+                        multiSelect: multiSelect,
+                        onMenu:
+                            (position) =>
+                                onOpenSongMenu(currentSongs[index], position),
                         payload: _songDragPayload(
                           currentSongs[index],
                           effectiveSelectedSongIds,
@@ -154,6 +165,10 @@ class LocalGridViewMusic extends StatelessWidget {
                 for (final song in currentSongs)
                   DraggableLocalSong(
                     key: GlobalObjectKey(song),
+                    song: song,
+                    selected: selectedSongIds.contains(song.id),
+                    multiSelect: multiSelect,
+                    onMenu: (position) => onOpenSongMenu(song, position),
                     payload: _songDragPayload(song, effectiveSelectedSongIds),
                     feedbackWidth: 180,
                     located: song.id == locatedSongId,
@@ -458,6 +473,10 @@ class LocalSongGridItemState extends State<LocalSongGridItem> {
                     children: [
                       Expanded(
                         child: Tooltip(
+                          triggerMode:
+                              mobileControls(context)
+                                  ? TooltipTriggerMode.manual
+                                  : null,
                           message: widget.song.title,
                           child: Text(
                             widget.song.title,
@@ -638,82 +657,6 @@ class _LocalGridSongArtistLinkState extends State<_LocalGridSongArtistLink> {
 String _primaryLocalArtist(LibrarySong song, SmPlayerI18n i18n) {
   final artists = getSongArtists(song);
   return artists.isEmpty ? i18n.t('common.artistUnknown') : artists.first;
-}
-
-class CompactLocalSongRow extends StatelessWidget {
-  const CompactLocalSongRow({
-    super.key,
-    required this.song,
-    required this.selected,
-    required this.current,
-    required this.playing,
-    required this.selectionMode,
-    required this.i18n,
-    required this.onPlay,
-    required this.onPlayButton,
-    required this.onTogglePlayPause,
-    required this.onToggleSelection,
-    required this.onPlayNext,
-    required this.onToggleFavorite,
-    required this.onAddSong,
-    required this.onOpenMenu,
-  });
-
-  final LibrarySong song;
-  final bool selected;
-  final bool current;
-  final bool playing;
-  final bool selectionMode;
-  final SmPlayerI18n i18n;
-  final VoidCallback onPlay;
-  final VoidCallback onPlayButton;
-  final VoidCallback onTogglePlayPause;
-  final VoidCallback onToggleSelection;
-  final VoidCallback onPlayNext;
-  final VoidCallback onToggleFavorite;
-  final FutureOr<void> Function(Offset) onAddSong;
-  final FutureOr<void> Function(Offset) onOpenMenu;
-
-  @override
-  Widget build(BuildContext context) {
-    return PlaylistControlItem(
-      song: song,
-      current: current,
-      playing: playing,
-      selected: selected,
-      selectionMode: selectionMode,
-      showAlbum: true,
-      variant: PlaylistControlItemVariant.compact,
-      showCompactPrimaryActions: true,
-      collapseCompactPrimaryActions: true,
-      keepFavoriteActionInCompact: true,
-      keepAddToActionInCompact: true,
-      playNextLabel: i18n.t('context.playNext'),
-      addToPlaylistLabel: i18n.t('context.addToPlaylist'),
-      favoriteLabel:
-          song.favorite
-              ? i18n.t('context.removeFavorite')
-              : i18n.t('context.addFavorite'),
-      moreLabel: i18n.t('player.more'),
-      onActivateRow: onPlay,
-      onPlayTrack: onPlayButton,
-      onTogglePlayPause: onTogglePlayPause,
-      onToggleSelection: onToggleSelection,
-      onPlayNextClick: onPlayNext,
-      onToggleFavoriteClick: onToggleFavorite,
-      onAddToPlaylistClick:
-          (buttonContext) => invokeAtButtonBottom(buttonContext, onAddSong),
-      onSeeArtist: (artist) {
-        context.go('/artists?artist=${Uri.encodeQueryComponent(artist)}');
-      },
-      onSeeAlbum: () {
-        context.go(
-          '/albums?album=${Uri.encodeQueryComponent(displayAlbum(song, i18n))}',
-        );
-      },
-      onOpenContextMenu: onOpenMenu,
-    );
-  }
 }
 
 class RoundSongAction extends StatelessWidget {

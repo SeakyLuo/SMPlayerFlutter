@@ -8,6 +8,18 @@ const _nowPlayingPlaylistType = 2;
 const _historyPlaylistType = 3;
 const _recentNowPlayingLimit = 10;
 
+void migrateNowPlayingDisplayMode(Database db) {
+  final columns = db.select('PRAGMA table_info(Settings)');
+  db.execute(
+    "ALTER TABLE Settings ADD COLUMN NowPlayingDisplayMode TEXT NOT NULL DEFAULT 'List'",
+  );
+  if (columns.any((column) => column['name'] == 'NowPlayingGalleryEnabled')) {
+    db.execute(
+      "UPDATE Settings SET NowPlayingDisplayMode = 'Gallery' WHERE NowPlayingGalleryEnabled = 1",
+    );
+  }
+}
+
 void migratePlaylistType(Database db) {
   final columns =
       db

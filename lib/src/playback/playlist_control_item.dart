@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../remote/music_share_access.dart';
@@ -118,6 +119,7 @@ class PlaylistControlItem extends ConsumerStatefulWidget {
     this.keepAddToActionInCompact = false,
     this.favoriteLoading = false,
     this.swipeEnabled = true,
+    this.longPressMenuEnabled = true,
     this.favoriteSwipeEnabled = true,
     this.searchQuery = '',
     this.showBottomBorder = true,
@@ -158,6 +160,7 @@ class PlaylistControlItem extends ConsumerStatefulWidget {
   final bool keepAddToActionInCompact;
   final bool favoriteLoading;
   final bool swipeEnabled;
+  final bool longPressMenuEnabled;
   final bool favoriteSwipeEnabled;
   final String searchQuery;
   final bool showBottomBorder;
@@ -254,10 +257,12 @@ class _PlaylistControlItemState extends ConsumerState<PlaylistControlItem> {
 
   int get _startSwipeActionCount =>
       (_showFavoriteSwipeAction ? 1 : 0) +
-      (widget.onAddToPlaylistClick == null ? 0 : 1);
+      (mobileControls(context) || widget.onAddToPlaylistClick == null ? 0 : 1);
 
   int get _endSwipeActionCount =>
-      1 +
+      (mobileControls(context)
+          ? (widget.onAddToPlaylistClick == null ? 0 : 1)
+          : 1) +
       (widget.onPlayNextClick == null ? 0 : 1) +
       (widget.onRemoveFromListClick == null ? 0 : 1);
 
@@ -301,8 +306,9 @@ class _PlaylistControlItemState extends ConsumerState<PlaylistControlItem> {
       }
       return;
     }
-    if (widget.onActivateRow case final onActivateRow?) {
-      onActivateRow();
+    final activate = widget.onActivateRow;
+    if (activate != null && !(mobileControls(context) && widget.current)) {
+      activate();
       return;
     }
     if (widget.current) {

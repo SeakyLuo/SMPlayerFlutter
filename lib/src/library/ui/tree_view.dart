@@ -10,6 +10,8 @@ import 'local_view_shared.dart';
 import 'grid_view_folder.dart';
 import 'grid_view_music.dart';
 import 'local_page_model.dart';
+import '../../app/touch_actions.dart';
+import 'local_touch_drag.dart';
 
 class LocalTreeView extends StatelessWidget {
   const LocalTreeView({
@@ -101,7 +103,7 @@ class LocalTreeView extends StatelessWidget {
                 start: row.depth * 22.0,
                 bottom: 1,
               ),
-              child: _buildSong(row.song!),
+              child: _buildSong(context, row.song!),
             ),
       ],
     );
@@ -135,22 +137,39 @@ class LocalTreeView extends StatelessWidget {
     );
   }
 
-  Widget _buildSong(LibrarySong song) => CompactLocalSongRow(
-    song: song,
-    selected: selectedSongIds.contains(song.id),
-    current: song.id == selectedTrackId,
-    playing: song.id == selectedTrackId && isPlaying,
-    selectionMode: multiSelect,
-    i18n: i18n,
-    onPlay: () => onPlayTrack(song.id, queueSongIds),
-    onPlayButton: () => onPlaySong(song.id),
-    onTogglePlayPause: onTogglePlayPause,
-    onToggleSelection: () => onToggleSongSelection(song.id),
-    onPlayNext: () => onPlayNext(song.id),
-    onToggleFavorite: () => onToggleFavorite(song.id, !song.favorite),
-    onAddSong: (position) => onAddSong(song, position),
-    onOpenMenu: (position) => onOpenSongMenu(song, position),
-  );
+  Widget _buildSong(BuildContext context, LibrarySong song) {
+    final child = CompactLocalSongRow(
+      song: song,
+      selected: selectedSongIds.contains(song.id),
+      current: song.id == selectedTrackId,
+      playing: song.id == selectedTrackId && isPlaying,
+      selectionMode: multiSelect,
+      i18n: i18n,
+      onPlay: () => onPlayTrack(song.id, queueSongIds),
+      onPlayButton: () => onPlaySong(song.id),
+      onTogglePlayPause: onTogglePlayPause,
+      onToggleSelection: () => onToggleSongSelection(song.id),
+      onPlayNext: () => onPlayNext(song.id),
+      onToggleFavorite: () => onToggleFavorite(song.id, !song.favorite),
+      onAddSong: (position) => onAddSong(song, position),
+      onOpenMenu: (position) => onOpenSongMenu(song, position),
+    );
+
+    if (!mobileControls(context) ||
+        (multiSelect && !selectedSongIds.contains(song.id))) {
+      return child;
+    }
+    return LocalTouchDrag(
+      path: song.path,
+      title: song.title,
+      payload: LocalItemsDragPayload(
+        songIds: multiSelect ? selectedSongIds.toList() : [song.id],
+        folderPaths: const [],
+      ),
+      onMenu: multiSelect ? null : (position) => onOpenSongMenu(song, position),
+      child: child,
+    );
+  }
 
   LocalItemsDragPayload _folderDragPayload(FolderNode folder) {
     final folderPaths =

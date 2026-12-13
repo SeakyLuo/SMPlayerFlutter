@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -16,83 +17,7 @@ import 'package:smplayer_flutter/src/playback/immersive_mode_top_button_style.da
 import 'package:smplayer_flutter/src/settings/settings_model.dart'
     show LyricsRequestMode;
 
-String formatImmersiveModeLyricSeekTimeValue(double seconds) {
-  final wholeSeconds = seconds.floor();
-  final minutes = wholeSeconds ~/ 60;
-  final remainingSeconds = wholeSeconds % 60;
-  return '$minutes:${remainingSeconds.toString().padLeft(2, '0')}';
-}
-
-class _ImmersiveLyricsLine {
-  const _ImmersiveLyricsLine({
-    required this.id,
-    required this.text,
-    required this.seekSeconds,
-    required this.active,
-  });
-
-  final int id;
-  final String text;
-  final double seekSeconds;
-  final bool active;
-}
-
-List<_ImmersiveLyricsLine> _getImmersiveLyricsLines({
-  required LyricsSnapshot? lyrics,
-  required double progressSeconds,
-  required double durationSeconds,
-}) {
-  final snapshot = lyrics;
-  if (snapshot == null || snapshot.lines.isEmpty) {
-    return const [];
-  }
-
-  final lines =
-      snapshot.lines.where((line) => line.text.trim().isNotEmpty).toList();
-  if (lines.isEmpty) {
-    return const [];
-  }
-  final lastLineIndex = max(1, lines.length - 1);
-  final progressRatio =
-      durationSeconds > 0 ? (progressSeconds / durationSeconds).clamp(0, 1) : 0;
-  final timedLines = lines.where((line) => line.timestampMs != null).toList();
-  if (timedLines.isNotEmpty) {
-    final progressMs = (progressSeconds * 1000).floor();
-    var activeLineId = timedLines.first.id;
-    for (final line in timedLines) {
-      if (line.timestampMs! > progressMs) {
-        break;
-      }
-      activeLineId = line.id;
-    }
-    return [
-      for (var index = 0; index < lines.length; index += 1)
-        _ImmersiveLyricsLine(
-          id: lines[index].id,
-          text: lines[index].text.trim(),
-          seekSeconds:
-              lines[index].timestampMs == null
-                  ? durationSeconds * (index / lastLineIndex)
-                  : lines[index].timestampMs! / 1000,
-          active: lines[index].id == activeLineId,
-        ),
-    ];
-  }
-
-  final activeIndex = min(
-    lines.length - 1,
-    (lines.length * progressRatio).floor(),
-  );
-  return [
-    for (var index = 0; index < lines.length; index += 1)
-      _ImmersiveLyricsLine(
-        id: lines[index].id,
-        text: lines[index].text.trim(),
-        seekSeconds: durationSeconds * (index / lastLineIndex),
-        active: index == activeIndex,
-      ),
-  ];
-}
+part 'immersive_lyrics_lines.dart';
 
 class ImmersiveModeLyrics extends ConsumerStatefulWidget {
   const ImmersiveModeLyrics({
@@ -540,7 +465,7 @@ class _ImmersiveModeLyricsState extends ConsumerState<ImmersiveModeLyrics> {
                 : constraints.maxWidth;
         final viewportWidth = MediaQuery.sizeOf(context).width;
         final seekButtonRight =
-            widget.compact
+            widget.compact && !mobileControls(context)
                 ? (constraints.maxWidth - viewportWidth) / 2 + 10
                 : 0.0;
         final seekButtonIconSize = widget.compact ? 16.0 : 18.0;
@@ -773,37 +698,51 @@ class _ImmersiveModeLyricsState extends ConsumerState<ImmersiveModeLyrics> {
                         _scheduleLyricsRestore();
                       }
                     },
-                    child: SmPlayerTextIconButtonTheme(
-                      colors: topButtonColors,
-                      child: SmPlayerTextIconButton(
-                        key: const ValueKey('ImmersiveMode.LyricSeekButton'),
-                        label: formatImmersiveModeLyricSeekTimeValue(
-                          previewLine.seekSeconds,
-                        ),
-                        tooltipEnabled: false,
-                        borderRadius: 999,
-                        height: 34,
-                        horizontalPadding: 12,
-                        verticalPadding: 0,
-                        iconSize: seekButtonIconSize,
-                        iconGap: seekButtonGap,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        fontVariations: const [FontVariation.weight(750)],
-                        glassSettings: glassSettings,
-                        onPressed: () {
-                          _seekToLine(previewLine);
-                        },
-                        iconWidget: SmPlayerPlayIcon(
-                          key: const ValueKey('ImmersiveMode.LyricSeekIcon'),
-                          size: seekButtonIconSize,
-                        ),
-                        child: Text(
-                          formatImmersiveModeLyricSeekTimeValue(
+                    child: Listener(
+                      onPointerDown:
+                          mobileControls(context)
+                              ? (_) => _restoreTimer?.cancel()
+                              : null,
+                      onPointerCancel:
+                          mobileControls(context)
+                              ? (_) => _scheduleLyricsRestore()
+                              : null,
+                      onPointerUp:
+                          mobileControls(context)
+                              ? (_) => _scheduleLyricsRestore()
+                              : null,
+                      child: SmPlayerTextIconButtonTheme(
+                        colors: topButtonColors,
+                        child: SmPlayerTextIconButton(
+                          key: const ValueKey('ImmersiveMode.LyricSeekButton'),
+                          label: formatImmersiveModeLyricSeekTimeValue(
                             previewLine.seekSeconds,
                           ),
-                          style: const TextStyle(
-                            fontFeatures: [FontFeature.tabularFigures()],
+                          tooltipEnabled: false,
+                          borderRadius: 999,
+                          height: mobileControls(context) ? 44 : 34,
+                          horizontalPadding: 12,
+                          verticalPadding: 0,
+                          iconSize: seekButtonIconSize,
+                          iconGap: seekButtonGap,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          fontVariations: const [FontVariation.weight(750)],
+                          glassSettings: glassSettings,
+                          onPressed: () {
+                            _seekToLine(previewLine);
+                          },
+                          iconWidget: SmPlayerPlayIcon(
+                            key: const ValueKey('ImmersiveMode.LyricSeekIcon'),
+                            size: seekButtonIconSize,
+                          ),
+                          child: Text(
+                            formatImmersiveModeLyricSeekTimeValue(
+                              previewLine.seekSeconds,
+                            ),
+                            style: const TextStyle(
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
                       ),

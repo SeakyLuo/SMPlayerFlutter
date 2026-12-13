@@ -329,12 +329,17 @@ class LibraryRepository
     );
   }
 
-  Future<void> saveViewState({String? lastPage, int? lastPlaylistId}) async {
+  Future<void> saveViewState({
+    String? lastPage,
+    int? lastPlaylistId,
+    settings.NowPlayingDisplayMode? nowPlayingDisplayMode,
+  }) async {
     final databaseFile = await _resolveDatabaseFile();
     await _settingsService.saveViewState(
       databaseFile,
       lastPage: lastPage,
       lastPlaylistId: lastPlaylistId,
+      nowPlayingDisplayMode: nowPlayingDisplayMode,
     );
   }
 

@@ -171,9 +171,9 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     unawaited(_desktopFeatureService.setWindowFullScreen(nextFullScreen));
   }
 
-  void _exitDesktopWindowFullScreen() {
+  Future<void> _exitDesktopWindowFullScreen() {
     _setDesktopWindowFullScreen(false);
-    unawaited(_desktopFeatureService.setWindowFullScreen(false));
+    return _desktopFeatureService.setWindowFullScreen(false);
   }
 
   void _enterMiniMode() {

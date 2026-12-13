@@ -1,3 +1,5 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
+import '../library/ui/collection_grid_columns.dart';
 import '../library/ui/library_scope_access.dart';
 import 'package:smplayer_flutter/src/library/ui/library_load_failure.dart';
 import '../remote/music_source_providers.dart';
@@ -78,10 +80,6 @@ enum RecentPlayedFilter { songs, artists, albums, playlists, nowPlaying }
 
 const _recentMinimalPageHorizontalPadding = 8.0;
 const _recentPlayedFilterRadius = 999.0;
-const _recentCollectionTileWidth = 180.0;
-const _recentCollectionTileHeight = gridViewHolderHeight;
-const _recentCollectionColumnGap = 30.0;
-const _recentCollectionRowGap = 26.0;
 const _recentArtistMinColumnWidth = 260.0;
 const _recentArtistColumnGap = 12.0;
 const _recentArtistRowHeight = artistRowHeight;
@@ -522,7 +520,7 @@ class _RecentPageState extends ConsumerState<RecentPage>
                       i18n: i18n,
                       multiSelect: _multiSelect,
                       selectedEntryIds: _selectedSearchIds,
-                      routeForSearchHistory: _routeForSearchHistory,
+                      routeForSearchHistory: routeForRecentSearch,
                       onToggleMultiSelect: () {
                         setState(() {
                           _multiSelect = !_multiSelect;

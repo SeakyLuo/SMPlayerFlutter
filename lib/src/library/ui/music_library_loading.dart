@@ -6,18 +6,20 @@ class _MusicLibraryLoadingState extends StatelessWidget {
     required this.columnWidths,
     required this.sortCriterion,
     required this.sortDirection,
+    required this.showQuickJump,
   });
   final SmPlayerI18n i18n;
   final Map<_LibraryColumn, double> columnWidths;
   final MusicLibrarySortCriterion sortCriterion;
   final MusicLibrarySortDirection sortDirection;
+  final bool showQuickJump;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final appBar = WorkspaceNavigationAppBarScope.of(context);
       final compact =
-          constraints.maxWidth < 720 &&
-          WorkspaceNavigationAppBarScope.of(context);
+          mobileControls(context) || (constraints.maxWidth < 720 && appBar);
       final colors = _LibraryPalette.of(context);
       return IgnorePointer(
         child: DecoratedBox(
@@ -32,7 +34,8 @@ class _MusicLibraryLoadingState extends StatelessWidget {
               padding: compact ? EdgeInsets.zero : const EdgeInsets.all(10),
               child: Row(
                 children: [
-                  if (!compact)
+                  if (showQuickJump &&
+                      (!compact || (mobileControls(context) && !appBar)))
                     _QuickJumpRail(
                       activeKey: '',
                       keys: libraryQuickJumpKeys(index: i18n.libraryIndex),

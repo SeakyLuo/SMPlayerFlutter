@@ -60,23 +60,12 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
       i18n: i18n,
       searchSuggestions: searchSuggestions,
       searchHistoryEntries: searchHistoryEntries,
-      onCreatePlaylist:
-          !canCreateSourcePlaylist()
-              ? null
-              : () => _createPlaylist(context, i18n, snapshot),
     );
 
     return Column(
       children: [
         if (!useWorkspaceAppBar) ...[
-          _buildGridToolbar(
-            i18n,
-            searchSuggestions,
-            searchHistoryEntries,
-            !canCreateSourcePlaylist()
-                ? null
-                : () => _createPlaylist(context, i18n, snapshot),
-          ),
+          _buildGridToolbar(i18n, searchSuggestions, searchHistoryEntries),
           const SizedBox(height: 12),
         ],
         Expanded(
@@ -87,12 +76,7 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                     child: _PlaylistsEmptyState(
                       searching: _searchQuery.isNotEmpty,
                       onAction:
-                          _searchQuery.isEmpty
-                              ? !canCreateSourcePlaylist()
-                                  ? null
-                                  : () =>
-                                      _createPlaylist(context, i18n, snapshot)
-                              : _clearSearch,
+                          _searchQuery.isEmpty ? _createPlaylist : _clearSearch,
                       title:
                           _searchQuery.isEmpty
                               ? i18n.t('playlists.none')
@@ -167,7 +151,68 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                               );
                                             }
 
-                                            return Draggable<int>(
+                                            final card = GridViewHolder(
+                                              fillWidth: true,
+                                              playlist: playlist,
+                                              songs: playlistSongs,
+                                              subtitle: i18n.t(
+                                                'playlists.songCount',
+                                                {'count': playlist.songCount},
+                                              ),
+                                              playTooltip: i18n.t(
+                                                'context.play',
+                                              ),
+                                              dragTooltip: i18n.t(
+                                                'playlists.dragToSort',
+                                              ),
+                                              cardKey: const ValueKey(
+                                                'Playlists.PlaylistCard',
+                                              ),
+                                              artworkKey: const ValueKey(
+                                                'Playlists.ArtworkSurface',
+                                              ),
+                                              dragging: false,
+                                              sorting:
+                                                  _draggingPlaylistId != null,
+                                              selected: false,
+                                              onOpen: () {
+                                                _persistLastPlaylist(
+                                                  playlist.id,
+                                                );
+                                                context.go(
+                                                  '/playlists/${playlist.id}',
+                                                );
+                                              },
+                                              onPlay: () {
+                                                if (playlist.songIds.isEmpty)
+                                                  return;
+                                                unawaited(
+                                                  recordRecentPlaylistPlayback(
+                                                    ref,
+                                                    playlist.id,
+                                                  ),
+                                                );
+                                                _playTrack(
+                                                  snapshot,
+                                                  i18n,
+                                                  playlist.songIds.first,
+                                                  playlist.songIds,
+                                                );
+                                              },
+                                              onContextMenu: (position) {
+                                                return _showPlaylistMenu(
+                                                  context,
+                                                  i18n,
+                                                  snapshot,
+                                                  playlist,
+                                                  position,
+                                                );
+                                              },
+                                            );
+                                            final mobile = mobileControls(
+                                              context,
+                                            );
+                                            final drag = Draggable<int>(
                                               maxSimultaneousDrags:
                                                   canEditPlaylist(playlist)
                                                       ? 1
@@ -261,64 +306,34 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                                 );
                                                 _commitPlaylistPreview();
                                               },
-                                              child: GridViewHolder(
-                                                fillWidth: true,
-                                                playlist: playlist,
-                                                songs: playlistSongs,
-                                                subtitle: i18n.t(
-                                                  'playlists.songCount',
-                                                  {'count': playlist.songCount},
-                                                ),
-                                                playTooltip: i18n.t(
-                                                  'context.play',
-                                                ),
-                                                dragTooltip: i18n.t(
-                                                  'playlists.dragToSort',
-                                                ),
-                                                cardKey: const ValueKey(
-                                                  'Playlists.PlaylistCard',
-                                                ),
-                                                artworkKey: const ValueKey(
-                                                  'Playlists.ArtworkSurface',
-                                                ),
-                                                dragging: false,
-                                                sorting:
-                                                    _draggingPlaylistId != null,
-                                                selected: false,
-                                                onOpen: () {
-                                                  _persistLastPlaylist(
-                                                    playlist.id,
-                                                  );
-                                                  context.go(
-                                                    '/playlists/${playlist.id}',
-                                                  );
-                                                },
-                                                onPlay: () {
-                                                  if (playlist.songIds.isEmpty)
-                                                    return;
-                                                  unawaited(
-                                                    recordRecentPlaylistPlayback(
-                                                      ref,
-                                                      playlist.id,
+                                              child:
+                                                  mobile
+                                                      ? const TouchReorderHandle()
+                                                      : card,
+                                            );
+                                            if (!mobile) return drag;
+                                            if (!canEditPlaylist(playlist)) {
+                                              return card;
+                                            }
+                                            return Stack(
+                                              fit: StackFit.expand,
+                                              children: [
+                                                card,
+                                                Positioned(
+                                                  top: 0,
+                                                  left: 0,
+                                                  child: Material(
+                                                    color: Colors.black54,
+                                                    shape: const CircleBorder(),
+                                                    child: IconTheme(
+                                                      data: const IconThemeData(
+                                                        color: Colors.white,
+                                                      ),
+                                                      child: drag,
                                                     ),
-                                                  );
-                                                  _playTrack(
-                                                    snapshot,
-                                                    i18n,
-                                                    playlist.songIds.first,
-                                                    playlist.songIds,
-                                                  );
-                                                },
-                                                onContextMenu: (position) {
-                                                  return _showPlaylistMenu(
-                                                    context,
-                                                    i18n,
-                                                    snapshot,
-                                                    playlist,
-                                                    position,
-                                                  );
-                                                },
-                                              ),
+                                                  ),
+                                                ),
+                                              ],
                                             );
                                           },
                                         );

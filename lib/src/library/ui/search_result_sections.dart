@@ -471,12 +471,11 @@ class _SearchResultSection extends StatelessWidget {
 
   Widget _buildCards(BuildContext context, int visibleCount) {
     if (section.type == SearchResultType.albums) {
-      return Wrap(
-        spacing: 30,
-        runSpacing: 26,
+      return CollectionCardGrid(
         children: [
           for (final card in section.cards.take(visibleCount))
             AlbumTile(
+              fillWidth: usesMobileCollectionGrid,
               album: getSearchAlbumTileData(card, songsById, i18n),
               searchQuery: query,
               multiSelect: selection.multiSelect,

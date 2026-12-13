@@ -1,9 +1,11 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'library_scope_access.dart';
 import 'library_query_failure.dart';
 import 'package:smplayer_flutter/src/library/ui/library_load_failure.dart';
 import 'package:smplayer_flutter/src/remote/music_share_access.dart';
 import '../../remote/music_source_providers.dart';
 import 'dart:async';
+import '../../playback/playlist_control_item.dart';
 import 'dart:math';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -159,6 +161,7 @@ class _MusicLibraryPageState extends ConsumerState<MusicLibraryPage> {
     required String routePath,
     required String title,
     bool showActions = true,
+    bool showQuickJump = false,
     required bool quickJumpActive,
     String? quickJumpLabel,
     required bool multiSelect,
@@ -166,7 +169,7 @@ class _MusicLibraryPageState extends ConsumerState<MusicLibraryPage> {
     required String exitMultiSelectTooltip,
   }) {
     final signature =
-        '$showPortal:$routePath:$title:$showActions:$quickJumpActive:$quickJumpLabel:$multiSelect';
+        '$showPortal:$routePath:$title:$showActions:$showQuickJump:$quickJumpActive:$quickJumpLabel:$multiSelect';
     if (_appBarPortalSignature == signature) {
       return;
     }
@@ -188,62 +191,65 @@ class _MusicLibraryPageState extends ConsumerState<MusicLibraryPage> {
         routePath: routePath,
         title: title,
         content:
-            !showActions
+            !showActions && !showQuickJump
                 ? const SizedBox.shrink()
                 : CommandBar(
                   style: CommandBarStyleVariant.appBar,
                   dynamicOverflow: false,
                   children: [
-                    CommandBarButton(
-                      key: const ValueKey('MusicLibrary.MultiSelectToggle'),
-                      iconWidget: Builder(
-                        builder: (context) {
-                          final theme = IconTheme.of(context);
-                          return UniformMultiSelectIcon(
-                            size: theme.size!,
-                            color: theme.color!,
-                            strokeWidth: 1.2,
-                          );
+                    if (showActions)
+                      CommandBarButton(
+                        key: const ValueKey('MusicLibrary.MultiSelectToggle'),
+                        iconWidget: Builder(
+                          builder: (context) {
+                            final theme = IconTheme.of(context);
+                            return UniformMultiSelectIcon(
+                              size: theme.size!,
+                              color: theme.color!,
+                              strokeWidth: 1.2,
+                            );
+                          },
+                        ),
+                        label: multiSelectLabel,
+                        showLabel: false,
+                        active: multiSelect,
+                        activeMatchesHover: true,
+                        tooltip:
+                            multiSelect
+                                ? exitMultiSelectTooltip
+                                : multiSelectLabel,
+                        canOverflow: false,
+                        minWidth: 40,
+                        maxWidth: 40,
+                        horizontalPadding: 0,
+                        onPressed: () {
+                          setState(() {
+                            _quickJumpPanelOpen = false;
+                            _selection.toggleMultiSelect();
+                          });
                         },
                       ),
-                      label: multiSelectLabel,
-                      showLabel: false,
-                      active: multiSelect,
-                      activeMatchesHover: true,
-                      tooltip:
-                          multiSelect
-                              ? exitMultiSelectTooltip
-                              : multiSelectLabel,
-                      canOverflow: false,
-                      minWidth: 40,
-                      maxWidth: 40,
-                      horizontalPadding: 0,
-                      onPressed: () {
-                        setState(() {
-                          _quickJumpPanelOpen = false;
-                          _selection.toggleMultiSelect();
-                        });
-                      },
-                    ),
-                    CommandBarButton(
-                      key: const ValueKey('MusicLibrary.QuickJumpToggle'),
-                      label: quickJumpLabel ?? LibraryQuickJumpIcon.label,
-                      iconWidget:
-                          quickJumpLabel == null
-                              ? const LibraryQuickJumpIcon()
-                              : null,
-                      showLabel: quickJumpLabel != null,
-                      active: quickJumpActive,
-                      canOverflow: false,
-                      minWidth: 40,
-                      maxWidth: quickJumpLabel == null ? 40 : null,
-                      horizontalPadding: quickJumpLabel == null ? 0 : 8,
-                      onPressed: () {
-                        setState(() {
-                          _quickJumpPanelOpen = !_quickJumpPanelOpen;
-                        });
-                      },
-                    ),
+                    if (showQuickJump)
+                      CommandBarButton(
+                        key: const ValueKey('MusicLibrary.QuickJumpToggle'),
+                        disabled: !showActions,
+                        label: quickJumpLabel ?? LibraryQuickJumpIcon.label,
+                        iconWidget:
+                            quickJumpLabel == null
+                                ? const LibraryQuickJumpIcon()
+                                : null,
+                        showLabel: quickJumpLabel != null,
+                        active: quickJumpActive,
+                        canOverflow: false,
+                        minWidth: 40,
+                        maxWidth: quickJumpLabel == null ? 40 : null,
+                        horizontalPadding: quickJumpLabel == null ? 0 : 8,
+                        onPressed: () {
+                          setState(() {
+                            _quickJumpPanelOpen = !_quickJumpPanelOpen;
+                          });
+                        },
+                      ),
                   ],
                 ),
       );

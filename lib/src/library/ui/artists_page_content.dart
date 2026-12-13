@@ -96,6 +96,7 @@ extension _ArtistsPageContent on _ArtistsPageState {
           searchHistoryCount: 0,
         );
         final master = _ArtistsLoadingMaster(
+          artistCount: snapshotValue.valueOrNull?.artistSummaries.length ?? 0,
           sortCriterion: _artistSortCriterion,
           onChangeArtistSort: _changeArtistSort,
           showSearch: !useWorkspaceAppBar,

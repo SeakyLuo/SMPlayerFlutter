@@ -3,6 +3,8 @@ import 'source_group_play.dart';
 import 'source_random_play.dart';
 import 'package:smplayer_flutter/src/playback/source_quick_play.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
+import '../app/macos_full_screen_controls.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -160,7 +162,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
         _activePointers.isNotEmpty) {
       return;
     }
-    _playerBarHideTimer = Timer(const Duration(seconds: 5), () {
+    _playerBarHideTimer = Timer(playerControlsHideDelay, () {
       setState(() => _playerBarVisible = false);
     });
   }
@@ -614,6 +616,13 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                     },
                   ),
                   playerBarLayer,
+                  if (Platform.isMacOS &&
+                      shellActions?.isWindowFullScreen == true)
+                    MacOSFullScreenControls(
+                      visible: _playerBarVisible && !_isExiting,
+                      onClose: shellActions!.onCloseWindow,
+                      onExitFullScreen: shellActions.onExitWindowFullScreen,
+                    ),
                   if (!useQueueSheet) buildQueueLayer(viewportWidth),
                   if (noticeText != null)
                     Positioned(

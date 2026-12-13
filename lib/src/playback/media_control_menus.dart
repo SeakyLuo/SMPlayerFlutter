@@ -120,7 +120,7 @@ Future<void> showMediaControlMoreMenu({
     return;
   }
 
-  final items = _buildPlayerMoreMenuItems(
+  final items = buildPlayerMoreMenuItems(
     musicSourceItem: buildMusicSourceMenuItem(context),
     i18n: i18n,
     isMuted: isMuted,
@@ -163,6 +163,22 @@ Future<void> showMediaControlMoreMenu({
     onLocateLocal: onLocateLocal,
   );
 
+  await presentPlayerMoreMenu(
+    context,
+    items,
+    position: position,
+    useNativeMiniModeMenu: useNativeMiniModeMenu,
+    showDesktopLyrics: currentSong != null && onToggleDesktopLyrics != null,
+  );
+}
+
+Future<void> presentPlayerMoreMenu(
+  BuildContext context,
+  List<MenuFlyoutItem> items, {
+  Offset? position,
+  bool useNativeMiniModeMenu = false,
+  bool showDesktopLyrics = false,
+}) async {
   if (useNativeMiniModeMenu) {
     final menuPosition = position!;
     await showMacosPopupMenu(
@@ -198,7 +214,7 @@ Future<void> showMediaControlMoreMenu({
               )
             else
               item,
-        if (currentSong != null && onToggleDesktopLyrics != null)
+        if (showDesktopLyrics)
           const MenuFlyoutItem.separator(key: 'mini-desktop-lyrics-separator'),
         ...items.where((item) => item.key == 'desktop-lyrics'),
       ],
@@ -216,7 +232,7 @@ Future<void> showMediaControlMoreMenu({
   );
 }
 
-List<MenuFlyoutItem> _buildPlayerMoreMenuItems({
+List<MenuFlyoutItem> buildPlayerMoreMenuItems({
   required MenuFlyoutItem? musicSourceItem,
   required SmPlayerI18n i18n,
   required bool isMuted,

@@ -296,6 +296,7 @@ extension _SettingsPageSections on _SettingsPageState {
   List<Widget> _buildRightColumn(BuildContext context, SmPlayerI18n i18n) {
     return [
       SettingsCard(
+        key: _displaySettingsKey,
         title: i18n.t('settings.display'),
         children: [
           SelectSettingRow<PreferredLanguage>(
@@ -488,7 +489,10 @@ extension _SettingsPageSections on _SettingsPageState {
                     ),
                   ],
                 ),
-                const _SettingsMusicSharing(),
+                KeyedSubtree(
+                  key: _remoteSettingsKey,
+                  child: const _SettingsMusicSharing(),
+                ),
                 const _SettingsDownloadLocation(),
               ],
             ),

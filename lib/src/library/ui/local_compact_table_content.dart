@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import '../../remote/music_share_models.dart';
 import '../../remote/music_share_access.dart';
 import 'dart:async';
@@ -11,6 +12,7 @@ import '../data/library_models.dart';
 import 'artists_page_model.dart' show displayAlbum;
 import 'local_folder_icon.dart';
 import 'local_folder_model.dart';
+import 'local_touch_drag.dart';
 import 'local_page_model.dart';
 import 'local_page_quick_jump.dart';
 
@@ -266,7 +268,10 @@ class LocalCompactTableContent extends StatelessWidget {
     LocalCompactTreeRow? treeRow,
   }) {
     final rowContent = _CompactHoverRow(
-      onOpenContextMenu: (position) => onOpenFolderMenu(folder, position),
+      onOpenContextMenu:
+          mobileControls(context) && multiSelect
+              ? null
+              : (position) => onOpenFolderMenu(folder, position),
       child: _FolderRowSurface(
         folder: folder,
         treeRow: treeRow,
@@ -342,16 +347,46 @@ class LocalCompactTableContent extends StatelessWidget {
                   : () => onOpenFolder(folder.relativePath),
           child: rowContent,
         );
+        final payload = LocalItemsDragPayload(
+          songIds: const [],
+          folderPaths:
+              selectedFolderPaths.contains(folder.relativePath)
+                  ? selectedFolderPaths
+                      .map((path) => nodes[path]!.path)
+                      .toList()
+                  : [folder.path],
+        );
+        if (mobileControls(context)) {
+          if (multiSelect &&
+              !selectedFolderPaths.contains(folder.relativePath)) {
+            return child;
+          }
+          return LocalTouchDrag(
+            path: folder.path,
+            title: folder.name,
+            payload: payload,
+            onMenu:
+                multiSelect
+                    ? null
+                    : (position) => onOpenFolderMenu(folder, position),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border:
+                    candidateData.isNotEmpty
+                        ? Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2,
+                        )
+                        : null,
+              ),
+              child: child,
+            ),
+          );
+        }
         return Draggable<LocalItemsDragPayload>(
-          data: LocalItemsDragPayload(
-            songIds: const [],
-            folderPaths:
-                selectedFolderPaths.contains(folder.relativePath)
-                    ? selectedFolderPaths
-                        .map((path) => nodes[path]!.path)
-                        .toList()
-                    : [folder.path],
-          ),
+          data: payload,
           feedback: Material(
             color: Colors.transparent,
             child: SizedBox(width: 360, child: rowContent),
@@ -372,11 +407,40 @@ class LocalCompactTableContent extends StatelessWidget {
     final selected = selectedSongIds.contains(song.id);
     final playing = current && isPlaying;
     final queueIds = treeRow == null ? queueSongIds : compactQueueSongIds;
-    return Draggable<LocalItemsDragPayload>(
-      data: LocalItemsDragPayload(
-        songIds: selected ? selectedSongIds.toList() : [song.id],
-        folderPaths: const [],
+    final payload = LocalItemsDragPayload(
+      songIds: selected ? selectedSongIds.toList() : [song.id],
+      folderPaths: const [],
+    );
+    final child = InkWell(
+      onTap:
+          multiSelect
+              ? () => onToggleSongSelection(song.id)
+              : mobileControls(context) && current
+              ? onTogglePlayPause
+              : () => onPlayTrack(song.id, queueIds),
+      child: _songRowSurface(
+        context,
+        song,
+        treeRow,
+        selected,
+        current,
+        playing,
+        queueIds,
       ),
+    );
+    if (mobileControls(context)) {
+      if (multiSelect && !selected) return child;
+      return LocalTouchDrag(
+        path: song.path,
+        title: song.title,
+        payload: payload,
+        onMenu:
+            multiSelect ? null : (position) => onOpenSongMenu(song, position),
+        child: child,
+      );
+    }
+    return Draggable<LocalItemsDragPayload>(
+      data: payload,
       feedback: Material(
         color: Colors.transparent,
         child: SizedBox(
@@ -395,6 +459,7 @@ class LocalCompactTableContent extends StatelessWidget {
       childWhenDragging: Opacity(
         opacity: 0.55,
         child: _songRowSurface(
+          context,
           song,
           treeRow,
           selected,
@@ -403,24 +468,12 @@ class LocalCompactTableContent extends StatelessWidget {
           queueIds,
         ),
       ),
-      child: InkWell(
-        onTap:
-            multiSelect
-                ? () => onToggleSongSelection(song.id)
-                : () => onPlayTrack(song.id, queueIds),
-        child: _songRowSurface(
-          song,
-          treeRow,
-          selected,
-          current,
-          playing,
-          queueIds,
-        ),
-      ),
+      child: child,
     );
   }
 
   Widget _songRowSurface(
+    BuildContext context,
     LibrarySong song,
     LocalCompactTreeRow? treeRow,
     bool selected,
@@ -429,7 +482,10 @@ class LocalCompactTableContent extends StatelessWidget {
     List<int> queueIds,
   ) {
     return _CompactHoverRow(
-      onOpenContextMenu: (position) => onOpenSongMenu(song, position),
+      onOpenContextMenu:
+          mobileControls(context) && multiSelect
+              ? null
+              : (position) => onOpenSongMenu(song, position),
       child: _SongRowSurface(
         song: song,
         depth: treeRow?.depth ?? 0,

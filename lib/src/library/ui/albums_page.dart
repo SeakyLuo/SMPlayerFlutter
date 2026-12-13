@@ -1,4 +1,7 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'library_scope_access.dart';
+import '../../app/smplayer_vector_icons.dart';
+import 'artwork_floating_action_button.dart';
 import '../../playback/source_group_play.dart';
 import 'package:smplayer_flutter/src/library/ui/library_load_failure.dart';
 import '../../remote/music_source_providers.dart';
@@ -159,11 +162,32 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
     final compactIndex =
         useWorkspaceAppBar ||
         _useAlbumQuickJumpPanel(MediaQuery.sizeOf(context).width);
+    _AlbumsLibraryData albumData(LibraryContentData snapshot) => ref.watch(
+      _albumsLibraryDataProvider((
+        snapshot: snapshot,
+        songOverrides: songOverrides,
+        i18n: i18n,
+      )),
+    );
+    _VisibleAlbumsData visibleAlbumData(List<AlbumView> albums) => ref.watch(
+      _visibleAlbumsProvider((
+        albums: albums,
+        criterion: _sortCriterion,
+        searchQuery: _searchQuery,
+        reverse: _reverseDisplayOrder,
+        libraryIndex: i18n.libraryIndex,
+      )),
+    );
 
     return snapshotValue.when(
       skipLoadingOnReload: true,
       loading: () {
         _dismissAlbumQuickJumpAfterLayout();
+        final previous = snapshotValue.valueOrNull;
+        final showSections =
+            previous != null &&
+            visibleAlbumData(albumData(previous).albums).sections.isNotEmpty;
+        final showQuickJump = showSections && compactIndex;
         _syncAppBarPortal(
           showPortal: widget.targetAlbumName == null,
           routePath: '/albums',
@@ -171,13 +195,18 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
           i18n: i18n,
           searchSuggestions: const [],
           searchHistoryEntries: const [],
-          showQuickJump: false,
+          showQuickJump: showQuickJump,
+          quickJumpDisabled: true,
         );
         return _AlbumsPagePanel(
           child: Column(
             children: [
               if (!useWorkspaceAppBar)
                 _AlbumsToolbar(
+                  quickJump:
+                      showQuickJump
+                          ? _buildAlbumQuickJumpToggle(i18n, disabled: true)
+                          : null,
                   searchDraft: _searchDraft,
                   searchHasText:
                       _searchDraft.isNotEmpty || _searchQuery.isNotEmpty,
@@ -203,7 +232,7 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                   onChangeAlbumSort: _changeAlbumSort,
                   onToggleMultiSelect: _toggleMultiSelect,
                 ),
-              const Expanded(child: _AlbumsLoadingGrid()),
+              Expanded(child: _AlbumsLoadingGrid(showSections: showSections)),
             ],
           ),
         );
@@ -231,13 +260,7 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
       },
       data: (rawPage) {
         final rawSnapshot = rawPage;
-        final libraryData = ref.watch(
-          _albumsLibraryDataProvider((
-            snapshot: rawSnapshot,
-            songOverrides: songOverrides,
-            i18n: i18n,
-          )),
-        );
+        final libraryData = albumData(rawSnapshot);
         final snapshot = libraryData.snapshot;
         final albums = libraryData.albums;
         if (_syncedAlbumsSort != snapshot.albumsSort) {
@@ -255,15 +278,7 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
           }
         }
 
-        final visibleData = ref.watch(
-          _visibleAlbumsProvider((
-            albums: albums,
-            criterion: _sortCriterion,
-            searchQuery: _searchQuery,
-            reverse: _reverseDisplayOrder,
-            libraryIndex: i18n.libraryIndex,
-          )),
-        );
+        final visibleData = visibleAlbumData(albums);
         final visibleAlbums = visibleData.albums;
         final showSections = visibleData.sections.isNotEmpty;
         final useQuickJumpPanel = showSections && compactIndex;
@@ -365,7 +380,7 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                 Expanded(
                   child:
                       _processing
-                          ? const _AlbumsLoadingGrid()
+                          ? _AlbumsLoadingGrid(showSections: showSections)
                           : LayoutBuilder(
                             builder: (context, constraints) {
                               return Align(

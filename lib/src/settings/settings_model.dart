@@ -12,6 +12,8 @@ enum NotificationDisplayMode { reminder, normal, quick }
 
 enum SmPlayerDisplayMode { normal, mini, fullScreen, immersive }
 
+enum NowPlayingDisplayMode { list, gallery }
+
 enum LyricsRequestMode { internet, local, embedded, auto }
 
 enum LocalViewMode { grid, list }
@@ -128,6 +130,7 @@ class SettingsSnapshot {
     required this.aiAgentPort,
     required this.lastPage,
     required this.lastPlaylistId,
+    this.nowPlayingDisplayMode = NowPlayingDisplayMode.list,
     required this.lastReleaseNotesVersion,
   });
 
@@ -185,6 +188,7 @@ class SettingsSnapshot {
       aiAgentPort = defaultAiAgentApiPort,
       lastPage = '/songs',
       lastPlaylistId = 0,
+      nowPlayingDisplayMode = NowPlayingDisplayMode.list,
       lastReleaseNotesVersion = '';
 
   final String rootPath;
@@ -240,6 +244,7 @@ class SettingsSnapshot {
   final int aiAgentPort;
   final String lastPage;
   final int lastPlaylistId;
+  final NowPlayingDisplayMode nowPlayingDisplayMode;
   final String lastReleaseNotesVersion;
 
   PlaybackRuntimeSettings get playbackRuntimeSettings {
@@ -304,6 +309,7 @@ class SettingsSnapshot {
     int? aiAgentPort,
     String? lastPage,
     int? lastPlaylistId,
+    NowPlayingDisplayMode? nowPlayingDisplayMode,
     String? lastReleaseNotesVersion,
   }) {
     return SettingsSnapshot(
@@ -377,6 +383,8 @@ class SettingsSnapshot {
       aiAgentPort: aiAgentPort ?? this.aiAgentPort,
       lastPage: lastPage ?? this.lastPage,
       lastPlaylistId: lastPlaylistId ?? this.lastPlaylistId,
+      nowPlayingDisplayMode:
+          nowPlayingDisplayMode ?? this.nowPlayingDisplayMode,
       lastReleaseNotesVersion:
           lastReleaseNotesVersion ?? this.lastReleaseNotesVersion,
     );

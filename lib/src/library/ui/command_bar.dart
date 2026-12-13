@@ -481,6 +481,7 @@ class CommandBarButton extends StatefulWidget {
   const CommandBarButton({
     super.key,
     required this.label,
+    this.toolbarChild,
     this.icon,
     this.iconWidget,
     this.useShuffleIcon = false,
@@ -504,6 +505,7 @@ class CommandBarButton extends StatefulWidget {
     this.tooltip,
   });
 
+  final Widget? toolbarChild;
   final IconData? icon;
   final Widget? iconWidget;
   final bool useShuffleIcon;
@@ -536,6 +538,10 @@ class _CommandBarButtonState extends State<CommandBarButton> {
   @override
   Widget build(BuildContext context) {
     final style = _CommandBarStyleScope.of(context);
+    final toolbarChild = widget.toolbarChild;
+    if (toolbarChild != null) {
+      return Padding(padding: style.buttonMargin, child: toolbarChild);
+    }
     final loadingProgress = widget.loadingProgress;
     if (loadingProgress != null) {
       return ValueListenableBuilder<double?>(
@@ -737,7 +743,7 @@ MenuFlyoutItem _toMenuFlyoutItem(
 }
 
 double _estimateCommandBarItemWidth(BuildContext context, Widget child) {
-  if (child is! CommandBarButton) {
+  if (child is! CommandBarButton || child.toolbarChild != null) {
     return 80;
   }
 

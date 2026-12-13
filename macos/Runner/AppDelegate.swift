@@ -100,8 +100,21 @@ final class SmPlayerExternalFileAccessStore {
 class AppDelegate: FlutterAppDelegate {
   private var dockMenu: NSMenu?
 
-  func updateDockMenu(_ items: [[String: Any]]) {
+  @IBOutlet private weak var settingsMenuItem: NSMenuItem!
+
+  func updateApplicationMenus(_ payload: [String: Any]) {
+    let items = payload["items"] as! [[String: Any]]
     dockMenu = makeDockMenu(items)
+    if let settings = items.first(where: { $0["command"] as? String == "openSettings" }) {
+      configureMenuAction(settingsMenuItem, settings)
+    }
+  }
+
+  private func configureMenuAction(_ item: NSMenuItem, _ entry: [String: Any]) {
+    item.title = entry["label"] as! String
+    item.target = self
+    item.action = #selector(handleDockMenuAction(_:))
+    item.representedObject = entry
   }
 
   override func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
@@ -122,9 +135,7 @@ class AppDelegate: FlutterAppDelegate {
         item.submenu = makeDockMenu(children)
         item.submenu?.title = label
       } else {
-        item.target = self
-        item.action = #selector(handleDockMenuAction(_:))
-        item.representedObject = entry
+        configureMenuAction(item, entry)
       }
       menu.addItem(item)
     }

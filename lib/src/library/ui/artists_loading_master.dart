@@ -2,6 +2,7 @@ part of 'artists_page.dart';
 
 class _ArtistsLoadingMaster extends StatelessWidget {
   const _ArtistsLoadingMaster({
+    required this.artistCount,
     required this.showSearch,
     required this.artistSearch,
     required this.scrollController,
@@ -14,6 +15,7 @@ class _ArtistsLoadingMaster extends StatelessWidget {
     required this.onChangeArtistSort,
   });
 
+  final int artistCount;
   final bool showSearch;
   final String artistSearch;
   final ScrollController scrollController;
@@ -57,7 +59,17 @@ class _ArtistsLoadingMaster extends StatelessWidget {
           Expanded(
             child: Row(
               children: [
-                const SizedBox(width: 24),
+                _ArtistQuickJump(
+                  artistCount: artistCount,
+                  activeKey: '',
+                  keys: artistQuickJumpKeysForSort(
+                    sortCriterion,
+                    libraryIndex: i18n.libraryIndex,
+                  ),
+                  enabledKeys: const {},
+                  i18n: i18n,
+                  onJump: (_) {},
+                ),
                 Expanded(
                   child: SmPlayerSkeletonShimmer(
                     child: ListView.builder(

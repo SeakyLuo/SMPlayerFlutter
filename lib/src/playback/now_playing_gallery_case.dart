@@ -20,6 +20,13 @@ enum _CaseSurface {
 Offset _galleryPointerTilt(Offset delta) =>
     Offset(delta.dx.clamp(-1.0, 1.0) * 0.48, -delta.dy.clamp(-1.0, 1.0) * 0.36);
 
+double _gallerySlotX(double distance, double size, double openAmount) {
+  // The central space remains wide enough for a case to turn between rows of spines.
+  final shelfX = size * 0.29 * distance;
+  final openX = size * (0.19 * distance + 0.48 * distance.clamp(-1.0, 1.0));
+  return shelfX + (openX - shelfX) * openAmount;
+}
+
 List<_GalleryCaseFace> _projectRecordCase(
   int index,
   double distance,
@@ -30,25 +37,19 @@ List<_GalleryCaseFace> _projectRecordCase(
   bool reduceMotion, {
   Offset tilt = Offset.zero,
   double turnYaw = 0,
+  double cameraAdvance = 0,
 }) {
-  final distanceFromFocus = distance.abs();
-  final opening =
-      openAmount *
-      Curves.easeInOut.transform(
-        (1 - distanceFromFocus / 0.86).clamp(0.0, 1.0),
-      );
-  // The central space remains wide enough for a case to turn between rows of spines.
-  final shelfX = size * 0.29 * distance;
-  final openX = size * (0.19 * distance + 0.48 * distance.clamp(-1.0, 1.0));
-  final x = shelfX + (openX - shelfX) * openAmount;
-  final z = -size * (1 - opening) * (reduceMotion ? 0.08 : 0.22);
-  final cameraYaw = math.atan2(-x, cameraDistance - z);
-  final frontReveal = 0.12 + 0.065 * distanceFromFocus.clamp(0.0, 5.0);
-  final spineYaw =
-      cameraYaw - (distance < 0 ? -1 : 1) * (math.pi / 2 - frontReveal);
+  final pose = _galleryPose(
+    distance,
+    size,
+    cameraDistance,
+    openAmount,
+    reduceMotion,
+    cameraAdvance,
+  );
   final model =
-      Matrix4.translationValues(x, 0, z)
-        ..rotateY(spineYaw * (1 - opening) + tilt.dx + turnYaw)
+      Matrix4.translationValues(pose.x, 0, pose.z)
+        ..rotateY(pose.yaw + tilt.dx + turnYaw)
         ..rotateX(tilt.dy);
   return _projectCaseFaces(
     index: index,
@@ -56,7 +57,7 @@ List<_GalleryCaseFace> _projectRecordCase(
     thickness: size * 0.07,
     model: model,
     projection: projection,
-    dim: 0.045 * distanceFromFocus.clamp(0.0, 3.0),
+    dim: 0.045 * distance.abs().clamp(0.0, 3.0),
   );
 }
 
@@ -71,6 +72,7 @@ List<_GalleryCaseFace> _projectCaseFaces({
   final half = size / 2;
   final halfThickness = thickness / 2;
   final faces = <_GalleryCaseFace>[];
+  final visible = <_CaseSurface>{};
 
   void add(
     _CaseSurface surface,
@@ -99,10 +101,12 @@ List<_GalleryCaseFace> _projectCaseFaces({
     final right = c - b;
     // All six surfaces wind the same way when viewed from outside the box.
     if (top.dx * right.dy - top.dy * right.dx <= 0) return;
+    visible.add(surface);
     faces.add(
       _GalleryCaseFace(
         albumIndex: index,
         surface: surface,
+        visible: visible,
         transform: projected,
         outline: Path()..addPolygon([a, b, c, d], true),
         size: Size(width, height),
@@ -125,6 +129,7 @@ class _GalleryCaseFace {
   const _GalleryCaseFace({
     required this.albumIndex,
     required this.surface,
+    required this.visible,
     required this.transform,
     required this.outline,
     required this.size,
@@ -134,6 +139,7 @@ class _GalleryCaseFace {
 
   final int albumIndex;
   final _CaseSurface surface;
+  final Set<_CaseSurface> visible;
   final Matrix4 transform;
   final Path outline;
   final Size size;
@@ -146,22 +152,46 @@ class _GalleryCaseFace {
     ColorScheme scheme, {
     bool shelfLighting = false,
     bool foreground = false,
+    bool hasSpineActions = false,
+    Widget? spineTint,
   }) {
     final alignment = surface.textureAlignment;
     final playing = foreground ? null : album.playing;
+    final currentSpine = surface.isSpine && playing != null;
     final artwork = SongArtwork(
       artworkPath: album.artworkPath,
       decodeWidth: coverSize,
     );
     final Widget texture;
     if (surface == _CaseSurface.front) {
+      Widget frontArtwork = artwork;
+      if (playing != null) {
+        // The edge closest to the viewer meets the visible spine.
+        final spineOnLeft = transform.entry(2, 0) < 0;
+        frontArtwork = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: spineOnLeft ? Alignment.centerLeft : Alignment.centerRight,
+              end: spineOnLeft ? Alignment.centerRight : Alignment.centerLeft,
+              colors: const [
+                Color(0x725785e8),
+                Color(0x343e75df),
+                Color(0x003e75df),
+              ],
+              stops: const [0, 0.09, 0.32],
+            ),
+          ),
+          child: artwork,
+        );
+      }
       texture =
           !album.favorite || foreground
-              ? artwork
+              ? frontArtwork
               : Stack(
                 fit: StackFit.expand,
                 children: [
-                  artwork,
+                  frontArtwork,
                   Positioned(
                     top: 10,
                     left: 10,
@@ -191,58 +221,86 @@ class _GalleryCaseFace {
               maxWidth: coverSize,
               minHeight: coverSize,
               maxHeight: coverSize,
-              child: artwork,
+              child:
+                  currentSpine
+                      ? ColorFiltered(
+                        colorFilter: _playingSpineTint,
+                        child: artwork,
+                      )
+                      : artwork,
             ),
             DecoratedBox(
               decoration: BoxDecoration(
                 color:
-                    surface.isSpine
+                    currentSpine
+                        ? null
+                        : surface.isSpine
                         ? Colors.black.withValues(
                           alpha: shelfLighting ? 0.46 : 0.42,
                         )
                         : scheme.surface.withValues(alpha: 0.30),
+                gradient:
+                    currentSpine
+                        ? LinearGradient(
+                          begin:
+                              surface == _CaseSurface.left
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                          end:
+                              surface == _CaseSurface.left
+                                  ? Alignment.centerLeft
+                                  : Alignment.centerRight,
+                          colors: const [
+                            Color(0x9264a6ff),
+                            Color(0x452466ed),
+                            Color(0x0a134ccd),
+                            Color(0x63102670),
+                          ],
+                          stops: const [0, 0.10, 0.58, 1],
+                        )
+                        : null,
                 border: Border.all(
                   color: Colors.white.withValues(alpha: 0.20),
                   width: 1,
                 ),
               ),
             ),
+            if (spineTint != null) spineTint,
             if (surface.isSpine)
               Padding(
-                padding: EdgeInsets.only(top: size.width * 0.48),
+                padding: EdgeInsets.only(top: size.width * _spineThumbnailTop),
                 child: Column(
                   children: [
                     SizedBox.square(
-                      dimension: size.width * 0.80,
+                      dimension: size.width * _spineControlWidth,
                       child:
-                          playing == null
-                              ? artwork
-                              : Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  artwork,
-                                  ColoredBox(
-                                    color: Colors.black54,
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: SizedBox.square(
-                                        dimension: 22,
-                                        child: SmPlayerPlayingWaveBars(
-                                          playing: playing,
-                                        ),
-                                      ),
-                                    ),
+                          playing == null || hasSpineActions
+                              ? ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: artwork,
+                              )
+                              : FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SizedBox.square(
+                                  dimension: 22,
+                                  child: SmPlayerPlayingWaveBars(
+                                    playing: playing,
                                   ),
-                                ],
+                                ),
                               ),
                     ),
                     SizedBox(height: size.width * 0.38),
                     Expanded(
-                      child: _CaseSpineLabel(
-                        album: album,
-                        coverSize: coverSize,
-                      ),
+                      child:
+                          hasSpineActions
+                              ? const SizedBox.shrink()
+                              : _CaseSpineLabel(
+                                album: album,
+                                coverSize: coverSize,
+                              ),
                     ),
+                    if (hasSpineActions)
+                      SizedBox(height: size.width * _spineFooterHeight),
                   ],
                 ),
               ),
@@ -253,7 +311,10 @@ class _GalleryCaseFace {
       texture = ColoredBox(color: scheme.surfaceContainerHighest);
     }
 
-    if (shelfLighting) return texture;
+    return texture;
+  }
+
+  Widget shadeTexture(Widget texture) {
     final edgeShade = switch (surface) {
       _CaseSurface.front || _CaseSurface.top => 0.0,
       _CaseSurface.left || _CaseSurface.right => 0.06,
@@ -308,23 +369,45 @@ Iterable<Widget> _buildGalleryCaseLayers({
   required Animation<double> phase,
   required double amplitude,
   required bool foreground,
-  required Map<_CaseSurface, Widget> foregroundTextures,
+  required bool reflect,
+  required Animation<double>? dragOffset,
+  required double dismissDistance,
+  Iterable<Widget> Function(GalleryAlbum)? caseActions,
 }) sync* {
-  final texture =
-      foreground
-          ? foregroundTextures.putIfAbsent(
-            face.surface,
-            () => RepaintBoundary(
-              child: face.buildTexture(
-                album,
-                coverSize,
-                scheme,
-                foreground: true,
-              ),
-            ),
-          )
-          : face.buildTexture(album, coverSize, scheme);
+  if (album.isLoading) {
+    yield face.build(
+      album.key,
+      phase,
+      amplitude,
+      face.clipOuterCorners(
+        IgnorePointer(child: ColoredBox(color: scheme.surfaceContainerHighest)),
+      ),
+    );
+    return;
+  }
+  final hasSpineActions =
+      face.surface.isSpine &&
+      caseActions != null &&
+      album.selection == null &&
+      dragOffset == null;
+  final texture = _GalleryTexture(
+    face: face,
+    reflect: reflect,
+    album: album,
+    coverSize: coverSize,
+    scheme: scheme,
+    foreground: foreground,
+    hasSpineActions: hasSpineActions,
+    dragOffset: dragOffset,
+    dismissDistance: dismissDistance,
+  );
   yield face.build(album.key, phase, amplitude, IgnorePointer(child: texture));
+  if (caseActions != null &&
+      dragOffset == null &&
+      album.selection == null &&
+      (face.surface.isSpine || foreground)) {
+    yield* caseActions(album);
+  }
 
   yield* _caseSelectionLayers(
     face: face,
@@ -333,6 +416,34 @@ Iterable<Widget> _buildGalleryCaseLayers({
     phase: phase,
     amplitude: amplitude,
   );
+  if (dragOffset != null &&
+      (foreground
+          ? face.surface == _CaseSurface.front
+          : face.surface.isSpine)) {
+    final bounds = face.outline.getBounds().inflate(2);
+    yield Positioned.fromRect(
+      rect: bounds,
+      child: _floatingCoverLayer(
+        phase,
+        amplitude,
+        IgnorePointer(
+          child: _GalleryRemovalFeedback(
+            outline: face.outline.shift(-bounds.topLeft),
+            center:
+                MatrixUtils.transformPoint(
+                  face.transform,
+                  face.size.center(Offset.zero),
+                ) -
+                bounds.topLeft,
+            fillFace: foreground,
+            iconSize: foreground ? 44 : face.size.width * 0.8,
+            offset: dragOffset,
+            threshold: dismissDistance,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Iterable<Widget> _caseSelectionLayers({
@@ -426,6 +537,7 @@ class _GallerySelectionOutline extends CustomPainter {
 }
 
 Iterable<Widget> _galleryFavorites(
+  BuildContext context,
   GalleryAlbum album,
   List<_GalleryCaseFace> faces,
   Animation<double> phase,
@@ -443,44 +555,46 @@ Iterable<Widget> _galleryFavorites(
       const Offset(23, 23),
     );
     yield Positioned.fromRect(
-      rect: Rect.fromCenter(center: center, width: 32, height: 32),
+      rect: Rect.fromCenter(
+        center: center,
+        width: mobileControls(context) ? 44 : 32,
+        height: mobileControls(context) ? 44 : 32,
+      ),
       child: _floatingCoverLayer(
         phase,
         amplitude,
         ValueListenableBuilder(
           valueListenable: hovered,
           builder: (context, isHovered, _) {
-            final interactive = isHovered && onToggle != null;
+            final mobile = mobileControls(context);
+            final interactive = (mobile || isHovered) && onToggle != null;
             if (!interactive && !album.favorite) {
               return const SizedBox.shrink();
             }
 
-            final icon = SmPlayerFavoriteIcon(
-              favorite: album.favorite,
-              color: Colors.black87,
-              size: 16,
-            );
             return Center(
-              child: SizedBox.square(
-                dimension: interactive ? 32 : 26,
-                child: _galleryFavoriteBadge(
-                  interactive
-                      ? IconButton(
-                        tooltip: i18n.t(
-                          album.favorite
-                              ? 'context.removeFavorite'
-                              : 'context.addFavorite',
-                        ),
-                        onPressed: onToggle,
-                        padding: EdgeInsets.zero,
-                        style: IconButton.styleFrom(
-                          shape: const CircleBorder(),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        icon: icon,
-                      )
-                      : IgnorePointer(child: Center(child: icon)),
-                  nativeGlass: true,
+              child: IgnorePointer(
+                ignoring: !interactive,
+                child: ArtworkFloatingActionButton(
+                  tooltip: i18n.t(
+                    album.favorite
+                        ? 'context.removeFavorite'
+                        : 'context.addFavorite',
+                  ),
+                  showTooltip: interactive,
+                  size:
+                      mobile
+                          ? 44
+                          : interactive
+                          ? 32
+                          : 26,
+                  hoverScale: 1,
+                  icon: SmPlayerFavoriteIcon(
+                    favorite: album.favorite,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                  onPressed: interactive ? onToggle : null,
                 ),
               ),
             );
@@ -491,16 +605,7 @@ Iterable<Widget> _galleryFavorites(
   }
 }
 
-Widget _galleryFavoriteBadge(Widget child, {bool nativeGlass = false}) {
-  if (nativeGlass && NativeGlassSurface.isSupported) {
-    return ClipOval(
-      child: NativeGlassSurface(
-        borderRadius: 16,
-        brightness: Brightness.light,
-        child: child,
-      ),
-    );
-  }
+Widget _galleryFavoriteBadge(Widget child) {
   return DecoratedBox(
     decoration: const BoxDecoration(
       shape: BoxShape.circle,
@@ -520,6 +625,31 @@ Widget _galleryFavoriteBadge(Widget child, {bool nativeGlass = false}) {
     ),
     child: child,
   );
+}
+
+extension _GalleryCoverFloat on _NowPlayingGalleryStageState {
+  void _onCoverHoverChanged() {
+    _floatResumeTimer?.cancel();
+    _floatResumeTimer = null;
+    if (!_coverHovered.value) {
+      _floatResumeTimer = Timer(const Duration(milliseconds: 800), () {
+        _floatResumeTimer = null;
+        _syncCoverFloat();
+      });
+    }
+    _syncCoverFloat();
+  }
+
+  void _syncCoverFloat() {
+    final shouldFloat =
+        _floatEnabled && !_coverHovered.value && _floatResumeTimer == null;
+    if (shouldFloat == _floatPhase.isAnimating) return;
+    if (shouldFloat) {
+      _floatPhase.repeat();
+    } else {
+      _floatPhase.stop();
+    }
+  }
 }
 
 Widget _floatingCoverLayer(
@@ -588,52 +718,30 @@ class _GalleryCaseShadow extends CustomPainter {
       oldDelegate.coverSize != coverSize;
 }
 
-class _CaseSpineLabel extends StatelessWidget {
-  const _CaseSpineLabel({required this.album, required this.coverSize});
-
-  final GalleryAlbum album;
-  final double coverSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final fontSize = (coverSize * 0.040).clamp(7.0, 15.0);
-    return RotatedBox(
-      quarterTurns: 1,
-      child: Padding(
-        padding: EdgeInsets.only(right: coverSize * 0.055),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: DefaultTextStyle(
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w600,
-              shadows: const [Shadow(color: Colors.black87, blurRadius: 3)],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: Text(album.trackTitle)),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: fontSize * 0.35),
-                  child: const Text('·'),
-                ),
-                Flexible(
-                  child: Text(
-                    album.artist,
-                    style: const TextStyle(fontWeight: FontWeight.w400),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+// Map artwork luminance to cobalt shadows and highlights, preserving alpha.
+// This keeps even saturated red artwork recognisable as the current track.
+const _playingSpineTint = ColorFilter.matrix(<double>[
+  0.02,
+  0.07,
+  0.01,
+  0,
+  7,
+  0.07,
+  0.24,
+  0.02,
+  0,
+  34,
+  0.08,
+  0.27,
+  0.03,
+  0,
+  134,
+  0,
+  0,
+  0,
+  1,
+  0,
+]);
 
 const _galleryPageFraction = 0.30;
 

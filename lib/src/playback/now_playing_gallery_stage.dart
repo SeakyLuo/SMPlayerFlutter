@@ -1,89 +1,51 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderProxyBox;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
-
-import '../app/smplayer_glass.dart';
+import '../app/loading_state.dart';
 import '../app/smplayer_vector_icons.dart';
 import '../i18n/app_i18n.dart';
 import '../library/data/library_text.dart';
+import '../library/ui/artwork_floating_action_button.dart';
+import '../library/ui/command_bar_colors.dart';
 import '../library/ui/song_artwork.dart';
 import 'playing_wave.dart';
 
 part 'now_playing_gallery_case.dart';
+part 'now_playing_gallery_texture.dart';
+part 'now_playing_gallery_removal_outline.dart';
 part 'now_playing_gallery_caption.dart';
+part 'now_playing_gallery_spine.dart';
+part 'now_playing_gallery_queue_motion.dart';
+part 'now_playing_gallery_stage_widget.dart';
 part 'album_shelf_case.dart';
-
-class GalleryAlbum {
-  const GalleryAlbum({
-    required this.key,
-    required this.artworkPath,
-    required this.title,
-    required this.trackTitle,
-    required this.artist,
-    this.favorite = false,
-    this.onToggleFavorite,
-    this.playing,
-    this.selection,
-  });
-
-  final Object key;
-  final String artworkPath;
-  final String title;
-  final String trackTitle;
-  final String artist;
-  final bool favorite;
-  final VoidCallback? onToggleFavorite;
-  final bool? playing;
-  final ({bool? checked, VoidCallback onToggle})? selection;
-}
-
-class NowPlayingGalleryStage extends StatefulWidget {
-  const NowPlayingGalleryStage({
-    super.key,
-    required this.albums,
-    required this.playingAlbumKey,
-    required this.i18n,
-    this.quickJumpOffsets,
-    this.onOpenAlbum,
-    this.onCoverMenu,
-    this.buildCoverActions,
-    this.buildSubtitle,
-    this.onDismissCover,
-    this.locateRevision = 0,
-  });
-
-  final List<GalleryAlbum> albums;
-  final Object? playingAlbumKey;
-  final SmPlayerI18n i18n;
-  final Map<String, int>? quickJumpOffsets;
-  final ValueChanged<GalleryAlbum>? onOpenAlbum;
-  final Future<void> Function(GalleryAlbum album, Offset position)? onCoverMenu;
-  final Widget Function(GalleryAlbum album, ValueListenable<bool> hovered)?
-  buildCoverActions;
-  final Widget Function(GalleryAlbum album)? buildSubtitle;
-  final ValueChanged<GalleryAlbum>? onDismissCover;
-  final int locateRevision;
-
-  @override
-  State<NowPlayingGalleryStage> createState() => _NowPlayingGalleryStageState();
-}
 
 class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     with TickerProviderStateMixin {
   late int _focusedIndex;
   int? _targetIndex;
+  int _visibleRange = 0;
+  bool _syncingQueuePage = false;
   late final PageController _pages;
   late final _opening = AnimationController(
     vsync: this,
     value: _isAlbumShelf ? 0 : 1,
     duration: const Duration(milliseconds: 280),
   );
-  late final _layoutMotion = Listenable.merge([_pages, _opening]);
+  late final _queueMotion = _GalleryQueueMotion(this);
+  late final _layoutMotion = Listenable.merge([
+    _pages,
+    _opening,
+    _spineMotion.animation,
+  ]);
   late final _bankAngle = ValueNotifier(0.0);
   late final _foregroundMotion = Listenable.merge([_hoverTilt, _bankAngle]);
   late final Ticker _bankTicker = createTicker(_tickCoverBank);
@@ -94,10 +56,17 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     duration: const Duration(seconds: 5),
   );
   late final _hoverTilt = ValueNotifier(Offset.zero);
-  late final _coverHovered = ValueNotifier(false);
+  bool _floatEnabled = false;
+  Timer? _floatResumeTimer;
+  late final _coverHovered = ValueNotifier(false)
+    ..addListener(_onCoverHoverChanged);
+  final _hoveredSideCase = ValueNotifier<Object?>(null);
+  late final _spineMotion = _GallerySpineMotion(this);
   late final _throwOffset = AnimationController.unbounded(vsync: this);
-  VoidCallback? _throwAction;
+  bool _draggingCover = false;
+  Offset? _hoverDuringReturn;
   Object? _throwCoverKey;
+  ({Offset tilt, double bank})? _throwCoverPose;
   late final Ticker _hoverTicker = createTicker(_tickHover);
   late Offset _hoverTarget = Offset.zero;
   late Duration _lastHoverTick = Duration.zero;
@@ -108,10 +77,9 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
   @override
   void initState() {
     super.initState();
-    final initial = widget.albums.indexWhere(
-      (album) => album.key == widget.playingAlbumKey,
-    );
+    final initial = widget.albums.indexOf(widget.playingAlbumKey);
     _focusedIndex = math.max(0, initial);
+    if (widget.initialDropKey case final key?) _queueMotion.returnInitial(key);
     _pages = PageController(
       initialPage: _focusedIndex,
       viewportFraction: _isAlbumShelf ? 0.42 : _galleryPageFraction,
@@ -125,22 +93,32 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     if (oldWidget.locateRevision != widget.locateRevision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _focusAlbum(
-            widget.albums.indexWhere(
-              (album) => album.key == widget.playingAlbumKey,
-            ),
-          );
+          _focusAlbum(widget.albums.indexOf(widget.playingAlbumKey));
         }
       });
     }
-    final key = oldWidget.albums[_focusedIndex].key;
-    final preserved = widget.albums.indexWhere((album) => album.key == key);
+    final key = oldWidget.albums.keys[_focusedIndex];
+    final preserved = widget.albums.indexOf(key);
     final index =
         preserved < 0 ? math.min(_focusedIndex, _lastIndex) : preserved;
+    if (!_isAlbumShelf) {
+      _queueMotion.update(
+        previous: oldWidget.albums,
+        current: widget.albums,
+        previousPage: _focusedIndex,
+        range: _visibleRange,
+        animate:
+            _pages.hasClients &&
+            !_pages.position.isScrollingNotifier.value &&
+            !MediaQuery.disableAnimationsOf(context),
+      );
+    }
     if (index != _focusedIndex) {
       _focusedIndex = index;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _pages.hasClients) _pages.jumpToPage(_focusedIndex);
+        if (!mounted || !_pages.hasClients) return;
+        // Reindexing the same cover must not trigger a page-turn impulse.
+        _jumpToAlbum(_focusedIndex);
       });
       return;
     }
@@ -152,12 +130,10 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
             !_pages.hasClients ||
             _pages.position.isScrollingNotifier.value ||
             widget.playingAlbumKey != playingKey ||
-            widget.albums[_focusedIndex].key != key) {
+            widget.albums.keys[_focusedIndex] != key) {
           return;
         }
-        _focusAlbum(
-          widget.albums.indexWhere((album) => album.key == playingKey),
-        );
+        _focusAlbum(widget.albums.indexOf(playingKey));
       });
     }
   }
@@ -165,15 +141,11 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final floatEnabled =
+    _floatEnabled =
         !_isAlbumShelf &&
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
-    if (floatEnabled && !_floatPhase.isAnimating) {
-      _floatPhase.repeat();
-    } else if (!floatEnabled && _floatPhase.isAnimating) {
-      _floatPhase.stop();
-    }
+    _syncCoverFloat();
   }
 
   @override
@@ -182,99 +154,22 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     _bankAngle.dispose();
     _hoverTicker.dispose();
     _hoverTilt.dispose();
+    _floatResumeTimer?.cancel();
     _coverHovered.dispose();
+    _hoveredSideCase.dispose();
+    _spineMotion.animation.dispose();
     _throwOffset.dispose();
+    _queueMotion.animation.dispose();
     _floatPhase.dispose();
     _opening.dispose();
     _pages.dispose();
     super.dispose();
   }
 
-  void _tiltCover(Offset target) {
-    if (_hoverTarget == target) return;
-    _hoverTarget = target;
-    if (!_hoverTicker.isActive) {
-      _lastHoverTick = Duration.zero;
-      _hoverTicker.start();
-    }
-  }
-
-  void _clearCoverHover() {
-    _coverHovered.value = false;
-    _tiltCover(Offset.zero);
-  }
-
-  void _finishCoverDrag(double endOffset, {required bool dismiss}) {
-    final action = _throwAction;
-    if (action == null) return;
-    _throwAction = null;
-    void finish() {
-      _throwCoverKey = null;
-      _throwOffset.value = 0;
-      if (dismiss) action();
-    }
-
-    if (MediaQuery.disableAnimationsOf(context)) {
-      finish();
-      return;
-    }
-    _throwOffset
-        .animateTo(
-          dismiss ? endOffset : 0,
-          duration: Duration(milliseconds: dismiss ? 175 : 180),
-          curve: Curves.easeOutCubic,
-        )
-        .then((_) => finish());
-  }
-
-  void _tickHover(Duration elapsed) {
-    final seconds = (elapsed - _lastHoverTick).inMicroseconds / 1000000;
-    _lastHoverTick = elapsed;
-    final remaining = _hoverTarget - _hoverTilt.value;
-    if (remaining.distanceSquared < 0.000001) {
-      _hoverTilt.value = _hoverTarget;
-      _hoverTicker.stop();
-      return;
-    }
-    _hoverTilt.value += remaining * (1 - math.exp(-seconds / 0.033));
-  }
-
-  void _startCoverBank(ScrollUpdateNotification update) {
-    if (_bankTicker.isActive) return;
-    final pageExtent =
-        update.metrics.viewportDimension * _pages.viewportFraction;
-    _lastBankPage = _pages.page! - update.scrollDelta! / pageExtent;
-    _lastBankTick = Duration.zero;
-    _bankTicker.start();
-  }
-
-  void _tickCoverBank(Duration elapsed) {
-    final seconds = (elapsed - _lastBankTick).inMicroseconds / 1000000;
-    if (seconds == 0) return;
-    _lastBankTick = elapsed;
-    final page = _pages.hasClients ? _pages.page : null;
-    if (page == null) {
-      _bankAngle.value = 0;
-      _bankTicker.stop();
-      return;
-    }
-    final velocity = (page - _lastBankPage) / seconds;
-    _lastBankPage = page;
-    final position = _pages.position;
-    final direction = position.axisDirection == AxisDirection.right ? 1 : -1;
-    // The edge facing the previous slot comes forward as the cover moves in.
-    final target = direction * 0.42 * velocity / (2.4 + velocity.abs());
-    final current = _bankAngle.value;
-    final response = target.abs() > current.abs() ? 0.042 : 0.078;
-    final next =
-        current + (target - current) * (1 - math.exp(-seconds / response));
-    if (!position.isScrollingNotifier.value && next.abs() < 0.001) {
-      _bankAngle.value = 0;
-      _bankTicker.stop();
-    } else {
-      _bankAngle.value = next;
-    }
-  }
+  void _clearDragPose() => setState(() {
+    _throwCoverKey = null;
+    _throwCoverPose = null;
+  });
 
   void _setAlbumOpen(bool open) {
     if (!_isAlbumShelf) return;
@@ -287,11 +182,26 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     }
   }
 
+  void _jumpToAlbum(int index) {
+    _targetIndex = null;
+    _syncingQueuePage = true;
+    try {
+      _pages.jumpToPage(index);
+    } finally {
+      _syncingQueuePage = false;
+    }
+  }
+
   void _focusAlbum(int index) {
     if (index < 0 || index > _lastIndex || !_pages.hasClients) return;
-    if (index != _focusedIndex) _tiltCover(Offset.zero);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pages.jumpToPage(index);
+    if (index != _focusedIndex) {
+      _queueMotion.finish();
+      _tiltCover(Offset.zero);
+    }
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (index - _focusedIndex).abs() > _visibleRange) {
+      _clearCoverHover();
+      _jumpToAlbum(index);
     } else {
       _targetIndex = index;
       _pages.animateToPage(
@@ -302,21 +212,11 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     }
   }
 
-  void _handleWheel(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent ||
-        event.kind != PointerDeviceKind.mouse ||
-        event.scrollDelta.dx != 0 ||
-        event.scrollDelta.dy == 0) {
-      return;
-    }
-    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-      final step = event.scrollDelta.dy > 0 ? 1 : -1;
-      _focusAlbum((_targetIndex ?? _focusedIndex) + step);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onFocusWindow(_focusedIndex);
+    });
     final album = widget.albums[_focusedIndex];
     final gallery = CallbackShortcuts(
       bindings: {
@@ -334,7 +234,8 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
               Expanded(child: _buildCovers(context)),
               _GalleryCaption(
                 album: album,
-                subtitle: widget.buildSubtitle?.call(album),
+                subtitle:
+                    album.isLoading ? null : widget.buildSubtitle?.call(album),
                 openLabel: widget.i18n.t('context.seeAlbum'),
                 onOpenAlbum: widget.onOpenAlbum,
               ),
@@ -364,52 +265,6 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
     );
   }
 
-  Widget _buildQuickJump(Map<String, int> offsets) {
-    final keys = libraryQuickJumpKeys(index: widget.i18n.libraryIndex);
-    final focusedKey =
-        offsets.entries.lastWhere((entry) => entry.value <= _focusedIndex).key;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final keyWidth = (constraints.maxWidth / keys.length).clamp(24.0, 32.0);
-        return Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final key in keys)
-                  SizedBox(
-                    width: keyWidth,
-                    height: 32,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        backgroundColor:
-                            key == focusedKey
-                                ? Theme.of(context).colorScheme.primaryContainer
-                                : null,
-                      ),
-                      onPressed:
-                          offsets.containsKey(key)
-                              ? () {
-                                _setAlbumOpen(false);
-                                _pages.jumpToPage(offsets[key]!);
-                              }
-                              : null,
-                      child: Text(key),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildCovers(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final animateCover = !reduceMotion && !_isAlbumShelf;
@@ -422,21 +277,29 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
         );
         final center = Offset(
           constraints.maxWidth / 2,
-          constraints.maxHeight / 2,
+          constraints.maxHeight / 2 - (_isAlbumShelf ? 0 : size * 0.06),
         );
         if (size == 0) return const SizedBox.shrink();
+        final dismissDistance = size * 0.33;
         final cameraDistance = size * 3.4;
         final visibleRange = (width / (size * 0.24)).ceil();
+        _visibleRange = visibleRange;
         final viewport = Offset.zero & constraints.biggest;
         final projection = Matrix4.translationValues(center.dx, center.dy, 0)
           ..multiply(Matrix4.identity()..setEntry(3, 2, -1 / cameraDistance));
+        final cache = _GallerySideCache();
+        final scheme = Theme.of(context).colorScheme;
         return AnimatedBuilder(
           animation: _layoutMotion,
           child: NotificationListener<ScrollNotification>(
             onNotification: (notification) {
+              if (_syncingQueuePage) return false;
               if (notification is ScrollStartNotification) {
                 _clearCoverHover();
-                if (notification.dragDetails != null) _setAlbumOpen(false);
+                if (notification.dragDetails != null) {
+                  _queueMotion.finish();
+                  _setAlbumOpen(false);
+                }
               } else if (notification is ScrollUpdateNotification &&
                   animateCover) {
                 _startCoverBank(notification);
@@ -462,17 +325,23 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                   overscroll: false,
                   scrollbars: false,
                 ),
-                onPageChanged: (index) => setState(() => _focusedIndex = index),
+                onPageChanged: (index) {
+                  if (_focusedIndex != index) {
+                    setState(() => _focusedIndex = index);
+                  }
+                },
                 itemBuilder: (_, _) => const SizedBox.expand(),
               ),
             ),
           ),
           builder: (context, scroller) {
             final page =
-                (_pages.hasClients ? _pages.page : null) ??
-                _focusedIndex.toDouble();
-            final scheme = Theme.of(context).colorScheme;
+                _queueMotion.animation.isAnimating
+                    ? _focusedIndex.toDouble()
+                    : (_pages.hasClients ? _pages.page : null) ??
+                        _focusedIndex.toDouble();
             final openAmount = _opening.value;
+            final openingOffset = (1 - openAmount) * 0.5;
             double focusWeight(int index) =>
                 (1 - (index - page).abs() / 0.42).clamp(0.0, 1.0);
             final foregroundIndex =
@@ -480,38 +349,112 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                     ? _focusedIndex
                     : null;
 
+            // Match the visible spine at both ends, including perspective.
+            double spineX(double slot, Object key) {
+              final distance = slot + openingOffset;
+              final pose = _galleryPose(
+                distance,
+                size,
+                cameraDistance,
+                openAmount,
+                reduceMotion,
+                size * 0.15 * _spineMotion.amount(key),
+              );
+              final edge = distance.sign * size / 2;
+              final x = pose.x + edge * math.cos(pose.yaw);
+              final z = pose.z - edge * math.sin(pose.yaw);
+              return x / (1 - z / cameraDistance);
+            }
+
+            Offset coverOffset(int index) {
+              final key = widget.albums.keys[index];
+              final target = index - page;
+              final slot = _queueMotion.slot(key, target);
+              return Offset(
+                index == foregroundIndex || slot == target
+                    ? 0
+                    : spineX(slot, key) - spineX(target, key),
+                key == _throwCoverKey
+                    ? math.min(0, _throwOffset.value)
+                    : _queueMotion.drop(key, size),
+              );
+            }
+
+            Widget translateCover(int index, Widget child, {Key? key}) =>
+                _translateGalleryCover(
+                  widget.albums.keys[index] == _throwCoverKey
+                      ? _throwOffset
+                      : _queueMotion.moves(
+                        widget.albums.keys[index],
+                        index - page,
+                      )
+                      ? _queueMotion.animation
+                      : null,
+                  () => coverOffset(index),
+                  child,
+                  key: key,
+                );
+
             List<_GalleryCaseFace> project(
               int index, {
               Offset tilt = Offset.zero,
               double turnYaw = 0,
-            }) => _projectRecordCase(
-              index,
-              index - page + (1 - openAmount) * 0.5,
-              size,
-              projection,
-              cameraDistance,
-              openAmount,
-              reduceMotion,
-              tilt: tilt,
-              turnYaw: turnYaw,
-            );
-
-            final faces = [
-              for (
-                var index = math.max(0, page.floor() - visibleRange);
-                index <= math.min(_lastIndex, page.ceil() + visibleRange);
-                index++
-              )
-                if (index != foregroundIndex)
-                  ...project(index).where(
-                    (face) => face.outline.getBounds().overlaps(viewport),
-                  ),
-            ]..sort((a, b) {
-              final caseOrder = (b.albumIndex - page).abs().compareTo(
-                (a.albumIndex - page).abs(),
+            }) {
+              final key = widget.albums.keys[index];
+              final dragPose = key == _throwCoverKey ? _throwCoverPose : null;
+              return _projectRecordCase(
+                index,
+                (index == foregroundIndex
+                        ? _queueMotion.slot(key, index - page)
+                        : index - page) +
+                    openingOffset,
+                size,
+                projection,
+                cameraDistance,
+                openAmount,
+                reduceMotion,
+                tilt: dragPose?.tilt ?? tilt,
+                turnYaw: dragPose?.bank ?? turnYaw,
+                cameraAdvance:
+                    animateCover ? size * 0.15 * _spineMotion.amount(key) : 0,
               );
-              return caseOrder == 0 ? a.depth.compareTo(b.depth) : caseOrder;
-            });
+            }
+
+            widget.albums.retainRange(
+              page.floor() - visibleRange,
+              page.ceil() + visibleRange,
+            );
+            cache.begin(page, openAmount);
+            final faces =
+                cache.sides = [
+                  for (
+                    var index = math.max(0, page.floor() - visibleRange);
+                    index <= math.min(_lastIndex, page.ceil() + visibleRange);
+                    index++
+                  )
+                    if (index != foregroundIndex)
+                      ...cache
+                          .project(
+                            index,
+                            _spineMotion.amount(widget.albums.keys[index]),
+                            project,
+                          )
+                          .where((face) {
+                            final bounds = face.outline.getBounds();
+                            if (bounds.overlaps(viewport)) return true;
+                            return _queueMotion.animation.isAnimating &&
+                                bounds
+                                    .shift(coverOffset(index))
+                                    .overlaps(viewport);
+                          }),
+                ]..sort((a, b) {
+                  final caseOrder = (b.albumIndex - page).abs().compareTo(
+                    (a.albumIndex - page).abs(),
+                  );
+                  return caseOrder == 0
+                      ? a.depth.compareTo(b.depth)
+                      : caseOrder;
+                });
             final maxFloat = animateCover ? math.min(6.0, size * 0.022) : 0.0;
             double floatAmplitude(int index) => maxFloat * focusWeight(index);
 
@@ -527,7 +470,16 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
               )..sort((a, b) => a.depth.compareTo(b.depth));
             }
 
-            final foregroundTextures = <_CaseSurface, Widget>{};
+            cache.offset =
+                (index) =>
+                    coverOffset(index) +
+                    _galleryFloatOffset(
+                      _floatPhase.value,
+                      floatAmplitude(index),
+                    );
+            final hitFace = cache.hit;
+            int? hitCover(Offset position) => hitFace(position)?.albumIndex;
+            final onCoverMenu = widget.onCoverMenu;
             Iterable<Widget> buildFace(_GalleryCaseFace face) =>
                 _buildGalleryCaseLayers(
                   face: face,
@@ -536,50 +488,75 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                   scheme: scheme,
                   phase: _floatPhase,
                   amplitude: floatAmplitude(face.albumIndex),
+                  reflect: !_isAlbumShelf,
                   foreground: face.albumIndex == foregroundIndex,
-                  foregroundTextures: foregroundTextures,
+                  dragOffset:
+                      widget.albums.keys[face.albumIndex] == _throwCoverKey
+                          ? _throwOffset
+                          : null,
+                  dismissDistance: dismissDistance,
+                  caseActions:
+                      onCoverMenu == null
+                          ? null
+                          : (album) => _galleryCaseActions(
+                            context,
+                            face,
+                            album,
+                            _hoveredSideCase,
+                            _coverHovered,
+                            hitFace,
+                            _floatPhase,
+                            floatAmplitude(face.albumIndex),
+                            widget.i18n,
+                            onCoverMenu,
+                            foreground: face.albumIndex == foregroundIndex,
+                          ),
                 );
 
             // Keep the hover area fixed so tilting does not move it out from under the pointer.
             late final hoverFaces = project(_focusedIndex);
-            void updateHover(PointerEvent event) {
+            void updateHover(Offset pointer) {
+              final moving =
+                  _throwCoverKey != null ||
+                  _pages.position.isScrollingNotifier.value;
               final hovering =
-                  !_pages.position.isScrollingNotifier.value &&
-                  hoverFaces.any(
-                    (face) => face.outline.contains(event.localPosition),
-                  );
+                  !moving &&
+                  hoverFaces.any((face) => face.outline.contains(pointer));
               _coverHovered.value = hovering;
-              final delta = (event.localPosition - center) / (size / 2);
+              if (onCoverMenu != null || animateCover) {
+                final face = moving ? null : hitFace(pointer);
+                final sideCase =
+                    face != null &&
+                            (face.albumIndex != foregroundIndex ||
+                                _opening.isDismissed)
+                        ? widget.albums.keys[face.albumIndex]
+                        : null;
+                _hoveredSideCase.value = sideCase;
+                if (animateCover) _spineMotion.focus(sideCase);
+              }
               if (animateCover) {
-                _tiltCover(hovering ? _galleryPointerTilt(delta) : Offset.zero);
+                _tiltCover(
+                  hovering
+                      ? _galleryPointerTilt((pointer - center) / (size / 2))
+                      : Offset.zero,
+                );
               }
             }
 
-            int? hitCover(Offset position) {
-              final hitFaces = [
-                ...faces,
-                if (foregroundIndex != null)
-                  ...projectForeground(foregroundIndex),
-              ];
-              for (final face in hitFaces.reversed) {
-                final localPosition =
-                    position -
-                    _galleryFloatOffset(
-                      _floatPhase.value,
-                      floatAmplitude(face.albumIndex),
-                    );
-                if (face.outline.contains(localPosition)) {
-                  return face.albumIndex;
-                }
+            void hover(PointerEvent event) {
+              if (_throwCoverKey == null) {
+                updateHover(event.localPosition);
+              } else if (!_draggingCover && event is PointerHoverEvent) {
+                _hoverDuringReturn = event.localPosition;
               }
-              return null;
             }
 
-            final onCoverMenu = widget.onCoverMenu;
             final onDismissCover = widget.onDismissCover;
             void showCoverMenu(Offset local, Offset global) {
               if (hitCover(local) case final index?) {
-                unawaited(onCoverMenu!(widget.albums[index], global));
+                if (!widget.albums[index].isLoading) {
+                  unawaited(onCoverMenu!(widget.albums[index], global));
+                }
               }
             }
 
@@ -591,41 +568,57 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                       ? null
                       : (details) {
                         if (_throwCoverKey != null ||
-                            foregroundIndex == null ||
-                            _pages.position.isScrollingNotifier.value ||
-                            hitCover(details.localPosition) !=
-                                foregroundIndex) {
+                            _pages.position.isScrollingNotifier.value) {
                           return;
                         }
-                        final album = widget.albums[foregroundIndex];
-                        _throwCoverKey = album.key;
-                        _throwAction = () => onDismissCover(album);
+                        if (hitCover(details.localPosition) case final index?) {
+                          if (widget.albums[index].isLoading) return;
+                          _draggingCover = true;
+                          // A vertical drag changes height only. Keep the same
+                          // camera focus until the mouse actually moves again.
+                          _hoverDuringReturn = null;
+                          final key = widget.albums.keys[index];
+                          final weight =
+                              animateCover && index == foregroundIndex
+                                  ? focusWeight(index)
+                                  : 0.0;
+                          final pose = (
+                            tilt: _hoverTilt.value * weight,
+                            bank:
+                                _bankAngle.value *
+                                Curves.easeInOut.transform(weight),
+                          );
+                          setState(() {
+                            _throwCoverKey = key;
+                            _throwCoverPose = pose;
+                          });
+                        }
                       },
               onVerticalDragUpdate:
                   onDismissCover == null
                       ? null
                       : (details) {
-                        if (_throwAction == null) return;
+                        if (!_draggingCover) return;
                         _throwOffset.value += details.delta.dy;
                       },
               onVerticalDragEnd:
                   onDismissCover == null
                       ? null
-                      : (details) {
-                        final distance = -_throwOffset.value;
-                        final velocity = details.primaryVelocity!;
-                        final dismiss =
-                            distance >= size * 0.28 ||
-                            (distance >= 24 && velocity < -750);
+                      : (_) {
                         _finishCoverDrag(
                           -constraints.maxHeight,
-                          dismiss: dismiss,
+                          dismiss: -_throwOffset.value >= dismissDistance,
+                          onReturned: updateHover,
                         );
                       },
               onVerticalDragCancel:
                   onDismissCover == null
                       ? null
-                      : () => _finishCoverDrag(0, dismiss: false),
+                      : () => _finishCoverDrag(
+                        0,
+                        dismiss: false,
+                        onReturned: updateHover,
+                      ),
               onTapUp: (details) {
                 if (hitCover(details.localPosition) case final index?) {
                   if (widget.albums[index].selection case final selection?) {
@@ -660,7 +653,9 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                         _isAlbumShelf
                             ? null
                             : _GalleryStageClipper(
-                              size * 0.2 + maxFloat,
+                              size * 0.2 +
+                                  maxFloat +
+                                  _queueMotion.dropClearance(size),
                               _throwOffset,
                             ),
                     child: Stack(
@@ -670,95 +665,97 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                         RepaintBoundary(
                           child: Stack(
                             clipBehavior: Clip.none,
-                            children: faces.expand(buildFace).toList(),
+                            children: [
+                              for (final face in faces)
+                                cache.layer(
+                                  face,
+                                  () => translateCover(
+                                    face.albumIndex,
+                                    Stack(
+                                      clipBehavior: Clip.none,
+                                      children: buildFace(face).toList(),
+                                    ),
+                                    key: ValueKey((
+                                      widget.albums.keys[face.albumIndex],
+                                      face.surface,
+                                    )),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         if (foregroundIndex != null)
-                          AnimatedBuilder(
-                            animation: _foregroundMotion,
-                            child: widget.buildCoverActions?.call(
-                              widget.albums[foregroundIndex],
-                              _coverHovered,
+                          cache.foreground(
+                            _spineMotion.amount(
+                              widget.albums.keys[foregroundIndex],
                             ),
-                            builder: (context, child) {
-                              final projected = projectForeground(
-                                foregroundIndex,
-                              );
-                              final silhouette = Path();
-                              for (final face in projected) {
-                                silhouette.addPath(face.outline, Offset.zero);
-                              }
-                              final shadowBounds = silhouette
-                                  .getBounds()
-                                  .inflate(size * 0.2);
-                              final amplitude = floatAmplitude(foregroundIndex);
-                              final weight = focusWeight(foregroundIndex);
-                              final cover = Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Positioned.fromRect(
-                                    rect: shadowBounds,
-                                    child: _floatingCoverLayer(
+                            () => AnimatedBuilder(
+                              animation:
+                                  _queueMotion.slides(
+                                        widget.albums.keys[foregroundIndex],
+                                        foregroundIndex - page,
+                                      )
+                                      ? Listenable.merge([
+                                        _foregroundMotion,
+                                        _queueMotion.animation,
+                                      ])
+                                      : _foregroundMotion,
+                              child:
+                                  widget.albums[foregroundIndex].isLoading ||
+                                          widget.albums.keys[foregroundIndex] ==
+                                              _throwCoverKey
+                                      ? null
+                                      : widget.buildCoverActions?.call(
+                                        widget.albums[foregroundIndex],
+                                        _coverHovered,
+                                      ),
+                              builder: (context, child) {
+                                final projected =
+                                    cache.front = projectForeground(
+                                      foregroundIndex,
+                                    );
+                                final amplitude = floatAmplitude(
+                                  foregroundIndex,
+                                );
+                                final cover = Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    _galleryShadow(
+                                      projected,
+                                      size,
+                                      scheme.shadow.withValues(
+                                        alpha:
+                                            0.24 * focusWeight(foregroundIndex),
+                                      ),
                                       _floatPhase,
                                       amplitude,
-                                      RepaintBoundary(
-                                        child: IgnorePointer(
-                                          child: CustomPaint(
-                                            painter: _GalleryCaseShadow(
-                                              silhouette: silhouette.shift(
-                                                -shadowBounds.topLeft,
-                                              ),
-                                              color: scheme.shadow.withValues(
-                                                alpha: 0.24 * weight,
-                                              ),
-                                              coverSize: size,
+                                    ),
+                                    ...projected.expand(buildFace),
+                                    ..._galleryFavorites(
+                                      context,
+                                      widget.albums[foregroundIndex],
+                                      projected,
+                                      _floatPhase,
+                                      amplitude,
+                                      _coverHovered,
+                                      widget.i18n,
+                                    ),
+                                    if (child != null)
+                                      for (final face in projected)
+                                        if (face.surface == _CaseSurface.front)
+                                          Positioned.fromRect(
+                                            rect: face.outline.getBounds(),
+                                            child: _floatingCoverLayer(
+                                              _floatPhase,
+                                              amplitude,
+                                              child,
                                             ),
                                           ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  ...projected.expand(buildFace),
-                                  ..._galleryFavorites(
-                                    widget.albums[foregroundIndex],
-                                    projected,
-                                    _floatPhase,
-                                    amplitude,
-                                    _coverHovered,
-                                    widget.i18n,
-                                  ),
-                                  if (child != null)
-                                    for (final face in projected)
-                                      if (face.surface == _CaseSurface.front)
-                                        Positioned.fromRect(
-                                          rect: face.outline.getBounds(),
-                                          child: _floatingCoverLayer(
-                                            _floatPhase,
-                                            amplitude,
-                                            child,
-                                          ),
-                                        ),
-                                ],
-                              );
-                              if (onDismissCover == null) return cover;
-                              return AnimatedBuilder(
-                                animation: _throwOffset,
-                                child: cover,
-                                builder:
-                                    (context, child) => Transform.translate(
-                                      offset: Offset(
-                                        0,
-                                        _throwCoverKey ==
-                                                widget
-                                                    .albums[foregroundIndex]
-                                                    .key
-                                            ? math.min(0, _throwOffset.value)
-                                            : 0,
-                                      ),
-                                      child: child,
-                                    ),
-                              );
-                            },
+                                  ],
+                                );
+                                return translateCover(foregroundIndex, cover);
+                              },
+                            ),
                           ),
                       ],
                     ),
@@ -766,12 +763,17 @@ class _NowPlayingGalleryStageState extends State<NowPlayingGalleryStage>
                 ],
               ),
             );
-            return !animateCover && widget.buildCoverActions == null
+            return !animateCover &&
+                    widget.buildCoverActions == null &&
+                    onCoverMenu == null
                 ? gallery
                 : MouseRegion(
-                  onEnter: updateHover,
-                  onHover: updateHover,
-                  onExit: (_) => _clearCoverHover(),
+                  onEnter: hover,
+                  onHover: hover,
+                  onExit: (_) {
+                    _hoverDuringReturn = null;
+                    _clearCoverHover();
+                  },
                   child: gallery,
                 );
           },

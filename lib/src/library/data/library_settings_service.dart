@@ -287,6 +287,7 @@ class LibrarySettingsService {
     File databaseFile, {
     String? lastPage,
     int? lastPlaylistId,
+    settings.NowPlayingDisplayMode? nowPlayingDisplayMode,
   }) => LibraryDatabaseService.runWrite(databaseFile.path, () {
     if (!databaseFile.existsSync()) {
       return;
@@ -301,10 +302,19 @@ class LibrarySettingsService {
         UPDATE Settings
         SET
           LastPage = COALESCE(?, NULLIF(LastPage, ''), '/songs'),
-          LastPlaylist = COALESCE(?, LastPlaylist)
+          LastPlaylist = COALESCE(?, LastPlaylist),
+          NowPlayingDisplayMode = COALESCE(?, NowPlayingDisplayMode)
         WHERE Id = (SELECT Id FROM Settings ORDER BY Id DESC LIMIT 1)
       ''',
-        [lastPage, lastPlaylistId],
+        [
+          lastPage,
+          lastPlaylistId,
+          switch (nowPlayingDisplayMode) {
+            settings.NowPlayingDisplayMode.gallery => 'Gallery',
+            settings.NowPlayingDisplayMode.list => 'List',
+            null => null,
+          },
+        ],
       );
     } finally {
       db.dispose();
@@ -462,6 +472,10 @@ class LibrarySettingsService {
               ? '/songs'
               : row['LastPage'] as String,
       lastPlaylistId: row['LastPlaylist'] as int,
+      nowPlayingDisplayMode:
+          row['NowPlayingDisplayMode'] == 'Gallery'
+              ? settings.NowPlayingDisplayMode.gallery
+              : settings.NowPlayingDisplayMode.list,
       lastReleaseNotesVersion:
           (row['LastReleaseNotesVersion'] as String?) ??
           const settings.SettingsSnapshot.defaults().lastReleaseNotesVersion,

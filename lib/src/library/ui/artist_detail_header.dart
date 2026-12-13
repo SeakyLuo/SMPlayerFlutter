@@ -20,6 +20,7 @@ class _ArtistDetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final buttonSize = mobileControls(context) ? 44.0 : 38.0;
     if (compact) {
       return DecoratedBox(
         key: const ValueKey('Artists.DetailHeader'),
@@ -97,11 +98,14 @@ class _ArtistDetailHeader extends StatelessWidget {
                         key: const ValueKey('Artists.DetailHeader.Shuffle'),
                         tooltip: i18n.t('nowPlaying.randomPlay'),
                         icon: const ShuffleIcon(),
-                        constraints: const BoxConstraints.tightFor(
-                          width: 38,
-                          height: 38,
+                        constraints: BoxConstraints.tightFor(
+                          width: buttonSize,
+                          height: buttonSize,
                         ),
-                        style: _artistHeaderActionButtonStyle(38, brightness),
+                        style: _artistHeaderActionButtonStyle(
+                          buttonSize,
+                          brightness,
+                        ),
                         onPressed: onPlaySongs,
                       ),
                       const SizedBox(width: 6),
@@ -115,12 +119,12 @@ class _ArtistDetailHeader extends StatelessWidget {
                               key: const ValueKey('Artists.DetailHeader.More'),
                               tooltip: i18n.t('player.more'),
                               icon: const SmPlayerMoreHorizontalIcon(size: 20),
-                              constraints: const BoxConstraints.tightFor(
-                                width: 38,
-                                height: 38,
+                              constraints: BoxConstraints.tightFor(
+                                width: buttonSize,
+                                height: buttonSize,
                               ),
                               style: _artistHeaderActionButtonStyle(
-                                38,
+                                buttonSize,
                                 brightness,
                               ),
                               onPressed: () {

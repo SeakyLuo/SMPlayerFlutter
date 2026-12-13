@@ -80,13 +80,7 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> savePlaybackSettings(PlaybackSettingsUpdate update) async {
     if (_persistenceSuspended) return;
-    _snapshot = _snapshot.applyPlaybackSettings(update);
-    setSmPlayerGlobalSettingsSnapshot(_snapshot);
-    final snapshot = _snapshot;
-    notifyListeners();
-    _playbackSettingsWriteQueue = _playbackSettingsWriteQueue
-        .catchError((_) {})
-        .then((_) => _persistPlaybackSettings(update, snapshot));
+    savePlaybackSettingsImmediate(update);
     await _playbackSettingsWriteQueue;
   }
 
@@ -98,22 +92,26 @@ class SettingsController extends ChangeNotifier {
     if (_persistenceSuspended) return;
     _snapshot = _snapshot.applyPlaybackSettings(update);
     setSmPlayerGlobalSettingsSnapshot(_snapshot);
-    final snapshot = _snapshot;
     notifyListeners();
     _playbackSettingsWriteQueue = _playbackSettingsWriteQueue
         .catchError((_) {})
-        .then((_) => _persistPlaybackSettings(update, snapshot));
+        .then((_) => repository?.savePlaybackSettings(update));
   }
 
   Future<void> waitForPendingPlaybackSettings() async {
     await _playbackSettingsWriteQueue;
   }
 
-  Future<void> saveViewState({String? lastPage, int? lastPlaylistId}) async {
+  Future<void> saveViewState({
+    String? lastPage,
+    int? lastPlaylistId,
+    NowPlayingDisplayMode? nowPlayingDisplayMode,
+  }) async {
     if (_persistenceSuspended) return;
     _snapshot = _snapshot.copyWith(
       lastPage: lastPage,
       lastPlaylistId: lastPlaylistId,
+      nowPlayingDisplayMode: nowPlayingDisplayMode,
     );
     setSmPlayerGlobalSettingsSnapshot(_snapshot);
     final snapshot = _snapshot;
@@ -124,6 +122,7 @@ class SettingsController extends ChangeNotifier {
             lastPage: lastPage == null ? null : snapshot.lastPage,
             lastPlaylistId:
                 lastPlaylistId == null ? null : snapshot.lastPlaylistId,
+            nowPlayingDisplayMode: nowPlayingDisplayMode,
           ),
         );
     await _viewStateWriteQueue;
@@ -151,21 +150,15 @@ class SettingsController extends ChangeNotifier {
     await _displayModeStateWriteQueue;
   }
 
-  Future<void> _persistPlaybackSettings(
-    PlaybackSettingsUpdate update,
-    SettingsSnapshot snapshot,
-  ) async {
-    setSmPlayerGlobalSettingsSnapshot(snapshot);
-    await repository?.savePlaybackSettings(update);
-  }
-
   Future<void> _persistViewState({
     required String? lastPage,
     required int? lastPlaylistId,
+    required NowPlayingDisplayMode? nowPlayingDisplayMode,
   }) async {
     await repository?.saveViewState(
       lastPage: lastPage,
       lastPlaylistId: lastPlaylistId,
+      nowPlayingDisplayMode: nowPlayingDisplayMode,
     );
   }
 

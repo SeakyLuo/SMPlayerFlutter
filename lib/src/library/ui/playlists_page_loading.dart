@@ -5,7 +5,6 @@ extension _PlaylistsPageLoading on _PlaylistsPageState {
     SmPlayerI18n i18n,
     List<String> searchSuggestions,
     List<SearchHistoryEntry> searchHistoryEntries,
-    VoidCallback? onCreatePlaylist,
   ) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
     child: _PlaylistsToolbar(
@@ -26,7 +25,7 @@ extension _PlaylistsPageLoading on _PlaylistsPageState {
       onSelectSearchSuggestion: _selectSearchQuery,
       onRemoveRecentSearch: _removeRecentSearch,
       onClearRecentSearches: _clearRecentSearches,
-      onCreatePlaylist: onCreatePlaylist,
+      onCreatePlaylist: _createPlaylist,
     ),
   );
 
@@ -45,12 +44,11 @@ extension _PlaylistsPageLoading on _PlaylistsPageState {
       i18n: i18n,
       searchSuggestions: const [],
       searchHistoryEntries: const [],
-      onCreatePlaylist: null,
     );
     return Column(
       children: [
         if (!useWorkspaceAppBar) ...[
-          _buildGridToolbar(i18n, const [], const [], null),
+          _buildGridToolbar(i18n, const [], const []),
           const SizedBox(height: 12),
         ],
         Expanded(

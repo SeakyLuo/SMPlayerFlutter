@@ -299,10 +299,7 @@ class TrayWindowDesktopFeatureService
   Future<void> _updateDockMenu(DesktopTrayState state) => _ignorePlatformErrors(
     _desktopFeatureChannel.invokeMethod<void>(
       'updateDockMenu',
-      buildDesktopTrayMenuEntries(
-        state,
-        includeQuit: false,
-      ).map((entry) => entry.toNativeMenuItem()).toList(),
+      state.macMenuPayload,
     ),
   );
 

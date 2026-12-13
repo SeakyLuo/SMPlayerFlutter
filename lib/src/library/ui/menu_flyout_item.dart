@@ -16,8 +16,10 @@ class _MenuFlyoutItemWidget extends StatefulWidget {
     required this.onItemExited,
     required this.onPassiveItemEntered,
     required this.onSubmenuEntered,
+    this.pushSheet,
   });
 
+  final void Function(String, List<MenuFlyoutItem>)? pushSheet;
   final MenuFlyoutItem item;
   final int itemIndex;
   final int depth;
@@ -129,6 +131,7 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
               ? SystemMouseCursors.basic
               : SystemMouseCursors.click,
       onEnter: (_) {
+        if (widget.pushSheet != null) return;
         if (hasSubmenu) {
           _openSubmenu(item);
         } else {
@@ -142,6 +145,15 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        onLongPressStart:
+            widget.pushSheet == null ||
+                    item.onSecondaryTapDown == null ||
+                    item.disabled
+                ? null
+                : (details) {
+                  widget.onClose();
+                  item.onSecondaryTapDown!(details.globalPosition);
+                },
         onSecondaryTapDown:
             item.onSecondaryTapDown == null
                 ? null
@@ -154,7 +166,11 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                 ? null
                 : () async {
                   if (hasSubmenu) {
-                    _openSubmenu(item);
+                    if (widget.pushSheet == null) {
+                      _openSubmenu(item);
+                    } else {
+                      await _pushSheet(item);
+                    }
                     return;
                   }
                   if (!item.keepOpen && item.pendingText == null) {
@@ -237,7 +253,7 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
         ),
       ),
     );
-    if (item.tooltip != null) {
+    if (item.tooltip != null && widget.pushSheet == null) {
       itemContent = Tooltip(message: item.tooltip!, child: itemContent);
     }
     if (item.onAcceptDrop == null) {
@@ -368,9 +384,28 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
         },
       );
 
+  Future<void> _pushSheet(MenuFlyoutItem item) async {
+    if (item.loadSubmenu == null) {
+      widget.pushSheet!(item.text, item.submenu);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await runMusicShareAction(widget.anchorContext, () async {
+        final children = await item.loadSubmenu!(context);
+        if (mounted && children.isNotEmpty) {
+          widget.pushSheet!(item.text, children);
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _openSubmenu(MenuFlyoutItem item) {
     final items = _loadedSubmenu ?? item.submenu;
-    if (items.isNotEmpty) {
+    if (items.isNotEmpty &&
+        (_loadedSubmenu != null || item.loadSubmenu == null)) {
       _showSubmenuItems(items);
       return;
     }

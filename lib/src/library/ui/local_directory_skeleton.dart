@@ -24,7 +24,7 @@ class LocalDirectorySkeleton extends StatelessWidget {
             primary: false,
             physics: const NeverScrollableScrollPhysics(),
             slivers: [
-              if (compact)
+              if (compact && !usesMobileCollectionGrid)
                 SliverList.builder(
                   itemCount: 12,
                   itemBuilder:
@@ -58,10 +58,10 @@ class LocalDirectorySkeleton extends StatelessWidget {
                       for (
                         var i = 0;
                         i <
-                            collectionGridColumns(
+                            collectionCardLayout(
                                   context,
                                   constraints.maxWidth,
-                                ) *
+                                ).columns *
                                 2;
                         i++
                       )

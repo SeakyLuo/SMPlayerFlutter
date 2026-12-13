@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -505,6 +506,13 @@ class _FolderChainItemState extends State<_FolderChainItem> {
                 },
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  onLongPressStart:
+                      mobileControls(context) && widget.onOpenFolderMenu != null
+                          ? (details) => widget.onOpenFolderMenu!(
+                            widget.item.path,
+                            details.globalPosition,
+                          )
+                          : null,
                   onTap:
                       widget.item.isCurrentItem
                           ? () {

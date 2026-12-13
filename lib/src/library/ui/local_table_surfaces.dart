@@ -40,6 +40,10 @@ class _PinnedContextMenuInkWellState extends State<_PinnedContextMenuInkWell> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      onLongPress:
+          mobileControls(context)
+              ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))
+              : null,
       onSecondaryTapDown:
           (details) => unawaited(_openContextMenu(details.globalPosition)),
       child: InkWell(
