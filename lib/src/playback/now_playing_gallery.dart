@@ -110,16 +110,20 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
           final song = songFor(key);
           if (song == null) return GalleryAlbum.loading(key);
           final index = indexFor(key);
+          final artists = _galleryArtistNames(song, i18n);
           return GalleryAlbum(
             key: key,
             artworkPath: song.thumbnailPath,
             title: song.title,
             trackTitle: song.title,
-            artist: displayArtists(song, i18n),
-            onOpenArtist:
-                () => context.go(
-                  _galleryArtistLocation(primaryDisplayArtist(song, i18n)),
+            artist: artists.join(i18n.t('common.artistSeparator')),
+            artistLinks: [
+              for (final artist in artists)
+                (
+                  name: artist,
+                  onPressed: () => context.go(_galleryArtistLocation(artist)),
                 ),
+            ],
             favorite: song.favorite,
             onPlay:
                 key == playingKey
@@ -210,6 +214,11 @@ class _NowPlayingGalleryState extends ConsumerState<NowPlayingGallery> {
 String _galleryArtistLocation(String artist) =>
     Uri(path: '/artists', queryParameters: {'artist': artist}).toString();
 
+List<String> _galleryArtistNames(LibrarySong song, SmPlayerI18n i18n) {
+  final names = songArtists(song);
+  return names.isEmpty ? [i18n.t('common.artistUnknown')] : names;
+}
+
 class _GallerySongMetadata extends StatelessWidget {
   const _GallerySongMetadata({required this.song});
 
@@ -221,9 +230,7 @@ class _GallerySongMetadata extends StatelessWidget {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
     final separatorStyle = theme.textTheme.bodyLarge?.copyWith(color: color);
-    final artistNames = songArtists(song);
-    final artists =
-        artistNames.isEmpty ? [i18n.t('common.artistUnknown')] : artistNames;
+    final artists = _galleryArtistNames(song, i18n);
     final album = displayAlbum(song, i18n);
     final linkStyle = songMetadataLinkStyle(
       context,
@@ -248,13 +255,7 @@ class _GallerySongMetadata extends StatelessWidget {
             for (final (index, artist) in artists.indexed) ...[
               if (index > 0)
                 Text(i18n.t('common.artistSeparator'), style: separatorStyle),
-              link(
-                artist,
-                Uri(
-                  path: '/artists',
-                  queryParameters: {'artist': artist},
-                ).toString(),
-              ),
+              link(artist, _galleryArtistLocation(artist)),
             ],
             Text(' · ', style: separatorStyle),
             link(album, albumDetailLocation(album)),

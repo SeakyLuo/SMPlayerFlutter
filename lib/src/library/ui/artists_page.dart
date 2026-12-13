@@ -133,11 +133,11 @@ class _ArtistsPageState extends ConsumerState<ArtistsPage> {
   String? _locatedArtistName;
   String? _recordedBrowseArtistName;
   var _locateArtistPulse = 0;
-  var _artistScrollTop = 0.0;
+  String? _pendingListArtist;
   String? _artistQuickJumpPinnedKey;
   var _artistQuickJumpJumping = false;
   final _selection = PageSelectionController<int>.stored('artists');
-  final _artistListController = ScrollController();
+  final _artistListController = _ArtistListController();
   final _artistDetailController = ScrollController();
   final _appBarPortalOwner = Object();
   String? _appBarPortalSignature;

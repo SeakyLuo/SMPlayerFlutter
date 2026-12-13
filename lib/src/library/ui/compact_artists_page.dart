@@ -142,30 +142,34 @@ class _CompactArtistsPage extends StatelessWidget {
     return Column(
       children: [
         if (showSearch)
-          Row(
-            children: [
-              Expanded(
-                child: _ArtistsSearchBox(
-                  artistSearch: artistSearch,
-                  i18n: i18n,
-                  searchFocused: searchFocused,
-                  searchSuggestions: searchSuggestions,
-                  searchHistoryEntries: searchHistoryEntries,
-                  onChanged: onSearchChanged,
-                  onFocusChanged: onSearchFocusChanged,
-                  onSubmitted: onSearchSubmitted,
-                  onSelectSearchSuggestion: onSelectSearchSuggestion,
-                  onRemoveRecentSearch: onRemoveRecentSearch,
-                  onClearRecentSearches: onClearRecentSearches,
+          Padding(
+            // The sort button already has a 3 px outer margin.
+            padding: const EdgeInsets.only(left: 12, right: 9),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ArtistsSearchBox(
+                    artistSearch: artistSearch,
+                    i18n: i18n,
+                    searchFocused: searchFocused,
+                    searchSuggestions: searchSuggestions,
+                    searchHistoryEntries: searchHistoryEntries,
+                    onChanged: onSearchChanged,
+                    onFocusChanged: onSearchFocusChanged,
+                    onSubmitted: onSearchSubmitted,
+                    onSelectSearchSuggestion: onSelectSearchSuggestion,
+                    onRemoveRecentSearch: onRemoveRecentSearch,
+                    onClearRecentSearches: onClearRecentSearches,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _ArtistsSortButton(
-                i18n: i18n,
-                sortCriterion: sortCriterion,
-                onChangeArtistSort: onChangeArtistSort,
-              ),
-            ],
+                const SizedBox(width: 8),
+                _ArtistsSortButton(
+                  i18n: i18n,
+                  sortCriterion: sortCriterion,
+                  onChangeArtistSort: onChangeArtistSort,
+                ),
+              ],
+            ),
           ),
         Expanded(
           child: Padding(
@@ -173,8 +177,11 @@ class _CompactArtistsPage extends StatelessWidget {
             padding:
                 navMinimal
                     ? const EdgeInsets.symmetric(horizontal: 12)
-                    : const EdgeInsets.only(
-                      bottom: _artistsMasterPlayerSafeBottom,
+                    : const EdgeInsets.fromLTRB(
+                      12,
+                      0,
+                      12,
+                      _artistsMasterPlayerSafeBottom,
                     ),
             child: ClipRect(
               child: Row(

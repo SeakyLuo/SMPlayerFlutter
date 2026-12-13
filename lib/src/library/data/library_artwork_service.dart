@@ -58,12 +58,17 @@ class LibraryArtworkService {
         return _createSongArtworkSnapshot(songId, '');
       }
       final row = rows.first;
-      return await _resolveSongArtworkSnapshot(
-        db,
+      final snapshot = await _resolveSongArtworkSnapshot(
         songId,
         row['path'] as String,
         row['thumbnailPath'] as String,
       );
+      await _persistEmbeddedArtwork(
+        databaseFile.path,
+        [snapshot],
+        {songId: row},
+      );
+      return snapshot;
     } finally {
       db.dispose();
     }
@@ -94,11 +99,10 @@ class LibraryArtworkService {
         [...uniqueIds, _activeState],
       );
       final rowsById = {for (final row in rows) row['id'] as int: row};
-      return [
+      final snapshots = [
         for (final songId in uniqueIds)
           if (rowsById[songId] case final row?)
             await _resolveSongArtworkSnapshot(
-              db,
               songId,
               row['path'] as String,
               row['thumbnailPath'] as String,
@@ -106,6 +110,8 @@ class LibraryArtworkService {
           else
             _createSongArtworkSnapshot(songId, ''),
       ];
+      await _persistEmbeddedArtwork(databaseFile.path, snapshots, rowsById);
+      return snapshots;
     } finally {
       db.dispose();
     }
@@ -408,8 +414,38 @@ class LibraryArtworkService {
     }
   }
 
+  Future<void> _persistEmbeddedArtwork(
+    String databasePath,
+    List<SongArtworkSnapshot> snapshots,
+    Map<int, Row> rows,
+  ) async {
+    final updates = [
+      for (final snapshot in snapshots)
+        if (snapshot.source == SongArtworkSource.embedded)
+          [
+            snapshot.songId,
+            rows[snapshot.songId]!['path'],
+            rows[snapshot.songId]!['thumbnailPath'],
+            snapshot.sourcePath,
+          ],
+    ];
+    if (updates.isEmpty) return;
+    await _updateArtwork(
+      databasePath,
+      '''
+      UPDATE Music
+      SET ThumbnailPath = json_extract(candidate.value, '\$[3]')
+      FROM json_each(?) AS candidate
+      WHERE Music.Id = json_extract(candidate.value, '\$[0]')
+        AND Music.Path = json_extract(candidate.value, '\$[1]')
+        AND Music.ThumbnailPath = json_extract(candidate.value, '\$[2]')
+        AND Music.State = ?
+      ''',
+      [jsonEncode(updates), _activeState],
+    );
+  }
+
   Future<SongArtworkSnapshot> _resolveSongArtworkSnapshot(
-    Database db,
     int songId,
     String songPath,
     String thumbnailPath,
@@ -443,15 +479,6 @@ class LibraryArtworkService {
       ),
     );
     await target.writeAsBytes(picture.data);
-    db.execute(
-      '''
-      UPDATE Music
-      SET ThumbnailPath = ?
-      WHERE Id = ?
-        AND State = ?
-    ''',
-      [target.path, songId, _activeState],
-    );
     return SongArtworkSnapshot(
       songId: songId,
       artworkUrl: target.path,

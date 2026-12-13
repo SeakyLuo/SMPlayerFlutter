@@ -181,9 +181,12 @@ class MusicShareRelayTransport {
     try {
       await Future.any([receive(), sending]);
     } finally {
-      await outbound.cancel();
       try {
-        await sending;
+        try {
+          await outbound.cancel();
+        } finally {
+          await sending;
+        }
       } finally {
         _outbound.remove(link);
       }

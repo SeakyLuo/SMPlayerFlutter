@@ -119,15 +119,12 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     }
 
     final uri = Uri.parse(location);
-    if (uri.path == '/artists' && uri.queryParameters.containsKey('artist')) {
-      if (_navigationHistory.isEmpty ||
-          _pathFromLocation(_navigationHistory.last) != '/artists') {
-        _navigationHistory.add('/artists');
-      } else if (Uri.parse(
-        _navigationHistory.last,
-      ).queryParameters.containsKey('artist')) {
-        _navigationHistory.removeLast();
-      }
+    if (uri.path == '/artists' &&
+        uri.queryParameters.containsKey('artist') &&
+        _navigationHistory.isNotEmpty &&
+        _pathFromLocation(_navigationHistory.last) == '/artists') {
+      _replaceCurrentNavigationLocation(location);
+      return;
     }
     _navigationHistory.add(location);
   }
@@ -239,6 +236,13 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
 
   void _goBack() {
     if (closeTopPopupDialog()) {
+      return;
+    }
+    final current = Uri.parse(widget.currentLocation ?? _currentPath);
+    if (current.path == '/artists' &&
+        current.queryParameters.containsKey('artist') &&
+        _isCompactWorkspaceForCurrentWindow()) {
+      _navigateTo('/artists');
       return;
     }
     _closeNavigationOverlay();

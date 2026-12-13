@@ -606,6 +606,7 @@ class _LocalGridSongArtistLinkState extends State<_LocalGridSongArtistLink> {
 
   @override
   Widget build(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
     return MouseRegion(
       key: const ValueKey('LocalGridSong.ArtistLink'),
       opaque: false,
@@ -634,7 +635,7 @@ class _LocalGridSongArtistLinkState extends State<_LocalGridSongArtistLink> {
           widget.onPointerDown();
         },
         onPointerUp: (_) {
-          context.go(
+          router?.go(
             '/artists?artist=${Uri.encodeQueryComponent(widget.artist)}',
           );
         },

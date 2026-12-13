@@ -1,5 +1,14 @@
 part of 'artists_page.dart';
 
+// The compact detail replaces the list, so its next ScrollPosition must
+// start at the same offset used by the letter index.
+class _ArtistListController extends ScrollController {
+  _ArtistListController() : super(keepScrollOffset: false);
+
+  @override
+  double initialScrollOffset = 0;
+}
+
 double _artistsPageWorkspaceWidth(BuildContext context) {
   final windowWidth = MediaQuery.sizeOf(context).width;
   final navigationMode = SmPlayerShellMetrics.navigationModeForWidth(
@@ -248,13 +257,13 @@ void _handleArtistListScrollForArtistsPage(_ArtistsPageState state) {
     return;
   }
   final nextScrollTop = state._artistListController.offset;
-  if (nextScrollTop == state._artistScrollTop) {
+  if (nextScrollTop == state._artistListController.initialScrollOffset) {
     return;
   }
 
   // ignore: invalid_use_of_protected_member
   state.setState(() {
-    state._artistScrollTop = nextScrollTop;
+    state._artistListController.initialScrollOffset = nextScrollTop;
     if (!state._artistQuickJumpJumping) {
       state._artistQuickJumpPinnedKey = null;
     }
@@ -276,7 +285,11 @@ String _getActiveArtistQuickJumpKeyForArtistsPage(
 
   final activeIndex = min(
     visibleArtists.length - 1,
-    max(0, (state._artistScrollTop / artistRowHeight).floor()),
+    max(
+      0,
+      (state._artistListController.initialScrollOffset / artistRowHeight)
+          .floor(),
+    ),
   );
   return getArtistQuickJumpBucketForSort(
     visibleArtists[activeIndex],

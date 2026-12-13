@@ -15,9 +15,9 @@ import '../app/smplayer_vector_icons.dart';
 import '../i18n/app_i18n.dart';
 import '../library/data/library_text.dart';
 import '../library/ui/artwork_floating_action_button.dart';
-import '../library/ui/command_bar_colors.dart';
 import '../library/ui/song_artwork.dart';
 import 'playing_wave.dart';
+import 'song_metadata_link_style.dart';
 
 part 'now_playing_gallery_case.dart';
 part 'now_playing_gallery_texture.dart';

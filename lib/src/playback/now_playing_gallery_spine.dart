@@ -8,7 +8,7 @@ class GalleryAlbum {
     required this.trackTitle,
     required this.artist,
     this.onPlay,
-    this.onOpenArtist,
+    this.artistLinks = const [],
     this.favorite = false,
     this.onToggleFavorite,
     this.playing,
@@ -34,7 +34,7 @@ class GalleryAlbum {
   final String trackTitle;
   final String artist;
   final VoidCallback? onPlay;
-  final VoidCallback? onOpenArtist;
+  final List<({String name, VoidCallback onPressed})> artistLinks;
   final bool favorite;
   final VoidCallback? onToggleFavorite;
   final bool? playing;
@@ -262,10 +262,6 @@ class _CaseSpineLabel extends StatelessWidget {
       shadows: const [Shadow(color: Colors.black87, blurRadius: 3)],
     );
     final artistStyle = titleStyle.copyWith(fontWeight: FontWeight.w400);
-    final artistHoverColor =
-        Theme.of(context).brightness == Brightness.dark
-            ? CommandBarColors.accentStrongNight
-            : CommandBarColors.accentStrong;
     return RotatedBox(
       quarterTurns: 1,
       child: Padding(
@@ -292,12 +288,6 @@ class _CaseSpineLabel extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: titleStyle,
               );
-              final artist = Text(
-                album.artist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: artistStyle,
-              );
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -312,36 +302,13 @@ class _CaseSpineLabel extends StatelessWidget {
                     constraints: BoxConstraints(maxWidth: artistWidth),
                     child:
                         interactive
-                            ? Tooltip(
-                              message: album.artist,
-                              child: TextButton(
-                                onPressed: album.onOpenArtist,
-                                style: TextButton.styleFrom(
-                                  enabledMouseCursor: SystemMouseCursors.click,
-                                  alignment: Alignment.centerLeft,
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  overlayColor: Colors.transparent,
-                                  textStyle: artistStyle,
-                                ).copyWith(
-                                  foregroundColor:
-                                      WidgetStateProperty.resolveWith(
-                                        (states) =>
-                                            states.contains(WidgetState.hovered)
-                                                ? artistHoverColor
-                                                : artistStyle.color,
-                                      ),
-                                ),
-                                child: Text(
-                                  album.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            : artist,
+                            ? _buildArtistLinks(context, artistStyle)
+                            : Text(
+                              album.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: artistStyle,
+                            ),
                   ),
                 ],
               );
@@ -349,6 +316,45 @@ class _CaseSpineLabel extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildArtistLinks(BuildContext context, TextStyle artistStyle) {
+    final separator = context.smPlayerI18n.t('common.artistSeparator');
+    final linkStyle = songMetadataLinkStyle(
+      context,
+      color: Colors.white,
+      textStyle: artistStyle,
+    );
+    return Text.rich(
+      TextSpan(
+        children: [
+          for (final (index, artist) in album.artistLinks.indexed) ...[
+            if (index > 0) TextSpan(text: separator),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: Tooltip(
+                message: artist.name,
+                child: TextButton(
+                  style: linkStyle,
+                  onPressed: artist.onPressed,
+                  child: Text(
+                    artist.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // WidgetSpan already applies the paragraph's text scaling.
+                    textScaler: TextScaler.noScaling,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+      style: artistStyle,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

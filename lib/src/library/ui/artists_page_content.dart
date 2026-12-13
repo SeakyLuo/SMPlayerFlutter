@@ -165,13 +165,11 @@ extension _ArtistsPageContent on _ArtistsPageState {
             _notifiedMissingTargetArtistName = null;
             _selectedArtistName = target;
             _artistSearch = target;
+            _pendingListArtist = target;
             _selection.cancel();
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) {
                 return;
-              }
-              if (_artistListController.hasClients) {
-                _artistListController.jumpTo(targetIndex * artistRowHeight);
               }
               if (_artistDetailController.hasClients) {
                 _artistDetailController.jumpTo(0);
@@ -189,6 +187,24 @@ extension _ArtistsPageContent on _ArtistsPageState {
                 message: i18n.t('collection.artistNotFound'),
                 duration: const Duration(milliseconds: 3200),
               );
+            });
+          }
+        }
+
+        if (_pendingListArtist case final name?) {
+          _pendingListArtist = null;
+          final index = visibleArtists.indexWhere(
+            (artist) => artist.name == name,
+          );
+          if (index >= 0) {
+            _artistQuickJumpPinnedKey = null;
+            final offset = index * artistRowHeight;
+            _artistListController.initialScrollOffset = offset;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _artistListController.hasClients) {
+                final position = _artistListController.position;
+                position.jumpTo(min(offset, position.maxScrollExtent));
+              }
             });
           }
         }

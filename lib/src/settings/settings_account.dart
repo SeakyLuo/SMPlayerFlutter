@@ -187,10 +187,13 @@ class _SettingsAccountState extends ConsumerState<_SettingsAccount> {
                   ? _signInFields(i18n)
                   : _signedInFields(i18n, value.email),
     );
+    final route = ModalRoute.of(context);
     return PopupDialog(
       navLabel: title,
       navChildren: [Expanded(child: PopupDialogTitle(title))],
-      onClose: () => Navigator.of(context).pop(),
+      onClose: () {
+        if (route?.isCurrent == true) route!.navigator!.pop();
+      },
       width: 420,
       fitContent: true,
       borderRadius: 16,

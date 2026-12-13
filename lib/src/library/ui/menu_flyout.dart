@@ -154,10 +154,13 @@ Future<void> showMenuFlyout(
   }
   final overlay = Overlay.of(context, rootOverlay: true);
   final overlayBox = overlay.context.findRenderObject() as RenderBox;
+  final anchorBox = context.findRenderObject();
+  final anchorScrollPosition =
+      position == null ? Scrollable.maybeOf(context)?.position : null;
   final resolvedPosition =
       position == null
           ? () {
-            final button = context.findRenderObject() as RenderBox;
+            final button = anchorBox as RenderBox;
             return button.localToGlobal(
               Offset(0, button.size.height + 4),
               ancestor: overlayBox,
@@ -218,6 +221,9 @@ Future<void> showMenuFlyout(
             itemsListenable: pendingItems ?? itemsListenable,
             anchorContext: context,
             positionContext: overlay.context,
+            anchorBox: anchorBox,
+            positionBox: overlayBox,
+            anchorScrollPosition: anchorScrollPosition,
             requestedPosition: resolvedPosition,
             hasExplicitPosition: hasExplicitPosition,
             anchorPlacement: anchorPlacement,
@@ -336,6 +342,9 @@ class _MenuFlyoutOverlay extends StatefulWidget {
     required this.itemsListenable,
     required this.anchorContext,
     required this.positionContext,
+    required this.anchorBox,
+    required this.positionBox,
+    required this.anchorScrollPosition,
     required this.requestedPosition,
     required this.hasExplicitPosition,
     required this.anchorPlacement,
@@ -350,6 +359,9 @@ class _MenuFlyoutOverlay extends StatefulWidget {
   final ValueListenable<List<MenuFlyoutItem>>? itemsListenable;
   final BuildContext anchorContext;
   final BuildContext positionContext;
+  final RenderObject? anchorBox;
+  final RenderBox positionBox;
+  final ScrollPosition? anchorScrollPosition;
   final Offset requestedPosition;
   final bool hasExplicitPosition;
   final MenuFlyoutAnchorPlacement anchorPlacement;
@@ -505,8 +517,7 @@ class _MenuFlyoutOverlayState extends State<_MenuFlyoutOverlay>
     if (widget.hasExplicitPosition || !widget.anchorContext.mounted) {
       return;
     }
-    final scrollable = Scrollable.maybeOf(widget.anchorContext);
-    final position = scrollable?.position;
+    final position = widget.anchorScrollPosition;
     if (position == null || identical(position, _anchorScrollPosition)) {
       return;
     }
@@ -570,16 +581,18 @@ class _MenuFlyoutOverlayState extends State<_MenuFlyoutOverlay>
       if (!widget.anchorContext.mounted) {
         return widget.requestedPosition;
       }
-      final renderObject = widget.anchorContext.findRenderObject();
+      final renderObject = widget.anchorBox;
       if (renderObject is! RenderBox || !renderObject.attached) {
         return widget.requestedPosition;
       }
-      final positionObject = widget.positionContext.findRenderObject();
-      if (positionObject is! RenderBox || !positionObject.attached) {
+      final positionObject = widget.positionBox;
+      if (!positionObject.attached) {
         return widget.requestedPosition;
       }
       final anchorTop =
-          renderObject.localToGlobal(Offset.zero, ancestor: positionObject).dy;
+          positionObject
+              .globalToLocal(renderObject.localToGlobal(Offset.zero))
+              .dy;
       if (widget.requestedPosition.dy < anchorTop) {
         return Offset(
           widget.requestedPosition.dx,
@@ -598,7 +611,7 @@ class _MenuFlyoutOverlayState extends State<_MenuFlyoutOverlay>
       });
       return widget.requestedPosition;
     }
-    final renderObject = widget.anchorContext.findRenderObject();
+    final renderObject = widget.anchorBox;
     if (renderObject is! RenderBox || !renderObject.attached) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -607,8 +620,8 @@ class _MenuFlyoutOverlayState extends State<_MenuFlyoutOverlay>
       });
       return widget.requestedPosition;
     }
-    final positionObject = widget.positionContext.findRenderObject();
-    if (positionObject is! RenderBox || !positionObject.attached) {
+    final positionObject = widget.positionBox;
+    if (!positionObject.attached) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           widget.onClose();
@@ -630,7 +643,9 @@ class _MenuFlyoutOverlayState extends State<_MenuFlyoutOverlay>
         -_menuFlyoutItemsHeight(_panels.first.items, widget.metrics) - 8,
       ),
     };
-    return renderObject.localToGlobal(anchorOffset, ancestor: positionObject);
+    return positionObject.globalToLocal(
+      renderObject.localToGlobal(anchorOffset),
+    );
   }
 
   void _clearSubmenusAfter(int depth) {

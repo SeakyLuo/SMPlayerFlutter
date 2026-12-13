@@ -406,6 +406,15 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
   }
 
   Future<void> _finishCurrentAudioTrackAsync(String reason) async {
+    final trackIdAtCompletion = _mediaControlController.state.track.id;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      await SchedulerBinding.instance.endOfFrame;
+    }
+    if (!mounted ||
+        _mediaControlController.state.track.id != trackIdAtCompletion) {
+      return;
+    }
     _stopPlaybackStallTimer();
     final state = _mediaControlController.state;
     final activeTrackId = state.track.id;

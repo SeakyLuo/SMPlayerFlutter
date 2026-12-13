@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../app/smplayer_glass.dart';
 import '../app/smplayer_vector_icons.dart';
+import '../app/text_icon_button.dart';
 import '../i18n/app_i18n.dart';
 import '../library/ui/command_bar.dart';
 import '../library/ui/command_bar_colors.dart';
@@ -54,75 +55,95 @@ class _ViewSegments extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final foreground = theme.colorScheme.onSurface;
-    final thumb = dark ? _darkThumb : _lightThumb;
+    final windows = theme.platform == TargetPlatform.windows;
+    final colors = SmPlayerTextIconButtonColors.of(context);
+    final foreground =
+        windows ? colors.commandText : theme.colorScheme.onSurface;
+    final thumb =
+        windows
+            ? ShapeDecoration(
+              shape: _lightShape,
+              color: dark ? const Color(0x1affffff) : const Color(0x12000000),
+            )
+            : (dark ? _darkThumb : _lightThumb);
+    final segments = Container(
+      decoration:
+          windows
+              ? BoxDecoration(
+                color: colors.control,
+                borderRadius: BorderRadius.circular(10),
+              )
+              : null,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color:
+              windows
+                  ? colors.controlBorder
+                  : (dark
+                      ? CommandBarColors.actionNightBorder
+                      : CommandBarColors.buttonBorder),
+        ),
+      ),
+      padding: const EdgeInsets.all(3),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedAlign(
+            duration:
+                MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment:
+                mode == NowPlayingDisplayMode.list
+                    ? AlignmentDirectional.centerStart
+                    : AlignmentDirectional.centerEnd,
+            child: FractionallySizedBox(
+              widthFactor: .5,
+              heightFactor: 1,
+              child: DecoratedBox(decoration: thumb),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final entry in labels.entries)
+                Expanded(
+                  child: IconButton(
+                    tooltip: entry.value,
+                    isSelected: mode == entry.key,
+                    style: IconButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor:
+                          mode == entry.key
+                              ? foreground
+                              : foreground.withValues(alpha: .64),
+                      overlayColor: foreground,
+                      shape: dark && !windows ? _darkShape : _lightShape,
+                    ),
+                    onPressed: () => onChanged(entry.key),
+                    icon:
+                        entry.key == NowPlayingDisplayMode.list
+                            ? const Icon(
+                              FluentIcons.text_bullet_list_ltr_20_regular,
+                              size: 20,
+                            )
+                            : const SmPlayerGalleryIcon(),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (windows) return SizedBox(width: 90, height: 40, child: segments);
     return SmPlayerGlass(
       width: 90,
       height: 40,
       shape: const LiquidRoundedRectangle(borderRadius: 10),
       useOwnLayer: true,
-      child: Container(
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color:
-                dark
-                    ? CommandBarColors.actionNightBorder
-                    : CommandBarColors.buttonBorder,
-          ),
-        ),
-        padding: const EdgeInsets.all(3),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AnimatedAlign(
-              duration:
-                  MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              alignment:
-                  mode == NowPlayingDisplayMode.list
-                      ? AlignmentDirectional.centerStart
-                      : AlignmentDirectional.centerEnd,
-              child: FractionallySizedBox(
-                widthFactor: .5,
-                heightFactor: 1,
-                child: DecoratedBox(decoration: thumb),
-              ),
-            ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final entry in labels.entries)
-                  Expanded(
-                    child: IconButton(
-                      tooltip: entry.value,
-                      isSelected: mode == entry.key,
-                      style: IconButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        foregroundColor:
-                            mode == entry.key
-                                ? foreground
-                                : foreground.withValues(alpha: .64),
-                        overlayColor: foreground,
-                        shape: dark ? _darkShape : _lightShape,
-                      ),
-                      onPressed: () => onChanged(entry.key),
-                      icon:
-                          entry.key == NowPlayingDisplayMode.list
-                              ? const Icon(
-                                FluentIcons.text_bullet_list_ltr_20_regular,
-                                size: 20,
-                              )
-                              : const SmPlayerGalleryIcon(),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      child: segments,
     );
   }
 

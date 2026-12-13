@@ -39,6 +39,7 @@ extension _ArtistsPageActions on _ArtistsPageState {
       _updateArtistsPageState(() {
         _artistSearch = targetArtist.name;
       });
+      _pendingListArtist = targetArtist.name;
       _openArtistDetail(targetArtist.name);
     }
   }
@@ -86,6 +87,7 @@ extension _ArtistsPageActions on _ArtistsPageState {
             ? exactMatches.first
             : (suggestions.isEmpty ? null : suggestions.first);
     if (targetArtist != null) {
+      _pendingListArtist = targetArtist.name;
       _openArtistDetail(targetArtist.name);
     }
   }
