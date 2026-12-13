@@ -277,6 +277,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
         createDesktopFeatureService(
           settingsRepository: widget.settingsRepository,
         );
+    if (Platform.isWindows) _listenForWindowsMediaSession();
     unawaited(
       _desktopFeatureService.initialize(_handleDesktopFeatureAction).then((_) {
         if (!mounted) {
@@ -339,6 +340,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
     HardwareKeyboard.instance.removeHandler(_handlePlaybackShortcutKey);
     WidgetsBinding.instance.removeObserver(this);
     _mediaControlController.removeListener(_syncAudioPlayerFromController);
+    if (Platform.isWindows) _mediaControlController.removeListener(_syncSmtc);
     _settingsController.removeListener(_handleSettingsChanged);
     unawaited(aiAgentRemoteController.detach());
     _desktopLyricsRetryTimer?.cancel();

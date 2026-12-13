@@ -8,7 +8,9 @@ Future<void> showImmersiveModeQueueSheet(
   final i18n = context.smPlayerI18n;
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
+    backgroundColor: Colors.transparent,
     useSafeArea: true,
     clipBehavior: Clip.antiAlias,
     shape: const RoundedRectangleBorder(

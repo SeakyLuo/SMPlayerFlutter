@@ -208,7 +208,10 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
         ),
       ),
     );
-    final shellActions = ref.watch(smPlayerShellActionsProvider);
+    // The queue route lives outside the shell scope that updates these callbacks.
+    final shellActions = closeQueueSheet == null
+        ? ref.watch(smPlayerShellActionsProvider)
+        : ref.read(smPlayerShellActionsProvider);
     final i18n = context.smPlayerI18n;
 
     return snapshotValue.when(

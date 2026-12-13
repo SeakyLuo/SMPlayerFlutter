@@ -188,6 +188,7 @@ extension _ImmersiveQueueMenus on ImmersiveModePlaylistState {
     await showMenuFlyout(
       context,
       position: position,
+      density: mobileControls(context) ? MenuFlyoutDensity.touch : null,
       avoidPlayerBar: false,
       items: items,
     );

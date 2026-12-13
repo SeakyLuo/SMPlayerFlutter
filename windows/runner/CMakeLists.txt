@@ -15,6 +15,7 @@ add_executable(${BINARY_NAME} WIN32
   "directory_picker.cpp"
   "popup_menu.cpp"
   "windows_speech_recognition.cpp"
+  "windows_media_session.cpp"
   "main.cpp"
   "utils.cpp"
   "win32_window.cpp"

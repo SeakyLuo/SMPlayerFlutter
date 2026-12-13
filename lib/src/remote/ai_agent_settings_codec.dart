@@ -188,6 +188,7 @@ class AiAgentSettingsCodec {
       preserveInternetLyricsTimestamps:
           properties['preserveInternetLyricsTimestamps'] as bool?,
       desktopLyricsEnabled: properties['desktopLyricsEnabled'] as bool?,
+      desktopLyricsDoubleLine: properties['desktopLyricsDoubleLine'] as bool?,
       desktopLyricsLocked: properties['desktopLyricsLocked'] as bool?,
       autoPlay: properties['autoPlay'] as bool?,
       shuffleAfterOneRound: properties['shuffleAfterOneRound'] as bool?,

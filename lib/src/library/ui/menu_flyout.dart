@@ -149,7 +149,7 @@ Future<void> showMenuFlyout(
   MenuFlyoutLayer layer = MenuFlyoutLayer.defaultLayer,
   MenuFlyoutDensity? density,
 }) {
-  if (mobileControls(context) && usesTouchMenuDensity) {
+  if (mobileControls(context) && (density == MenuFlyoutDensity.touch || usesTouchMenuDensity)) {
     return _showTouchMenu(context, items, itemsListenable, loadItems);
   }
   final overlay = Overlay.of(context, rootOverlay: true);

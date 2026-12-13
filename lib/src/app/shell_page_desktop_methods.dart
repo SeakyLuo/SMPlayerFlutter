@@ -83,8 +83,53 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
       );
     }
 
+    if (!Platform.isWindows) {
+      _publishMediaSession(mediaControlState, currentSong, i18n);
+    }
+    _notifyTrackChanged(currentSong, settings, i18n);
+  }
+
+  // Windows can stop scheduling Flutter frames while the session is locked.
+  void _listenForWindowsMediaSession() {
+    _mediaControlController.addListener(_syncSmtc);
+    ref.listenManual(
+      smPlayerI18nProvider,
+      (_, _) => _syncSmtc(),
+      fireImmediately: true,
+    );
+    ref.listenManual(librarySongOverridesProvider, (previous, next) {
+      final id = _mediaControlController.state.track.id;
+      if (previous?[id] != next[id]) _syncSmtc();
+    });
+  }
+
+  void _syncSmtc() {
+    final i18n = ref.read(smPlayerI18nProvider).valueOrNull;
+    if (i18n == null) return;
+    final state = _mediaControlController.state;
+    final song =
+        ref.read(librarySongOverridesProvider)[state.track.id] ??
+        state.track.song;
+    final mode = _settingsController.snapshot.playerLyricsSource;
+    final lyricsSongId = _desktopLyricsLoadingSongId ?? _desktopLyricsSongId;
+    if (lyricsSongId != song?.id ||
+        (song != null && _desktopLyricsMode != mode)) {
+      _ensureDesktopLyricsLoaded(song, mode: mode);
+    }
+    _publishMediaSession(state, song, i18n);
+    if (song != null && song.thumbnailPath.isEmpty) {
+      _ensurePlayerArtworkResolved(song, ref);
+    }
+  }
+
+  void _publishMediaSession(
+    MediaControlState mediaControlState,
+    LibrarySong? currentSong,
+    SmPlayerI18n i18n,
+  ) {
     final mediaSessionState = MediaSessionDisplayState.fromShell(
       currentSong: currentSong,
+      lyrics: Platform.isWindows ? _desktopLyricsForSong(currentSong) : null,
       i18n: i18n,
       isPlaying: mediaControlState.isPlaying,
       durationSeconds: mediaControlState.durationSeconds,
@@ -94,8 +139,6 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
       _lastMediaSessionSignature = mediaSessionState.signature;
       unawaited(_desktopFeatureService.updateMediaSession(mediaSessionState));
     }
-
-    _notifyTrackChanged(currentSong, settings, i18n);
   }
 
   void _scheduleDesktopLyricsRetry(String signature, bool visible) {
@@ -133,6 +176,7 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
     _desktopLyricsMode = null;
     _desktopLyrics = null;
     _lastDesktopLyricsSignature = null;
+    if (Platform.isWindows) _syncSmtc();
     setState(() {
       _playerLyricsRefreshRevision += 1;
     });
@@ -211,9 +255,11 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
       currentSong.id,
       mode: mode,
     );
+    final unchanged =
+        identical(_desktopLyrics, cachedLyrics) ||
+        (_desktopLyrics?.cacheable == false && cachedLyrics == null);
     if (_desktopLyricsMode == mode &&
-        ((_desktopLyricsSongId == currentSong.id &&
-                identical(_desktopLyrics, cachedLyrics)) ||
+        ((_desktopLyricsSongId == currentSong.id && unchanged) ||
             _desktopLyricsLoadingSongId == currentSong.id)) {
       return;
     }
@@ -236,6 +282,7 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
               _desktopLyricsLoadingSongId = null;
               _desktopLyrics = lyrics;
               _lastDesktopLyricsSignature = null;
+              if (Platform.isWindows) _syncSmtc();
               setState(() {});
             },
             onError: (Object error, StackTrace stack) {
@@ -249,6 +296,7 @@ extension _SmPlayerShellDesktopMethods on _SmPlayerShellPageState {
                 _desktopLyrics = null;
                 _lastDesktopLyricsSignature = null;
               });
+              if (Platform.isWindows) _syncSmtc();
               showAppNotification(
                 context: context,
                 message: context.smPlayerI18n.t(

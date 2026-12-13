@@ -5,16 +5,14 @@
 #include "desktop_lyrics_glass.h"
 #include "directory_picker.h"
 #include "windows_speech_recognition.h"
+#include "windows_media_session.h"
 
-#include <chrono>
 #include <dwmapi.h>
 #include <optional>
 #include <propkey.h>
 #include <propvarutil.h>
 #include <shlobj.h>
 #include <shobjidl.h>
-#include <shcore.h>
-#include <systemmediatransportcontrolsinterop.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -25,11 +23,6 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <wrl/client.h>
-#include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.Media.h>
-#include <winrt/Windows.Storage.h>
-#include <winrt/Windows.Storage.Streams.h>
-#include <winrt/base.h>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "resource.h"
@@ -377,11 +370,6 @@ HRESULT AddJumpListTask(IObjectCollection* collection,
   return collection->AddObject(link.Get());
 }
 
-winrt::Windows::Foundation::TimeSpan TimeSpanFromSeconds(double seconds) {
-  return std::chrono::duration_cast<winrt::Windows::Foundation::TimeSpan>(
-      std::chrono::duration<double>(std::max(0.0, seconds)));
-}
-
 struct JumpListItem {
   std::wstring file_path;
   std::wstring icon_path;
@@ -445,12 +433,6 @@ HRESULT UpdateWindowsJumpList(const std::wstring& category_name,
 }
 
 }  // namespace
-
-struct WindowsMediaSessionState {
-  winrt::Windows::Media::SystemMediaTransportControls controls{nullptr};
-  winrt::event_token button_pressed_token{};
-  winrt::event_token playback_position_changed_token{};
-};
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -812,10 +794,6 @@ void FlutterWindow::ApplyWindowControlsLight(bool light) {
 }
 
 void FlutterWindow::UpdateMediaSession(const flutter::EncodableMap& state) {
-  namespace media = winrt::Windows::Media;
-  namespace storage = winrt::Windows::Storage;
-  namespace streams = winrt::Windows::Storage::Streams;
-
   const bool active = EncodableBool(state, "active");
   const bool playing = EncodableBool(state, "playing");
   taskbar_previous_label_ = EncodableString(state, "previousLabel");
@@ -825,119 +803,20 @@ void FlutterWindow::UpdateMediaSession(const flutter::EncodableMap& state) {
   UpdateTaskbarToolbar(active, playing);
 
   if (!active) {
-    if (media_session_ && media_session_->controls) {
-      media_session_->controls.PlaybackStatus(
-          media::MediaPlaybackStatus::Closed);
-      media_session_->controls.IsEnabled(false);
-      auto updater = media_session_->controls.DisplayUpdater();
-      updater.ClearAll();
-      updater.Update();
-    }
+    media_session_.reset();
     return;
   }
-
   try {
     if (!media_session_) {
-      try {
-        winrt::init_apartment(winrt::apartment_type::single_threaded);
-      } catch (const winrt::hresult_error& error) {
-        if (error.code() != RPC_E_CHANGED_MODE) {
-          throw;
-        }
-      }
-
-      auto session = std::make_unique<WindowsMediaSessionState>();
-      auto interop =
-          winrt::get_activation_factory<media::SystemMediaTransportControls,
-                                        ISystemMediaTransportControlsInterop>();
-      winrt::check_hresult(interop->GetForWindow(
-          GetHandle(), winrt::guid_of<media::SystemMediaTransportControls>(),
-          winrt::put_abi(session->controls)));
-
-      session->button_pressed_token =
-          session->controls.ButtonPressed([this](
-              media::SystemMediaTransportControls const&,
-              media::SystemMediaTransportControlsButtonPressedEventArgs const&
-                  args) {
-            switch (args.Button()) {
-              case media::SystemMediaTransportControlsButton::Play:
-              case media::SystemMediaTransportControlsButton::Pause:
-                SendDesktopCommand("play-pause");
-                return;
-              case media::SystemMediaTransportControlsButton::Previous:
-                SendDesktopCommand("previous");
-                return;
-              case media::SystemMediaTransportControlsButton::Next:
-                SendDesktopCommand("next");
-                return;
-              case media::SystemMediaTransportControlsButton::Stop:
-                SendDesktopCommand("stop");
-                return;
-              default:
-                return;
-            }
-          });
-
-      session->playback_position_changed_token =
-          session->controls.PlaybackPositionChangeRequested(
-              [this](media::SystemMediaTransportControls const&,
-                     media::PlaybackPositionChangeRequestedEventArgs const&
-                         args) {
-                const double seconds =
-                    std::chrono::duration<double>(
-                        args.RequestedPlaybackPosition())
-                        .count();
-                SendDesktopCommand("seek-to:" + std::to_string(seconds));
-              });
-
-      media_session_ = std::move(session);
+      media_session_ = std::make_unique<WindowsMediaSessionState>(GetHandle());
     }
-
-    auto controls = media_session_->controls;
-    controls.IsEnabled(true);
-    controls.IsPlayEnabled(true);
-    controls.IsPauseEnabled(true);
-    controls.IsStopEnabled(true);
-    controls.IsPreviousEnabled(true);
-    controls.IsNextEnabled(true);
-    controls.PlaybackStatus(
-        playing ? media::MediaPlaybackStatus::Playing
-                : media::MediaPlaybackStatus::Paused);
-
-    auto updater = controls.DisplayUpdater();
-    updater.ClearAll();
-    updater.Type(media::MediaPlaybackType::Music);
-    auto music = updater.MusicProperties();
-    music.Title(winrt::hstring(EncodableString(state, "title")));
-    music.Artist(winrt::hstring(EncodableString(state, "artist")));
-    music.AlbumTitle(winrt::hstring(EncodableString(state, "album")));
-
-    const std::wstring artwork_path = EncodableString(state, "artworkPath");
-    if (!artwork_path.empty()) {
-      try {
-        streams::IRandomAccessStream stream{nullptr};
-        winrt::check_hresult(::CreateRandomAccessStreamOnFile(
-            artwork_path.c_str(),
-            static_cast<DWORD>(storage::FileAccessMode::Read),
-            winrt::guid_of<streams::IRandomAccessStream>(),
-            winrt::put_abi(stream)));
-        updater.Thumbnail(
-            streams::RandomAccessStreamReference::CreateFromStream(stream));
-      } catch (const winrt::hresult_error&) {
-      }
-    }
-    updater.Update();
-
-    const double duration = EncodableDouble(state, "durationSeconds", 0);
-    const double progress = EncodableDouble(state, "progressSeconds", 0);
-    media::SystemMediaTransportControlsTimelineProperties timeline;
-    timeline.StartTime(TimeSpanFromSeconds(0));
-    timeline.MinSeekTime(TimeSpanFromSeconds(0));
-    timeline.Position(TimeSpanFromSeconds(progress));
-    timeline.MaxSeekTime(TimeSpanFromSeconds(duration));
-    timeline.EndTime(TimeSpanFromSeconds(duration));
-    controls.UpdateTimelineProperties(timeline);
-  } catch (const winrt::hresult_error&) {
+    media_session_->Update(
+        playing, EncodableString(state, "title"), EncodableString(state, "artist"),
+        EncodableString(state, "album"), EncodableString(state, "artworkPath"),
+        EncodableDouble(state, "durationSeconds", 0),
+        EncodableDouble(state, "progressSeconds", 0));
+  } catch (const winrt::hresult_error& error) {
+    ::OutputDebugStringW(error.message().c_str());
     media_session_.reset();
   }
 }
@@ -1834,16 +1713,7 @@ void FlutterWindow::OnDestroy() {
     taskbar_next_icon_ = nullptr;
   }
   taskbar_list_.Reset();
-  if (media_session_ && media_session_->controls) {
-    media_session_->controls.ButtonPressed(
-        media_session_->button_pressed_token);
-    media_session_->controls.PlaybackPositionChangeRequested(
-        media_session_->playback_position_changed_token);
-    media_session_->controls.PlaybackStatus(
-        winrt::Windows::Media::MediaPlaybackStatus::Closed);
-    media_session_->controls.IsEnabled(false);
-    media_session_.reset();
-  }
+  media_session_.reset();
   UnregisterGlobalMediaHotkeys();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -1856,6 +1726,16 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == kMediaSessionButton) {
+    if (const auto* command = WindowsMediaSessionState::ButtonCommand(wparam)) {
+      SendDesktopCommand(command);
+    }
+    return 0;
+  }
+  if (message == kMediaSessionSeek) {
+    SendDesktopCommand("seek-to:" + std::to_string(lparam / 1000.0));
+    return 0;
+  }
   if (message == kDirectoryPickerCompleted) {
     CompleteDirectoryPicker(lparam);
     return 0;
