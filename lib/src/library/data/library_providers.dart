@@ -475,6 +475,7 @@ LibraryContentData applyLibraryFavoriteOverrides(
     favoriteOverrides,
     songOverrides,
   );
+  final songsById = {for (final song in songs) song.id: song};
   final recentSongs =
       snapshot.recentSongs
           .map(
@@ -512,7 +513,7 @@ LibraryContentData applyLibraryFavoriteOverrides(
     anchorRevision: snapshot.anchorRevision,
     songRows: {
       for (final entry in snapshot.songRows.entries)
-        entry.key: songs.firstWhere((song) => song.id == entry.value.id),
+        entry.key: songsById[entry.value.id]!,
     },
     quickJumpOffsets: snapshot.quickJumpOffsets,
     artistSummaries: snapshot.artistSummaries,

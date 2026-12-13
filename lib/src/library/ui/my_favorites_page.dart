@@ -21,19 +21,26 @@ class MyFavoritesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!TickerMode.valuesOf(context).enabled) return const SizedBox.shrink();
     final i18nValue = ref.watch(smPlayerI18nProvider);
-    listenLibraryPageFailure(
-      ref,
-      const LibraryDataQuery(LibraryQueryKind.favorites, limit: 200),
+    final local =
+        ref.watch(selectedLibraryDataSourceProvider).source.deviceId == 'local';
+    final pageQuery = LibraryDataQuery(
+      LibraryQueryKind.favorites,
+      limit: 200,
+      usePlaylistOrder: local,
     );
-    final snapshotValue = ref.watch(
-      browsingLibraryPageProvider(
-        const LibraryDataQuery(LibraryQueryKind.favorites, limit: 200),
-      ),
-    );
+    const indexQuery = LibraryDataQuery(LibraryQueryKind.playlistIndex);
+    final index =
+        local ? ref.watch(libraryPageQueryProvider(indexQuery)) : null;
+    listenLibraryPageFailure(ref, pageQuery);
+    final snapshotValue = ref.watch(browsingLibraryPageProvider(pageQuery));
     final favoriteOverrides = ref.watch(libraryFavoriteOverridesProvider);
     final songOverrides = ref.watch(librarySongOverridesProvider);
 
-    if ((i18nValue.isLoading && !i18nValue.hasValue) ||
+    if (index != null && !index.hasValue && index.hasError) {
+      return LibraryLoadFailure.forQuery(ref, indexQuery);
+    }
+    if ((index != null && !index.hasValue) ||
+        (i18nValue.isLoading && !i18nValue.hasValue) ||
         (snapshotValue.isLoading && !snapshotValue.hasValue)) {
       return const HeaderedPlaylistLoadingState(
         type: HeaderedPlaylistType.favorites,
@@ -53,10 +60,7 @@ class MyFavoritesPage extends ConsumerWidget {
           ),
       error:
           (_, _) => _FavoritesPagePanel(
-            child: LibraryLoadFailure.forQuery(
-              ref,
-              const LibraryDataQuery(LibraryQueryKind.favorites, limit: 200),
-            ),
+            child: LibraryLoadFailure.forQuery(ref, pageQuery),
           ),
       data: (rawSnapshot) {
         final snapshot = applyLibraryFavoriteOverrides(
@@ -103,10 +107,7 @@ class MyFavoritesPage extends ConsumerWidget {
           child: HeaderedPlaylistControl(
             key: const ValueKey('HeaderedPlaylist.Favorites'),
             type: HeaderedPlaylistType.favorites,
-            query: const LibraryDataQuery(
-              LibraryQueryKind.favorites,
-              limit: 200,
-            ),
+            query: pageQuery,
             page: snapshot,
             routeLocation: '/favorites',
             title: i18n.t('common.myFavorites'),
@@ -135,8 +136,8 @@ class MyFavoritesPage extends ConsumerWidget {
                 songId: songId,
               );
             },
-            onPlayNext: (songId) {
-              _playNext(context, ref, snapshot, songId);
+            onPlayNext: (song) {
+              _playNext(context, ref, snapshot, song);
             },
             onTogglePlayPause:
                 ref.read(mediaControlControllerProvider).onTogglePlayPause,
@@ -171,20 +172,43 @@ class MyFavoritesPage extends ConsumerWidget {
                     level,
                   );
             },
-            onSortSongs: (songIds, sortCriterion) {
-              if (ref.read(selectedLibraryDataSourceProvider).source.deviceId !=
-                  'local')
-                return;
-              unawaited(
-                ref
-                    .read(libraryRepositoryProvider)
-                    .reorderPlaylistSongs(
-                      snapshot.favoritePlaylistId,
-                      songIds,
-                      sortCriterion,
-                    ),
-              );
-            },
+            onSortSongs:
+                !local
+                    ? null
+                    : (songIds, sortCriterion) async {
+                      final playlist = favoritesPlaylist!;
+                      final order = mergeVisiblePlaylistOrder(
+                        playlist.songIds,
+                        songIds,
+                      );
+                      await ref
+                          .read(libraryRepositoryProvider)
+                          .reorderPlaylistSongs(
+                            playlist.id,
+                            order,
+                            sortCriterion,
+                          );
+                      if (!context.mounted) return;
+                      ref
+                          .read(libraryPagedQueryProvider(pageQuery).notifier)
+                          .resetForSort();
+                      patchLibraryPlaylistOverride(
+                        ref,
+                        playlist.copyWith(
+                          songIds: order,
+                          sortCriterion: sortCriterion,
+                        ),
+                      );
+                      ref.invalidate(
+                        libraryQueryInvalidationProvider((
+                          LibraryQueryKind.favorites,
+                          'local',
+                        )),
+                      );
+                      await ref.read(
+                        libraryPagedQueryProvider(pageQuery).future,
+                      );
+                    },
             onArtistClick: (artist) {
               context.go('/artists?artist=${Uri.encodeQueryComponent(artist)}');
             },
@@ -221,15 +245,15 @@ void _playNext(
   BuildContext context,
   WidgetRef ref,
   LibraryContentData snapshot,
-  int songId,
+  LibrarySong song,
 ) {
   playSongNextWithUndo(
     context: context,
     ref: ref,
     i18n: context.smPlayerI18n,
     persistedSongIds: snapshot.nowPlaying.songIds,
-    songId: songId,
-    songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
+    songId: song.id,
+    songTitle: song.title,
   );
 }
 

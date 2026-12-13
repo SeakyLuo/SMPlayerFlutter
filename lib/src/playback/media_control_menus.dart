@@ -181,7 +181,7 @@ Future<void> presentPlayerMoreMenu(
 }) async {
   if (useNativeMiniModeMenu) {
     final menuPosition = position!;
-    await showMacosPopupMenu(
+    await showDesktopPopupMenu(
       context,
       position: menuPosition,
       items: [
@@ -204,7 +204,7 @@ Future<void> presentPlayerMoreMenu(
                     () => runMusicShareAction(context, () async {
                       final submenu = await load(context);
                       if (context.mounted && submenu.isNotEmpty) {
-                        await showMacosPopupMenu(
+                        await showDesktopPopupMenu(
                           context,
                           position: menuPosition,
                           items: submenu,
@@ -386,8 +386,31 @@ List<MenuFlyoutItem> buildPlayerMoreMenuItems({
     ],
   ];
 
+  final windowItems = [
+    if (supportsDesktopWindowModes && onToggleWindowFullScreen != null)
+      MenuFlyoutItem(
+        key: isWindowFullScreen ? 'exit-full-screen' : 'full-screen',
+        text:
+            isWindowFullScreen
+                ? i18n.t('nowPlaying.exitFullScreenItem')
+                : i18n.t('nowPlaying.fullScreen'),
+        useFullscreenIcon: !isWindowFullScreen,
+        useExitFullscreenIcon: isWindowFullScreen,
+        onPressed: onToggleWindowFullScreen,
+      ),
+    if (supportsDesktopWindowModes && onEnterMiniMode != null)
+      MenuFlyoutItem(
+        key: 'mini-mode',
+        text: i18n.t('player.miniMode'),
+        icon: FluentIcons.picture_in_picture_20_regular,
+        onPressed: onEnterMiniMode,
+      ),
+  ];
   if (currentSong == null) {
-    return items;
+    if (!isCompact && items.isNotEmpty && windowItems.isNotEmpty) {
+      items.add(const MenuFlyoutItem.separator(key: 'play-actions-separator'));
+    }
+    return items..addAll(windowItems);
   }
 
   final customPlaylists =
@@ -500,24 +523,7 @@ List<MenuFlyoutItem> buildPlayerMoreMenuItems({
           ),
       ],
     ),
-    if (supportsDesktopWindowModes && onToggleWindowFullScreen != null)
-      MenuFlyoutItem(
-        key: isWindowFullScreen ? 'exit-full-screen' : 'full-screen',
-        text:
-            isWindowFullScreen
-                ? i18n.t('nowPlaying.exitFullScreenItem')
-                : i18n.t('nowPlaying.fullScreen'),
-        useFullscreenIcon: !isWindowFullScreen,
-        useExitFullscreenIcon: isWindowFullScreen,
-        onPressed: onToggleWindowFullScreen,
-      ),
-    if (supportsDesktopWindowModes && onEnterMiniMode != null)
-      MenuFlyoutItem(
-        key: 'mini-mode',
-        text: i18n.t('player.miniMode'),
-        icon: FluentIcons.picture_in_picture_20_regular,
-        onPressed: onEnterMiniMode,
-      ),
+    ...windowItems,
   ]);
 
   return items;

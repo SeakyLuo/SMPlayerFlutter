@@ -122,6 +122,7 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
                 : LibraryRepository._readService.readSongs(
                   db,
                   songIds: ids,
+                  usePlaylistOrder: query.usePlaylistOrder,
                   source:
                       query.kind == LibraryQueryKind.queue
                           ? null
@@ -166,7 +167,7 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
                             anchorIndex = anchor;
                           },
                   onQuickJump:
-                      !isQueue && query.limit != null
+                      !isQueue && !query.usePlaylistOrder && query.limit != null
                           ? (value) => quickJump = value
                           : null,
                 );

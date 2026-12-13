@@ -19,8 +19,23 @@ class _MiniModeToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final windows = defaultTargetPlatform == TargetPlatform.windows;
+    final exitButton = _MiniModeToolbarAction(
+      key: const ValueKey('MiniMode.ExitButton'),
+      height: buttonHeight,
+      tooltip: i18n.t('player.exitMiniMode'),
+      glyph: _MiniModeIcon(
+        icon:
+            Theme.of(context).platform == TargetPlatform.macOS
+                ? _MiniModeIconName.expand
+                : _MiniModeIconName.arrowLeft,
+        color: Colors.white,
+        size: 18,
+      ),
+      onPressed: onExit,
+    );
     return SmPlayerGlass(
-      shape: const LiquidOval(),
+      shape: LiquidRoundedRectangle(borderRadius: (buttonHeight + 6) / 2),
       brightness: Brightness.dark,
       settings: const LiquidGlassSettings(
         glassColor: Color(0x88414b57),
@@ -32,6 +47,7 @@ class _MiniModeToolbar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (windows) exitButton,
             _MiniModeToolbarAction(
               height: buttonHeight,
               tooltip: i18n.t('context.seeLyrics'),
@@ -46,20 +62,7 @@ class _MiniModeToolbar extends StatelessWidget {
               selected: activePanel == MiniModePanel.queue,
               onPressed: onQueue,
             ),
-            _MiniModeToolbarAction(
-              key: const ValueKey('MiniMode.ExitButton'),
-              height: buttonHeight,
-              tooltip: i18n.t('player.exitMiniMode'),
-              glyph: _MiniModeIcon(
-                icon:
-                    Theme.of(context).platform == TargetPlatform.macOS
-                        ? _MiniModeIconName.expand
-                        : _MiniModeIconName.arrowLeft,
-                color: Colors.white,
-                size: 18,
-              ),
-              onPressed: onExit,
-            ),
+            if (!windows) exitButton,
           ],
         ),
       ),

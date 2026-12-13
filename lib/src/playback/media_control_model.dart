@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:smplayer_flutter/src/library/data/library_models.dart';
 
 const defaultArtworkColorRgb = '91, 135, 182';
 const previousTrackRestartThresholdSeconds = 5.0;
@@ -67,6 +68,7 @@ class PlaybackSettingsUpdate {
 
 class MediaControlTrack {
   const MediaControlTrack({
+    this.song,
     required this.id,
     required this.title,
     required this.artist,
@@ -76,13 +78,16 @@ class MediaControlTrack {
   });
 
   const MediaControlTrack.empty()
-    : id = null,
+    : song = null,
+      id = null,
       title = '',
       artist = '',
       artworkUrl = '',
       isLoading = false,
       favorite = false;
 
+  // Playback can outlive the library page that supplied the song.
+  final LibrarySong? song;
   final int? id;
   final String title;
   final String artist;
@@ -91,7 +96,6 @@ class MediaControlTrack {
   final bool favorite;
 
   MediaControlTrack copyWith({
-    int? id,
     String? title,
     String? artist,
     String? artworkUrl,
@@ -99,7 +103,8 @@ class MediaControlTrack {
     bool? favorite,
   }) {
     return MediaControlTrack(
-      id: id ?? this.id,
+      song: song,
+      id: id,
       title: title ?? this.title,
       artist: artist ?? this.artist,
       artworkUrl: artworkUrl ?? this.artworkUrl,

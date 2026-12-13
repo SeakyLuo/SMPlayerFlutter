@@ -152,8 +152,10 @@ AsyncValue<LibraryContentData> _browse(
       !libraryValue.hasValue) {
     return const AsyncLoading();
   }
+  // whenData drops the previous rows of an AsyncLoading during a reload.
   final visibleValue =
-      sourceQuery.source != 'local' && libraryValue.hasValue
+      libraryValue.hasValue &&
+              (sourceQuery.source != 'local' || libraryValue.isReloading)
           ? AsyncData(libraryValue.requireValue)
           : libraryValue;
   return visibleValue.whenData((source) {

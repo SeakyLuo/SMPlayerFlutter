@@ -71,6 +71,8 @@ class LibraryReadService {
   List<int> readSongIds(
     Database db, {
     List<int>? songIds,
+    bool usePlaylistOrder = false,
+    bool preserveOccurrences = false,
     String? source,
     String? album,
     bool favoritesOnly = false,
@@ -133,10 +135,21 @@ class LibraryReadService {
         "library_match(Music.Name, COALESCE(ArtistTexts.Names, json_array(Music.Artist)), Music.Album, Music.PlayCount)";
     const artistsCte =
         "ArtistTexts AS MATERIALIZED (SELECT MusicId, json_group_array(Name) AS Names,group_concat(Name, ' ') AS SearchArtists FROM MusicArtist WHERE State = 1 AND Name <> '' GROUP BY MusicId)";
-    final fromMusic =
-        text.isEmpty
-            ? 'FROM Music'
-            : 'FROM Music LEFT JOIN ArtistTexts ON ArtistTexts.MusicId = Music.Id';
+    final savedFavorites = favoritesOnly && usePlaylistOrder;
+    final joinSongIds =
+        (usePlaylistOrder && !favoritesOnly) || preserveOccurrences;
+    final fromMusic = [
+      'FROM Music',
+      if (savedFavorites)
+        '''INNER JOIN PlaylistItem AS favorites ON favorites.ItemId = Music.Id
+           AND favorites.State = 1 AND favorites.PlaylistId = (
+             SELECT MyFavorites FROM Settings ORDER BY Id LIMIT 1
+           )''',
+      if (joinSongIds)
+        'INNER JOIN json_each(?) AS playlistRows ON playlistRows.value = Music.Id',
+      if (text.isNotEmpty)
+        'LEFT JOIN ArtistTexts ON ArtistTexts.MusicId = Music.Id',
+    ].join(' ');
     db.createFunction(
       functionName: 'library_contains',
       argumentCount: const AllowedArgumentCount(2),
@@ -170,7 +183,7 @@ class LibraryReadService {
       if (source != null && source != 'local') 'Music.Path LIKE ?',
       if (album != null) 'Music.Album = ?',
       if (folder != null) '(Music.Path = ? OR substr(Music.Path, 1, ?) = ?)',
-      if (favoritesOnly)
+      if (favoritesOnly && !savedFavorites)
         '''Music.Id IN (
         SELECT ItemId FROM PlaylistItem WHERE State = 1 AND PlaylistId = (
           SELECT MyFavorites FROM Settings ORDER BY Id LIMIT 1
@@ -197,18 +210,19 @@ class LibraryReadService {
     final idFilter =
         recursiveFolders.isNotEmpty
             ? " AND (Music.Id IN (SELECT value FROM json_each(?)) OR EXISTS(SELECT 1 FROM json_each(?) AS folders WHERE substr(Music.Path,1,length(folders.value)+1) = folders.value || ?))"
-            : songIds == null
+            : songIds == null || joinSongIds
             ? ''
             : ' AND Music.Id IN (SELECT value FROM json_each(?))';
     final filters =
         queryFilters.isEmpty ? '' : ' AND ${queryFilters.join(' AND ')}';
     final arguments = <Object?>[
+      if (joinSongIds) jsonEncode(songIds),
       includeInactive ? 0 : _activeState,
       if (recursiveFolders.isNotEmpty) ...[
         jsonEncode(songIds ?? const []),
         jsonEncode(recursiveFolders),
         Platform.pathSeparator,
-      ] else if (songIds != null)
+      ] else if (songIds != null && !joinSongIds)
         jsonEncode(songIds),
       ...queryArguments,
     ];
@@ -226,7 +240,11 @@ class LibraryReadService {
       onDuration?.call(metrics['duration'] as int);
     }
     final sortColumn =
-        relevance && text.isNotEmpty
+        savedFavorites
+            ? 'favorites.Id'
+            : usePlaylistOrder
+            ? 'playlistRows.key'
+            : relevance && text.isNotEmpty
             ? matchExpression
             : switch (order) {
               MusicLibrarySortCriterion.title =>
@@ -301,6 +319,7 @@ class LibraryReadService {
   List<LibrarySong> readSongs(
     Database db, {
     List<int>? songIds,
+    bool usePlaylistOrder = false,
     String? source,
     String? album,
     bool favoritesOnly = false,
@@ -330,6 +349,7 @@ class LibraryReadService {
     final ids = readSongIds(
       db,
       songIds: songIds,
+      usePlaylistOrder: usePlaylistOrder,
       source: source,
       album: album,
       favoritesOnly: favoritesOnly,

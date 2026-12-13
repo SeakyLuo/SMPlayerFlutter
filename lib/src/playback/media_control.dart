@@ -37,7 +37,7 @@ import 'package:smplayer_flutter/src/playback/quick_play_model.dart';
 
 import '../remote/music_source_selector.dart';
 
-import '../platform/macos_popup_menu.dart';
+import '../platform/desktop_popup_menu.dart';
 
 part 'media_control_frame.dart';
 part 'media_control_frame_background.dart';

@@ -54,6 +54,7 @@ class LibraryDataQuery {
     this.limit,
     this.text = '',
     this.order = MusicLibrarySortCriterion.title,
+    this.usePlaylistOrder = false,
     this.descending = false,
     this.libraryIndex = LibraryIndex.standard,
     this.includeDirectoryQuickJump = false,
@@ -67,6 +68,7 @@ class LibraryDataQuery {
   final int? limit;
   final String text;
   final MusicLibrarySortCriterion order;
+  final bool usePlaylistOrder;
   final bool descending;
   final LibraryIndex libraryIndex;
   final bool includeDirectoryQuickJump;
@@ -91,6 +93,7 @@ class LibraryDataQuery {
     limit: limit ?? this.limit,
     text: text,
     order: order ?? this.order,
+    usePlaylistOrder: order == null && usePlaylistOrder,
     descending: descending ?? this.descending,
     libraryIndex: libraryIndex,
     includeDirectoryQuickJump: includeDirectoryQuickJump,
@@ -128,6 +131,7 @@ class LibraryDataQuery {
         kind != other.kind ||
         anchorSongId != other.anchorSongId ||
         useSongIds != other.useSongIds ||
+        usePlaylistOrder != other.usePlaylistOrder ||
         relevance != other.relevance ||
         substringSearch != other.substringSearch ||
         unknownArtist != other.unknownArtist ||
@@ -186,6 +190,7 @@ class LibraryDataQuery {
     anchorSongId,
     relevance,
     Object.hash(
+      usePlaylistOrder,
       substringSearch,
       unknownArtist,
       unknownAlbum,
@@ -235,14 +240,8 @@ LibraryContentData mergeLoadedLibraryData(
           : context.albumSummaries,
   songs:
       {
-        for (final song in context.songs)
-          if (!((query.kind == LibraryQueryKind.songs ||
-                  query.kind == LibraryQueryKind.folders) &&
-              query.songIds.isEmpty &&
-              query.folder == null &&
-              query.limit == null &&
-              song.source == LibrarySource.fromDevice(query.source)))
-            song.id: song,
+        // publish already evicts page rows and retains the playback window.
+        for (final song in context.songs) song.id: song,
         for (final song in page.songs) song.id: song,
       }.values.toList(),
   hasLibrary: context.hasLibrary || page.hasLibrary,

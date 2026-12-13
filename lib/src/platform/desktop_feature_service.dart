@@ -40,9 +40,7 @@ const _desktopFeatureChannel = MethodChannel(
   'smplayer_flutter/desktop_features',
 );
 
-enum MiniModePanel { lyrics, queue, more }
-
-typedef MiniModePanelLayout = ({Size playerSize, Axis axis, bool panelLeft});
+enum MiniModePanel { lyrics, queue }
 
 const _miniModeWindowSize = Size(360, 360);
 const _defaultWindowMinimumSize = mainWindowMinimumSize;

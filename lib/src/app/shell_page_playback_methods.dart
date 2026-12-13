@@ -115,11 +115,26 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
   }
 
   void _syncAudioPlayerFromController() {
-    if (_syncingAudioPlayer) {
+    final previous = _lastAudioState;
+    final current = _mediaControlController.state;
+    // Keep backend progress as the baseline. A library refresh must never
+    // turn the last reported position into a seek request.
+    _lastAudioState = current;
+    if (_syncingAudioPlayer) return;
+    if (current.track.id == previous.track.id &&
+        current.track.song?.path == previous.track.song?.path &&
+        current.isPlaying == previous.isPlaying &&
+        current.playbackStatus == previous.playbackStatus &&
+        current.progressSeconds == previous.progressSeconds &&
+        current.isProgressSeeking == previous.isProgressSeeking &&
+        current.volume == previous.volume &&
+        current.isMuted == previous.isMuted) {
       return;
     }
+    _applyControllerAudioState(current);
+  }
 
-    final state = _mediaControlController.state;
+  void _applyControllerAudioState(MediaControlState state) {
     final trackId = state.track.id;
     if (trackId == null) {
       if (_loadedAudioTrackId == null && _loadingAudioTrackId == null) return;
@@ -276,7 +291,7 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
       return;
     }
     if (_mediaControlController.state.track.id != failedState.track.id) {
-      _syncAudioPlayerFromController();
+      _applyControllerAudioState(_mediaControlController.state);
       return;
     }
     final failedSong =

@@ -73,7 +73,7 @@ extension _HeaderedPlaylistControlSongMenu on _HeaderedPlaylistControlState {
           widget.onTogglePlayPause?.call();
         },
         onPlayNext: () {
-          _playNextSong(song.id);
+          _playNextSong(song);
         },
         onAddToNowPlaying: () async {
           await _addSongsToNowPlaying([song.id]);

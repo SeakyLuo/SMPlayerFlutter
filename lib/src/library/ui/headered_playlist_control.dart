@@ -163,7 +163,7 @@ class HeaderedPlaylistControl extends ConsumerStatefulWidget {
   final ValueChanged<String>? onAlbumClick;
   final void Function(int songId, bool favorite)? onToggleFavorite;
   final ValueChanged<int>? onMoveToMusicOrPlay;
-  final ValueChanged<int>? onPlayNext;
+  final ValueChanged<LibrarySong>? onPlayNext;
   final VoidCallback? onRecordPlay;
 
   @override
@@ -193,6 +193,7 @@ class _HeaderedPlaylistControlState
   String? _selectionSource;
   var _headerCollapsed = false;
   var _shuffleRunning = false;
+  var _savingSort = false;
   final _pendingFavoriteSongIds = <int>{};
   final _appBarPortalOwner = Object();
   String? _appBarPortalSignature;
@@ -228,6 +229,7 @@ class _HeaderedPlaylistControlState
     }
     if (oldWidget.query != widget.query) {
       _sortQuery = null;
+      _selectedSortCriterion = null;
       _attemptedWindows.clear();
       _selection.cancel();
     }
@@ -261,6 +263,10 @@ class _HeaderedPlaylistControlState
     final source = ref.watch(selectedLibraryDataSourceProvider).source.deviceId;
     if (_selectionSource != source) {
       _selectionSource = source;
+      if (widget.query?.kind != LibraryQueryKind.queue) {
+        _sortQuery = null;
+        _selectedSortCriterion = null;
+      }
       _selection.cancel();
       _attemptedWindows.clear();
     }

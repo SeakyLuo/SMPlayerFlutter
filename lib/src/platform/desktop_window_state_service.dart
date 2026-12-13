@@ -61,23 +61,24 @@ extension _DesktopWindowStateService on TrayWindowDesktopFeatureService {
     await windowManager.setMinimumSize(_miniModeWindowSize);
     await windowManager.setBounds(miniBounds, animate: true);
     await windowManager.setResizable(true);
-    await windowManager.setMaximizable(false);
+    await windowManager.setMaximizable(Platform.isWindows);
     await windowManager.setAlwaysOnTop(true);
   }
 
-  Future<MiniModePanelLayout?> _setMiniModePanel(MiniModePanel? panel) async {
+  Future<Size?> _setMiniModePanel(MiniModePanel? panel) async {
     if (!_miniModeActive) return null;
     final bounds = await windowManager.getBounds();
-    final previous = _miniModePanelLayout;
-    final playerSize = previous?.playerSize ?? bounds.size;
-    final playerOrigin =
-        Offset(
-          previous?.panelLeft == true
-              ? bounds.right - playerSize.width
-              : bounds.left,
-          bounds.top,
-        ) +
-        _miniModePanelShift;
+    if (Platform.isWindows && await windowManager.isMaximized()) {
+      // Lay out the panel inside the maximized window without changing its bounds.
+      if (panel == null) {
+        _miniModePanelLayout = null;
+        _miniModePanelShift = Offset.zero;
+        return null;
+      }
+      return Size(bounds.width, bounds.height / 2);
+    }
+    final playerSize = _miniModePanelLayout ?? bounds.size;
+    final playerOrigin = bounds.topLeft + _miniModePanelShift;
     if (panel == null) {
       await windowManager.setBounds(playerOrigin & playerSize);
       _miniModePanelLayout = null;
@@ -86,43 +87,31 @@ extension _DesktopWindowStateService on TrayWindowDesktopFeatureService {
     }
 
     final workArea = await _workAreaForWindow(bounds);
-    const menuWidth = 286.0;
-    final useSide =
-        panel == MiniModePanel.more &&
-        playerSize.width + menuWidth <= workArea.width;
-    final panelLeft =
-        useSide &&
-        playerOrigin.dx + playerSize.width + menuWidth > workArea.right;
-    final width = playerSize.width + (useSide ? menuWidth : 0);
-    final preferredPanelHeight = panel == MiniModePanel.more ? 340.0 : 520.0;
-    final height =
-        useSide
-            ? playerSize.height
-            : max(
-              playerSize.height,
-              min(workArea.height, playerSize.height + preferredPanelHeight),
-            );
+    final width = playerSize.width;
+    final height = max(
+      playerSize.height,
+      min(workArea.height, playerSize.height + 520.0),
+    );
     final left =
-        (playerOrigin.dx - (panelLeft ? menuWidth : 0))
+        playerOrigin.dx
             .clamp(workArea.left, max(workArea.left, workArea.right - width))
             .toDouble();
     final top =
         playerOrigin.dy
             .clamp(workArea.top, max(workArea.top, workArea.bottom - height))
             .toDouble();
-    final layout = (
-      playerSize: playerSize,
-      axis: useSide ? Axis.horizontal : Axis.vertical,
-      panelLeft: panelLeft,
-    );
     await windowManager.setBounds(Rect.fromLTWH(left, top, width, height));
-    _miniModePanelLayout = layout;
-    _miniModePanelShift =
-        playerOrigin - Offset(left + (panelLeft ? menuWidth : 0), top);
-    return layout;
+    _miniModePanelLayout = playerSize;
+    _miniModePanelShift = playerOrigin - Offset(left, top);
+    return playerSize;
   }
 
   Future<void> _exitMiniMode() async {
+    if (_miniModeActive &&
+        Platform.isWindows &&
+        await windowManager.isMaximized()) {
+      await windowManager.unmaximize();
+    }
     _miniModeActive = false;
     _miniModePanelLayout = null;
     _miniModePanelShift = Offset.zero;

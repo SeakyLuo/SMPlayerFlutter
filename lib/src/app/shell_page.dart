@@ -160,9 +160,8 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   final _immersiveTransitionProgress = ValueNotifier(0.0);
   late var _isMiniMode = widget.initialDisplayMode == SmPlayerDisplayMode.mini;
   MiniModePanel? _miniModePanel;
-  MiniModePanelLayout? _miniModePanelLayout;
+  Size? _miniModePanelLayout;
   bool _resizingMiniModePanel = false;
-  final _miniModeMenuAnchor = GlobalKey();
   late Size _miniModeCompactSize;
   Size? _miniModeSizeDuringResize;
   var _isWindowVisible = true;
@@ -170,6 +169,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
       widget.initialDisplayMode == SmPlayerDisplayMode.fullScreen;
   var _isWindowMaximized = false;
   var _syncingAudioPlayer = false;
+  var _lastAudioState = const MediaControlState.empty();
   var _audioLoadSerial = 0;
   Future<void> _pendingAudioSourceOperation = Future.value();
   int? _loadingAudioTrackId;
@@ -464,13 +464,9 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
       scheduleMicrotask(() {
         if (!mounted) return;
         final snapshot = ref.read(libraryContentDataProvider).valueOrNull;
-        final trackId = _mediaControlController.state.track.id;
-        if (snapshot == null || trackId == null) {
-          return;
-        }
-        final song =
-            snapshot.songs.where((song) => song.id == trackId).firstOrNull;
-        if (song != null) {
+        final track = _mediaControlController.state.track;
+        final song = resolveShellPlayerSong(snapshot, track.id);
+        if (song != null && !identical(song, track.song)) {
           _mediaControlController.updateTrackMetadata(
             mediaControlTrackForSong(song, context.smPlayerI18n),
           );
@@ -751,8 +747,10 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
     MediaControlState mediaControlState,
     LibraryContentData? snapshot,
   ) {
-    return ref.read(librarySongOverridesProvider)[mediaControlState.track.id] ??
-        resolveShellPlayerSong(snapshot, mediaControlState.track.id);
+    final track = mediaControlState.track;
+    return ref.read(librarySongOverridesProvider)[track.id] ??
+        resolveShellPlayerSong(snapshot, track.id) ??
+        track.song;
   }
 
   bool _handlePlaybackShortcutKey(KeyEvent event) {

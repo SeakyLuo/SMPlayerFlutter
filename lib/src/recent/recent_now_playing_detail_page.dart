@@ -130,14 +130,8 @@ class RecentNowPlayingDetailPage extends ConsumerWidget {
             onMoveToMusicOrPlay: (songId) {
               _insertOrPlayRecentNowPlayingSong(ref, snapshot, i18n, songId);
             },
-            onPlayNext: (songId) {
-              _playRecentNowPlayingNext(
-                context,
-                ref,
-                snapshot,
-                i18n,
-                page.songs.firstWhere((song) => song.id == songId),
-              );
+            onPlayNext: (song) {
+              _playRecentNowPlayingNext(context, ref, snapshot, i18n, song);
             },
             onArtistClick: (artist) {
               context.go('/artists?artist=${Uri.encodeQueryComponent(artist)}');

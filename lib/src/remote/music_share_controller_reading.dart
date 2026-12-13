@@ -46,6 +46,7 @@ extension _MusicShareReading on MusicShareController {
           'offset': '0',
           'text': query.text,
           'order': query.order.name,
+          if (query.usePlaylistOrder) 'playlistOrder': 'true',
           'descending': '${query.descending}',
           if (query.libraryIndex != LibraryIndex.standard)
             'libraryIndex': query.libraryIndex.name,
@@ -248,6 +249,7 @@ extension _MusicShareReading on MusicShareController {
             'albums': jsonEncode(query.albumNames),
           'text': query.text,
           'order': query.order.name,
+          if (query.usePlaylistOrder) 'playlistOrder': 'true',
           'descending': '${query.descending}',
           if (query.libraryIndex != LibraryIndex.standard)
             'libraryIndex': query.libraryIndex.name,

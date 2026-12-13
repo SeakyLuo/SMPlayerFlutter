@@ -21,6 +21,11 @@ extension _HeaderedPlaylistPaging on _HeaderedPlaylistControlState {
   Future<List<int>> _scopeIds(List<int> loadedIds) async {
     final query = _effectiveQuery;
     if (query == null) return loadedIds;
+    if (query.kind == LibraryQueryKind.queue &&
+        query.useSongIds &&
+        query.text.isEmpty) {
+      return query.songIds;
+    }
     final source = ref.read(selectedLibraryDataSourceProvider);
     final scope = query.withPage(
       source:
