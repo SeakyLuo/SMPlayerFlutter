@@ -56,6 +56,22 @@ Widget _immersiveQueueSheetBody(
 }
 
 extension _ImmersiveModeQueueSongDialog on _ImmersiveModePageState {
+  ValueChanged<int>? _queueLocateSongAction(
+    VoidCallback? leaveQueue,
+    ValueChanged<String>? navigate,
+  ) {
+    if (leaveQueue == null || navigate == null) return null;
+    return (songId) => locateSongInLocal(
+      context,
+      songId,
+      onNavigate: (location) {
+        leaveQueue();
+        widget.onLeaveImmersiveMode?.call();
+        navigate(location);
+      },
+    );
+  }
+
   Widget _buildImmersiveSongDialog(LibrarySong currentSong) {
     final controller = ref.read(mediaControlControllerProvider);
     final mediaState = controller.state;

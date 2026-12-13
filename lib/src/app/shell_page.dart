@@ -45,6 +45,7 @@ import 'package:smplayer_flutter/src/app/voice_assistant_dialog.dart';
 import 'package:smplayer_flutter/src/app/voice_assistant_model.dart';
 import 'package:smplayer_flutter/src/app/window_drag_provider.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
+import 'feedback_actions.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/data/library_providers.dart';
 import 'package:smplayer_flutter/src/library/data/library_repository.dart';

@@ -1,6 +1,32 @@
 part of 'settings_page.dart';
 
 extension _SettingsDataTransferActions on _SettingsPageState {
+  void _scheduleDataAction() {
+    final pending = _settingsController.pendingDataAction;
+    if (pending.value == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final action = pending.value;
+      if (action == null) return;
+      pending.value = null;
+      if (_isDataTransferBusy || _showImportDataDialog) return;
+      switch (action) {
+        case SettingsDataAction.importData:
+          _confirmImport();
+        case SettingsDataAction.exportData:
+          unawaited(_exportData());
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _confirmImport() {
+    _updateDataTransferState(() {
+      _showImportDataDialog = true;
+      _restoreImportedQueue = true;
+    });
+  }
+
   Future<void> _exportData() async {
     final i18n = context.smPlayerI18n;
     _updateDataTransferState(() {

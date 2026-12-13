@@ -50,12 +50,14 @@ part 'immersive_mode_queue_sheet.dart';
 class ImmersiveModePage extends ConsumerStatefulWidget {
   const ImmersiveModePage({super.key, this.duoBar, this.onTransitionProgress})
     : onCloseQueueSheet = null,
-      onLeaveImmersiveMode = null;
+      onLeaveImmersiveMode = null,
+      onOpenQueueDetails = null;
 
   const ImmersiveModePage.queueSheet({
     super.key,
     required VoidCallback onClose,
     this.onLeaveImmersiveMode,
+    this.onOpenQueueDetails,
   }) : onTransitionProgress = null,
        onCloseQueueSheet = onClose,
        duoBar = null;
@@ -64,6 +66,7 @@ class ImmersiveModePage extends ConsumerStatefulWidget {
   final ValueChanged<double>? onTransitionProgress;
   final VoidCallback? onCloseQueueSheet;
   final VoidCallback? onLeaveImmersiveMode;
+  final ValueChanged<String>? onOpenQueueDetails;
 
   @override
   ConsumerState<ImmersiveModePage> createState() => _ImmersiveModePageState();
@@ -353,18 +356,8 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             onMoveSongToFolder: _moveSongToFolder,
             onOpenSongDialog: _openMusicDialog,
             onRevealSong: _revealPath,
-            onLocateSong:
-                leaveQueue == null || navigate == null
-                    ? null
-                    : (songId) => locateSongInLocal(
-                      context,
-                      songId,
-                      onNavigate: (location) {
-                        leaveQueue();
-                        widget.onLeaveImmersiveMode?.call();
-                        navigate(location);
-                      },
-                    ),
+            onLocateSong: _queueLocateSongAction(leaveQueue, navigate),
+            onOpenDetails: widget.onOpenQueueDetails,
             fullScreen: fullScreen,
             coverColor: _coverColor,
             multiSelectCommandBar: ImmersiveModeMultiSelectCommandBar(

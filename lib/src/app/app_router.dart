@@ -13,6 +13,7 @@ import 'package:smplayer_flutter/src/app/shell_models.dart';
 import 'package:smplayer_flutter/src/app/shell_page.dart';
 import 'package:smplayer_flutter/src/app/undoable_notification.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
+import 'feedback_actions.dart';
 import 'package:smplayer_flutter/src/library/data/library_models.dart';
 import 'package:smplayer_flutter/src/library/data/library_providers.dart';
 import 'package:smplayer_flutter/src/library/ui/album_detail_page.dart';
@@ -35,14 +36,11 @@ import 'package:smplayer_flutter/src/library/ui/playlists_page.dart';
 import 'package:smplayer_flutter/src/library/ui/search_page.dart';
 import 'package:smplayer_flutter/src/playback/now_playing_page.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
-import 'package:smplayer_flutter/src/platform/desktop_feature_service.dart';
 import 'package:smplayer_flutter/src/platform/external_open_model.dart';
 import 'package:smplayer_flutter/src/recent/recent_page.dart';
 import 'package:smplayer_flutter/src/settings/settings_page.dart';
 import 'package:smplayer_flutter/src/settings/settings_controller.dart';
 import 'package:smplayer_flutter/src/settings/settings_model.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:smplayer_flutter/src/platform/system_log.dart';
 
 part 'library_root_gate.dart';
 
@@ -334,27 +332,14 @@ GoRouter createSmPlayerRouter({
                               },
                               onSendFeedbackEmail: () {
                                 unawaited(
-                                  _sendFeedbackEmail(context.smPlayerI18n),
+                                  sendFeedbackEmail(context.smPlayerI18n),
                                 );
                               },
                               onOpenFeedbackInBrowser: () {
-                                unawaited(
-                                  launchUrl(Uri.parse(_feedbackIssueUrl)),
-                                );
+                                unawaited(openFeedbackInBrowser());
                               },
-                              onOpenPrivacyPolicy: () {
-                                unawaited(
-                                  launchUrl(
-                                    Uri.parse(
-                                      'https://github.com/SeakyLuo/SMPlayerFlutter/blob/main/privacy.md',
-                                    ),
-                                    mode: LaunchMode.externalApplication,
-                                  ),
-                                );
-                              },
-                              onRevealSystemLogs: () {
-                                unawaited(_revealSystemLogs());
-                              },
+                              onOpenPrivacyPolicy: openPrivacyPolicy,
+                              onRevealSystemLogs: revealSystemLogs,
                             ),
                       ),
                     ),
@@ -638,29 +623,6 @@ int? _branchRootIndex(String location) {
     '/search' => 9,
     _ => null,
   };
-}
-
-const _feedbackIssueUrl = 'https://github.com/SeakyLuo/SMPlayerFlutter/issues';
-const _feedbackEmailAddress = 'luokiss9@qq.com';
-
-Future<void> _sendFeedbackEmail(SmPlayerI18n i18n) async {
-  final subject = i18n.t('settings.feedbackEmailSubject', {
-    'appName': i18n.t('app.shell'),
-  });
-  await launchUrl(
-    Uri(
-      scheme: 'mailto',
-      path: _feedbackEmailAddress,
-      queryParameters: {'subject': subject},
-    ),
-  );
-}
-
-Future<void> _revealSystemLogs() async {
-  await SystemLog.flush();
-  final logsDirectory = await SystemLog.directory;
-  await logsDirectory.create(recursive: true);
-  await openFolderInShell(logsDirectory.path);
 }
 
 bool _isLibraryRootGatedRoute(String path) {

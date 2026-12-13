@@ -16,11 +16,20 @@ void resetSmPlayerGlobalSettingsSnapshot() {
   _globalSettingsSnapshot = const SettingsSnapshot.defaults();
 }
 
+enum SettingsDataAction { importData, exportData }
+
 class SettingsController extends ChangeNotifier {
   SettingsController([SettingsSnapshot? initialSnapshot, this.repository])
     : _snapshot = initialSnapshot ?? smPlayerGlobalSettingsSnapshot;
 
   final LibraryRepository? repository;
+  final pendingDataAction = ValueNotifier<SettingsDataAction?>(null);
+
+  @override
+  void dispose() {
+    pendingDataAction.dispose();
+    super.dispose();
+  }
 
   SettingsSnapshot _snapshot;
   Future<void> _playbackSettingsWriteQueue = Future.value();

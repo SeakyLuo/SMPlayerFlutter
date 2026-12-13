@@ -548,12 +548,7 @@ extension _SettingsPageSections on _SettingsPageState {
             SettingsActionButton(
               disabled: _isDataTransferBusy,
               tooltip: i18n.t('settings.importDataHint'),
-              onClick: () {
-                setState(() {
-                  _showImportDataDialog = true;
-                  _restoreImportedQueue = true;
-                });
-              },
+              onClick: _confirmImport,
               child: Text(i18n.t('settings.importData')),
             ),
             SettingsActionButton(

@@ -156,16 +156,16 @@ extension _ImmersiveQueueMenus on ImmersiveModePlaylistState {
         onMoveSongToFolder(song, folderPath);
       },
       onSeeArtist: () {
-        context.go(
+        _openQueueDetails(
+          context,
           '/artists?artist=${Uri.encodeComponent(_primaryArtist(song, i18n))}',
         );
-        onClose();
       },
       onSeeAlbum: () {
-        context.go(
+        _openQueueDetails(
+          context,
           '/albums?album=${Uri.encodeComponent(_displayAlbum(song, i18n))}',
         );
-        onClose();
       },
       onSeeMusicInfo: () {
         onOpenSongDialog(SongDialogMode.properties);

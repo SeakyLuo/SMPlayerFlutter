@@ -91,6 +91,7 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
                     MiniModePanel.queue => ImmersiveModePage.queueSheet(
                       onClose: closePanel,
                       onLeaveImmersiveMode: _exitMiniMode,
+                      onOpenQueueDetails: _openMacMenuLocation,
                     ),
                     MiniModePanel.more => SizedBox.expand(
                       key: _miniModeMenuAnchor,

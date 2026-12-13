@@ -327,7 +327,7 @@
                         </items>
                     </menu>
                 </menuItem>
-                <menuItem title="Help" id="EPT-qC-fAb">
+                <menuItem title="Help" tag="7204" id="EPT-qC-fAb">
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="Help" systemMenu="help" id="rJ0-wn-3NY"/>
                 </menuItem>

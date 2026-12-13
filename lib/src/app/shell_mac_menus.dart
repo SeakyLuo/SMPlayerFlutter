@@ -24,6 +24,13 @@ class _MacMusicMenuBridge {
           'playback': i18n.t('sidebar.playback'),
           'display': i18n.t('context.view'),
           'settings': i18n.t('common.settings'),
+          'help': i18n.t('common.help'),
+          'releaseNotes': i18n.t('settings.releaseNotes'),
+          'privacyPolicy': i18n.t('settings.privacyPolicy'),
+          'systemLog': i18n.t('settings.systemLog'),
+          'feedback': i18n.t('settings.feedback'),
+          'viaEmail': i18n.t('settings.viaEmail'),
+          'viaWebBrowser': i18n.t('settings.viaWebBrowser'),
           'loading': i18n.t('nowPlaying.loading'),
           'empty': i18n.t('recent.empty'),
           'volumeUp': i18n.t('player.increaseVolume'),
@@ -62,6 +69,24 @@ class _MacMusicMenuBridge {
 
   Future<Object?> _handle(MethodCall call) async {
     final path = call.arguments as String;
+    if (call.method == 'openHelpItem') {
+      switch (path) {
+        case 'releaseNotes':
+          shell._showMenuWorkspace();
+          await shell._openReleaseNotes();
+        case 'systemLog':
+          await revealSystemLogs();
+        case 'privacyPolicy':
+          await openPrivacyPolicy();
+        case 'viaEmail':
+          await sendFeedbackEmail(shell.context.smPlayerI18n);
+        case 'viaWebBrowser':
+          await openFeedbackInBrowser();
+        default:
+          throw MissingPluginException(path);
+      }
+      return null;
+    }
     if (call.method == 'activateVolume') {
       final controller = shell._mediaControlController;
       const step = 5;
@@ -272,6 +297,16 @@ extension _ShellMacMenus on _SmPlayerShellPageState {
           },
         ),
         route('share.title', '/settings#remote-playback'),
+        const MenuFlyoutItem.separator(key: 'settings-data'),
+        for (final action in SettingsDataAction.values)
+          MenuFlyoutItem(
+            key: action.name,
+            text: i18n.t('settings.${action.name}'),
+            onPressed: () {
+              _openMacMenuLocation('/settings');
+              _settingsController.pendingDataAction.value = action;
+            },
+          ),
       ];
     }
     final more = _shellPlayerMenuItems(

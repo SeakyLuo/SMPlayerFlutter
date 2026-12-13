@@ -24,6 +24,7 @@ final class MacMusicMenus: NSObject, NSMenuDelegate {
   private var emptyTitle = ""
   private var fullscreen: NSMenuItem!
   private var fullscreenTitles = (enter: "", exit: "")
+  private var helpItems: [String: NSMenuItem] = [:]
   private var volumeItems: [NSMenuItem] = []
   private let shortcuts: [(path: String, key: String, modifiers: NSEvent.ModifierFlags)] = [
     ("playback/toggle", " ", []),
@@ -68,7 +69,22 @@ final class MacMusicMenus: NSObject, NSMenuDelegate {
     emptyTitle = labels["empty"]!
     fullscreenTitles = (labels["enterFullScreen"]!, labels["exitFullScreen"]!)
     let bar = NSApp.mainMenu!
+    let help = bar.item(withTag: 7204)!
+    help.title = labels["help"]!
+    help.submenu!.title = help.title
     if roots.isEmpty {
+      let menu = help.submenu!
+      let feedback = NSMenuItem()
+      helpItems["feedback"] = feedback
+      feedback.submenu = NSMenu()
+      menu.addItem(helpCommand("releaseNotes"))
+      menu.addItem(.separator())
+      menu.addItem(feedback)
+      feedback.submenu!.addItem(helpCommand("viaEmail"))
+      feedback.submenu!.addItem(helpCommand("viaWebBrowser"))
+      menu.addItem(helpCommand("systemLog"))
+      menu.addItem(.separator())
+      menu.addItem(helpCommand("privacyPolicy"))
       let display = bar.item(withTag: 7202)!
       fullscreen = display.submenu!.item(withTag: 7203)!
       fullscreen.menu?.removeItem(fullscreen)
@@ -89,6 +105,10 @@ final class MacMusicMenus: NSObject, NSMenuDelegate {
         bar.insertItem(item, at: index)
         roots[key] = item
       }
+    }
+    for (key, item) in helpItems {
+      item.title = labels[key]!
+      item.submenu?.title = item.title
     }
     for item in volumeItems {
       let command = item.representedObject as! String
@@ -154,6 +174,18 @@ final class MacMusicMenus: NSObject, NSMenuDelegate {
     for (index, item) in volumeItems.enumerated() {
       item.isEnabled = index < 2 ? up : down
     }
+  }
+
+  private func helpCommand(_ key: String) -> NSMenuItem {
+    let item = NSMenuItem(title: "", action: #selector(openHelpItem(_:)), keyEquivalent: "")
+    item.target = self
+    item.representedObject = key
+    helpItems[key] = item
+    return item
+  }
+
+  @objc private func openHelpItem(_ item: NSMenuItem) {
+    channel.invokeMethod("openHelpItem", arguments: item.representedObject)
   }
 
   @objc private func activateVolume(_ item: NSMenuItem) {

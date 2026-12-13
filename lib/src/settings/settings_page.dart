@@ -291,6 +291,8 @@ class _SettingsPageState extends State<SettingsPage> {
         widget.controller ??
         SettingsController(widget.initialSnapshot, widget.libraryRepository);
     _settingsController.addListener(_onSettingsChanged);
+    _settingsController.pendingDataAction.addListener(_scheduleDataAction);
+    _scheduleDataAction();
     aiAgentRemoteController.addListener(_onAiAgentRemoteChanged);
     _sharedLyricsBatchState.addListener(_onLyricsBatchStateChanged);
     if (_ownsSettingsController) {
@@ -313,6 +315,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void dispose() {
     _scrollController.dispose();
     _sharedLyricsBatchState.removeListener(_onLyricsBatchStateChanged);
+    _settingsController.pendingDataAction.removeListener(_scheduleDataAction);
     _settingsController.removeListener(_onSettingsChanged);
     aiAgentRemoteController.removeListener(_onAiAgentRemoteChanged);
     if (_ownsSettingsController) {

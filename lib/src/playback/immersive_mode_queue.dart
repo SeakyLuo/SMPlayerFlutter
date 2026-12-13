@@ -100,6 +100,7 @@ class ImmersiveModePlaylist extends StatefulWidget {
     required this.onOpenSongDialog,
     required this.onRevealSong,
     this.onLocateSong,
+    this.onOpenDetails,
     required this.fullScreen,
     required this.coverColor,
     required this.multiSelectCommandBar,
@@ -142,6 +143,7 @@ class ImmersiveModePlaylist extends StatefulWidget {
   final ValueChanged<SongDialogMode> onOpenSongDialog;
   final ValueChanged<String> onRevealSong;
   final ValueChanged<int>? onLocateSong;
+  final ValueChanged<String>? onOpenDetails;
   final bool fullScreen;
   final Color coverColor;
   final Widget multiSelectCommandBar;
@@ -151,6 +153,15 @@ class ImmersiveModePlaylist extends StatefulWidget {
 }
 
 class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
+  void _openQueueDetails(BuildContext context, String location) {
+    if (widget.onOpenDetails case final onOpenDetails?) {
+      onOpenDetails(location);
+      return;
+    }
+    context.go(location);
+    widget.onClose();
+  }
+
   ({int queueIndex, PlaylistControlDropPosition position})? _dropIndicator;
   int? _draggedQueueIndex;
 
@@ -566,14 +577,16 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
             return _showAddToPlaylistMenu(buttonContext, song);
           },
           onSeeAlbum: () {
-            context.go(
+            _openQueueDetails(
+              context,
               '/albums?album=${Uri.encodeComponent(_displayAlbum(song, i18n))}',
             );
-            onClose();
           },
           onSeeArtist: (artist) {
-            context.go('/artists?artist=${Uri.encodeComponent(artist)}');
-            onClose();
+            _openQueueDetails(
+              context,
+              '/artists?artist=${Uri.encodeComponent(artist)}',
+            );
           },
           onOpenContextMenu: (position) {
             return _showQueueContextMenu(context, position, song, index);

@@ -480,6 +480,11 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     _setDesktopWindowMaximized(maximized);
   }
 
+  Future<void> _openReleaseNotes() async {
+    final version = await _currentAppVersion();
+    if (mounted) setState(() => _releaseNotesDialogVersion = version);
+  }
+
   Future<void> _checkReleaseNotesVersion() async {
     if (_releaseNotesChecked) {
       return;
