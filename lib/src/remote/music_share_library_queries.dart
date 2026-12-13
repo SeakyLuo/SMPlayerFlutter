@@ -48,6 +48,9 @@ Future<Map<String, dynamic>> sharedLibraryQuery(
             : null,
     text: parameters['text']!,
     order: MusicLibrarySortCriterion.values.byName(parameters['order']!),
+    usePlaylistOrder:
+        kind == LibraryQueryKind.playlists &&
+        parameters['playlistOrder'] == 'true',
     descending: parameters['descending'] == 'true',
     includeDirectoryQuickJump:
         parameters['directoryQuickJump'] == 'true' &&

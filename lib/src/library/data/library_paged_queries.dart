@@ -11,6 +11,7 @@ class LibraryPagedQuery
   var _generation = 0;
   var _visibleOffset = 0;
   var _visibleIndex = 0;
+  var _resetForSort = false;
   final _pages = <int, Map<int, LibrarySong>>{};
   late final _requests = LibraryWindowRequests(_loadWindow);
 
@@ -32,7 +33,8 @@ class LibraryPagedQuery
       );
     }
     final playlistOverrides = ref.read(libraryPlaylistOverridesProvider);
-    final previous = state.valueOrNull;
+    final previous = _resetForSort ? null : state.valueOrNull;
+    _resetForSort = false;
     final previousIndex = _visibleIndex;
     final anchor = previous?.songRows[previousIndex]?.id;
     _pages.clear();
@@ -66,6 +68,12 @@ class LibraryPagedQuery
       if (_generation == generation) retainLibraryQuery(ref);
     }
     return page;
+  }
+
+  // A deliberate reorder starts at the beginning, without following the old song.
+  void resetForSort() {
+    _resetForSort = true;
+    _visibleIndex = 0;
   }
 
   bool hasWindow(int rowIndex) {

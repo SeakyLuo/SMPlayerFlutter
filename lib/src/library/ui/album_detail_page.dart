@@ -204,8 +204,8 @@ class _AlbumDetailPageState extends ConsumerState<AlbumDetailPage> {
                     songId: songId,
                   );
                 },
-                onPlayNext: (songId) {
-                  _playNext(context, ref, snapshot, songId);
+                onPlayNext: (song) {
+                  _playNext(context, ref, snapshot, song);
                 },
                 onTogglePlayPause:
                     ref.read(mediaControlControllerProvider).onTogglePlayPause,
@@ -366,14 +366,14 @@ void _playNext(
   BuildContext context,
   WidgetRef ref,
   LibraryContentData snapshot,
-  int songId,
+  LibrarySong song,
 ) {
   playSongNextWithUndo(
     context: context,
     ref: ref,
     i18n: context.smPlayerI18n,
     persistedSongIds: snapshot.nowPlaying.songIds,
-    songId: songId,
-    songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
+    songId: song.id,
+    songTitle: song.title,
   );
 }

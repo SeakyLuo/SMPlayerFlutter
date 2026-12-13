@@ -67,22 +67,8 @@ extension _SmPlayerShellPlayerActions on _SmPlayerShellPageState {
                     () => _toggleMiniModePanel(MiniModePanel.lyrics, ref, i18n),
                 onOpenQueue:
                     () => _toggleMiniModePanel(MiniModePanel.queue, ref, i18n),
-                onOpenMore: (anchor) async {
-                  if (Platform.isMacOS) {
-                    final button = anchor.findRenderObject() as RenderBox;
-                    await _showMiniModeMoreMenu(
-                      anchor,
-                      ref,
-                      i18n,
-                      button.localToGlobal(
-                        button.size.topRight(const Offset(0, -4)),
-                      ),
-                      useNativeMenu: true,
-                    );
-                  } else {
-                    await _toggleMiniModePanel(MiniModePanel.more, ref, i18n);
-                  }
-                },
+                onOpenMore:
+                    (anchor) => _showMiniModeMoreMenu(anchor, ref, i18n),
                 onTogglePlayPause: _togglePlayPauseFromCurrentQueue,
                 onPrevious: _playPreviousFromCurrentQueue,
                 onForcePrevious: () {

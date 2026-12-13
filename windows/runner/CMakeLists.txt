@@ -13,6 +13,7 @@ add_executable(${BINARY_NAME} WIN32
   "desktop_lyrics_glass.cpp"
   "desktop_lyrics_tooltips.cpp"
   "directory_picker.cpp"
+  "popup_menu.cpp"
   "windows_speech_recognition.cpp"
   "main.cpp"
   "utils.cpp"

@@ -15,7 +15,7 @@ abstract class DesktopFeatureService {
 
   Future<void> enterMiniMode();
   Future<void> exitMiniMode();
-  Future<MiniModePanelLayout?> setMiniModePanel(MiniModePanel? panel);
+  Future<Size?> setMiniModePanel(MiniModePanel? panel);
   Future<void> startWindowDrag();
   Future<void> stopWindowDrag();
 
@@ -90,8 +90,7 @@ class NoopDesktopFeatureService implements DesktopFeatureService {
   Future<void> exitMiniMode() async {}
 
   @override
-  Future<MiniModePanelLayout?> setMiniModePanel(MiniModePanel? panel) async =>
-      null;
+  Future<Size?> setMiniModePanel(MiniModePanel? panel) async => null;
 
   @override
   Future<void> startWindowDrag() async {}
@@ -211,7 +210,7 @@ class TrayWindowDesktopFeatureService
   DesktopTrayState? _lastTrayState;
   List<String>? _cachedSystemFonts;
   Rect? _boundsBeforeMiniMode;
-  MiniModePanelLayout? _miniModePanelLayout;
+  Size? _miniModePanelLayout;
   Offset _miniModePanelShift = Offset.zero;
   Timer? _mainWindowStateSaveDebounce;
   Future<void> _mainWindowStateWriteQueue = Future.value();
@@ -361,6 +360,8 @@ class TrayWindowDesktopFeatureService
 
   @override
   Future<void> showTrackNotification(TrackNotificationPayload payload) async {
+    if (await windowManager.isFocused()) return;
+
     final body = desktopNotificationBody(payload);
     if (Platform.isMacOS) {
       await _desktopFeatureChannel.invokeMethod<void>('showTrackNotification', {
@@ -440,7 +441,7 @@ class TrayWindowDesktopFeatureService
   }
 
   @override
-  Future<MiniModePanelLayout?> setMiniModePanel(MiniModePanel? panel) =>
+  Future<Size?> setMiniModePanel(MiniModePanel? panel) =>
       _setMiniModePanel(panel);
 
   @override

@@ -359,7 +359,10 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
   }) {
     final current = song.id == widget.selectedTrackId;
     return PlaylistControlEntry(
-      key: ValueKey('HeaderedPlaylist.Row.${song.id}'),
+      key:
+          _effectiveQuery?.kind == LibraryQueryKind.queue
+              ? ValueKey('HeaderedPlaylist.Row.${song.id}.$index')
+              : ValueKey('HeaderedPlaylist.Row.${song.id}'),
       song: song,
       current: current,
       playing: current && widget.isPlaying,
@@ -383,7 +386,7 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
           _pendingFavoriteSongIds.contains(song.id),
       favoriteSwipeEnabled: widget.type != HeaderedPlaylistType.favorites,
       onActivateRow: () {
-        widget.onPlayTrack(song.id, queueSongIds);
+        unawaited(_playFromList(song, queueSongIds));
       },
       onPlayTrack: () {
         _playSong(song, queueSongIds);
@@ -465,7 +468,7 @@ extension _HeaderedPlaylistControlLayout on _HeaderedPlaylistControlState {
               }
               : null,
       onPlayNextClick: () {
-        _playNextSong(song.id);
+        _playNextSong(song);
       },
       onOpenContextMenu: (position) {
         return _showSongMenu(

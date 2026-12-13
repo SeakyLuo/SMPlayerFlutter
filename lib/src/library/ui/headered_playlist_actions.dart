@@ -7,6 +7,10 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
       return;
     }
 
+    await _playFromList(song, queueSongIds);
+  }
+
+  Future<void> _playFromList(LibrarySong song, List<int> queueSongIds) async {
     await runMusicShareAction(context, () async {
       final ids = await _scopeIds(queueSongIds);
       if (mounted) widget.onPlayTrack(song.id, ids);
@@ -46,11 +50,12 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
     );
   }
 
-  void _playNextSong(int songId) {
+  void _playNextSong(LibrarySong song) {
     if (widget.onPlayNext != null) {
-      widget.onPlayNext!(songId);
+      widget.onPlayNext!(song);
       return;
     }
+    final songId = song.id;
     final snapshot = ref.read(libraryContentDataProvider).value!;
     final nextQueue = snapshot.nowPlaying.songIds.toList();
     final currentIndex =
@@ -82,7 +87,10 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
     PlaylistSortCriterion activeSortCriterion,
   ) {
     if (_effectiveQuery != null) {
-      _changeQuerySort(criterion, criterion == activeSortCriterion);
+      _changeQuerySort(
+        criterion,
+        criterion == activeSortCriterion && !_originalQueueOrder,
+      );
       return;
     }
     final sortedSongs =
@@ -120,22 +128,87 @@ extension _HeaderedPlaylistControlActions on _HeaderedPlaylistControlState {
     widget.onSortSongs?.call(reversedSongIds, activeSortCriterion);
   }
 
-  void _changeQuerySort(PlaylistSortCriterion criterion, bool reverse) {
+  bool get _originalQueueOrder =>
+      _effectiveQuery?.kind == LibraryQueryKind.queue &&
+      _selectedSortCriterion == null;
+
+  Future<void> _changeQuerySort(
+    PlaylistSortCriterion criterion,
+    bool reverse,
+  ) async {
+    if (_savingSort) return;
     final query = _effectiveQuery!;
-    _updateState(() {
-      _sortQuery = query.withPage(
-        order: MusicLibrarySortCriterion.values.byName(criterion.name),
-        descending: reverse ? !query.descending : false,
-      );
-      _selectedSortCriterion = criterion;
-      _attemptedWindows.clear();
-    });
-    unawaited(
-      runMusicShareAction(context, () async {
-        final ids = await _scopeIds(const []);
-        await widget.onSortSongs?.call(ids, criterion);
-      }),
-    );
+    final order = MusicLibrarySortCriterion.values.byName(criterion.name);
+    final save = widget.onSortSongs;
+    final source = ref.read(selectedLibraryDataSourceProvider);
+    final device = source.source.deviceId;
+    final queue = query.kind == LibraryQueryKind.queue;
+    final reverseOriginal = reverse && _originalQueueOrder;
+    bool stillActive() =>
+        mounted &&
+        query == _effectiveQuery &&
+        (queue || _selectionSource == device);
+    _updateState(() => _savingSort = true);
+    try {
+      await runMusicShareAction(context, () async {
+        if (save != null) {
+          final sorted = query.withPage(
+            source: device,
+            order: reverse ? null : order,
+            descending: reverse,
+          );
+          final ids = await source.resolveSongIds(sorted);
+          if (!stillActive()) return;
+          await save(ids, criterion);
+        } else {
+          final LibraryDataQuery sorted;
+          if (queue) {
+            // Sort all occurrences before slicing the history into pages.
+            final ids =
+                reverse
+                    ? query.songIds.reversed.toList()
+                    : await ref
+                        .read(libraryRepositoryProvider)
+                        .resolveLocalSongIds(
+                          query.withPage(order: order),
+                          sortQueue: true,
+                        );
+            sorted = LibraryDataQuery(
+              LibraryQueryKind.queue,
+              songIds: ids,
+              useSongIds: true,
+              limit: query.limit,
+            );
+          } else {
+            sorted = query.withPage(
+              source: device,
+              order: order,
+              descending: reverse && !query.descending,
+            );
+          }
+          if (!stillActive()) return;
+          final page = libraryPagedQueryProvider(sorted);
+          // Keep the new page alive until the list can switch to it.
+          final subscription = ref.listenManual(page.future, (_, _) {});
+          try {
+            await subscription.read();
+            if (stillActive() && !ref.read(page.notifier).hasWindow(0)) {
+              await ref.read(page.notifier).loadWindow(0);
+            }
+          } finally {
+            subscription.close();
+          }
+          if (!stillActive()) return;
+          _sortQuery = sorted;
+          _selectedSortCriterion = reverseOriginal ? null : criterion;
+        }
+        if (!mounted) return;
+        _attemptedWindows.clear();
+        if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      });
+    } finally {
+      if (mounted) _updateState(() => _savingSort = false);
+    }
   }
 
   List<LibrarySong> _currentVisibleSongs() {

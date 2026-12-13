@@ -234,6 +234,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
     final pageQuery = LibraryDataQuery(
       LibraryQueryKind.playlists,
       playlistId: widget.selectedPlaylistId,
+      usePlaylistOrder: widget.selectedPlaylistId != null,
       limit: widget.selectedPlaylistId == null ? null : 200,
     );
     final query = pageQuery.withPage(
@@ -282,7 +283,14 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
           _recordBrowseAfterFrame(selectedPlaylist.id);
           return RefreshIndicator(
             onRefresh: () => _refreshPlaylistPage(query),
-            child: _buildDetail(context, ref, i18n, snapshot, selectedPlaylist),
+            child: _buildDetail(
+              context,
+              ref,
+              i18n,
+              snapshot,
+              selectedPlaylist,
+              pageQuery,
+            ),
           );
         }
 
@@ -300,6 +308,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
     SmPlayerI18n i18n,
     LibraryContentData snapshot,
     LibraryPlaylist selectedPlaylist,
+    LibraryDataQuery pageQuery,
   ) {
     final songsById = {for (final song in snapshot.songs) song.id: song};
     final songs =
@@ -328,11 +337,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
         key: ValueKey('HeaderedPlaylist.Playlist.${selectedPlaylist.id}'),
         allowPullToRefresh: true,
         playlistId: selectedPlaylist.id,
-        query: LibraryDataQuery(
-          LibraryQueryKind.playlists,
-          playlistId: selectedPlaylist.id,
-          limit: 200,
-        ),
+        query: pageQuery,
         page: snapshot,
         routeLocation: GoRouterState.of(context).uri.toString(),
         type:
@@ -369,8 +374,8 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
             songId: songId,
           );
         },
-        onPlayNext: (songId) {
-          _playNext(snapshot, songId);
+        onPlayNext: (song) {
+          _playNext(snapshot, song);
         },
         onTogglePlayPause:
             ref.read(mediaControlControllerProvider).onTogglePlayPause,
@@ -471,30 +476,33 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
         onSortSongs:
             !canEditPlaylist(selectedPlaylist)
                 ? null
-                : (songIds, sortCriterion) {
+                : (songIds, sortCriterion) async {
                   songIds = mergeVisiblePlaylistOrder(
                     selectedPlaylist.songIds,
                     songIds,
                   );
-                  unawaited(
-                    runMusicShareAction(context, () async {
-                      await ref
-                          .read(libraryRepositoryProvider)
-                          .reorderPlaylistSongs(
-                            selectedPlaylist.id,
-                            songIds,
-                            sortCriterion,
-                          );
-                      if (!mounted) return;
-                      _patchLocalPlaylist(
-                        _copyPlaylistWithSongIds(
-                          selectedPlaylist,
-                          songIds,
-                          sortCriterion: sortCriterion,
-                        ),
+                  await ref
+                      .read(libraryRepositoryProvider)
+                      .reorderPlaylistSongs(
+                        selectedPlaylist.id,
+                        songIds,
+                        sortCriterion,
                       );
-                    }),
+                  if (!mounted) return;
+                  final query = pageQuery.withPage(
+                    source: selectedPlaylist.source.deviceId,
                   );
+                  ref
+                      .read(libraryPagedQueryProvider(query).notifier)
+                      .resetForSort();
+                  _patchLocalPlaylist(
+                    _copyPlaylistWithSongIds(
+                      selectedPlaylist,
+                      songIds,
+                      sortCriterion: sortCriterion,
+                    ),
+                  );
+                  await ref.read(libraryPagedQueryProvider(query).future);
                 },
         onArtistClick: (artist) {
           context.go('/artists?artist=${Uri.encodeQueryComponent(artist)}');

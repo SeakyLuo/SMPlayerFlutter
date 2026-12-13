@@ -19,7 +19,7 @@ extension _HeaderedPlaylistControlPortal on _HeaderedPlaylistControlState {
         .join('|');
     final signature =
         '$showPortal:${widget.routeLocation}:${widget.title}:'
-        '$activeSortCriterion:${_selection.multiSelect}:'
+        '$activeSortCriterion:$_savingSort:$_originalQueueOrder:${_selection.multiSelect}:'
         '${queueSongIds.join(',')}:$playlistSignature:'
         '${widget.canRename}:${widget.canDelete}:${widget.canClear}:$coverColor:'
         '$_headerCollapsed:${collapseProgress.toStringAsFixed(3)}:'

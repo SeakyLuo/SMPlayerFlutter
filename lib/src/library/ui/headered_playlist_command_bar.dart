@@ -68,7 +68,7 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
           CommandBarButton(
             icon: FluentIcons.arrow_sort_20_regular,
             label: captionForHeaderedPlaylist(i18n, 'sort'),
-            disabled: !hasSongs,
+            disabled: !hasSongs || _savingSort,
             overflowSubmenu: _sortMenuItems(i18n, activeSortCriterion),
             onPressedWithContext: (buttonContext) {
               showMenuFlyout(
@@ -144,7 +144,7 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
           key: 'sort',
           text: captionForHeaderedPlaylist(i18n, 'sort'),
           icon: FluentIcons.arrow_sort_20_regular,
-          disabled: !hasSongs,
+          disabled: !hasSongs || _savingSort,
           submenu: _sortMenuItems(i18n, activeSortCriterion),
         ),
         if (widget.canRename)
@@ -209,7 +209,7 @@ extension _HeaderedPlaylistControlCommandBar on _HeaderedPlaylistControlState {
           key: criterion.name,
           text: captionForHeaderedPlaylist(i18n, sortCaptionKey(criterion)),
           icon:
-              criterion == activeSortCriterion
+              !_originalQueueOrder && criterion == activeSortCriterion
                   ? FluentIcons.checkmark_20_regular
                   : null,
           onPressed: () {

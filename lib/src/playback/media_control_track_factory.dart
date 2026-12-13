@@ -9,6 +9,7 @@ MediaControlTrack mediaControlTrackForSong(
   bool isLoading = false,
 }) {
   return MediaControlTrack(
+    song: song,
     id: song.id,
     title: song.title,
     artist: displayArtists(song, i18n),

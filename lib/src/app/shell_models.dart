@@ -65,8 +65,7 @@ LibrarySong? resolveShellPlayerSong(
   if (trackId == null || snapshot == null) {
     return null;
   }
-  final songsById = {for (final song in snapshot.songs) song.id: song};
-  return songsById[trackId];
+  return snapshot.songs.where((song) => song.id == trackId).firstOrNull;
 }
 
 double resolveQueuePlaybackStartSeconds({

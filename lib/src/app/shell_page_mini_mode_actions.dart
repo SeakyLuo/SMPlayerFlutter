@@ -7,42 +7,26 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
     SmPlayerI18n i18n,
   ) async {
     if (_resizingMiniModePanel) return;
-    var nextPanel = _miniModePanel == panel ? null : panel;
-    do {
-      _resizingMiniModePanel = true;
-      final playerSize =
-          _miniModePanelLayout?.playerSize ?? _miniModeCompactSize;
-      setState(() {
-        _miniModeSizeDuringResize = playerSize;
-        _miniModePanel = null;
-      });
-      await WidgetsBinding.instance.endOfFrame;
-      final layout = await _desktopFeatureService.setMiniModePanel(nextPanel);
-      await WidgetsBinding.instance.endOfFrame;
-      _resizingMiniModePanel = false;
-      if (!mounted || !_isMiniMode) {
-        await _desktopFeatureService.exitMiniMode();
-        return;
-      }
-      setState(() {
-        _miniModePanel = layout == null ? null : nextPanel;
-        _miniModePanelLayout = layout;
-        _miniModeSizeDuringResize = null;
-      });
-      if (_miniModePanel != MiniModePanel.more) return;
-
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || _miniModePanel != MiniModePanel.more) return;
-      final anchor = _miniModeMenuAnchor.currentContext!;
-      final box = anchor.findRenderObject() as RenderBox;
-      await _showMiniModeMoreMenu(
-        anchor,
-        ref,
-        i18n,
-        box.localToGlobal(const Offset(8, 8)),
-      );
-      nextPanel = null;
-    } while (mounted && _miniModePanel == MiniModePanel.more);
+    final nextPanel = _miniModePanel == panel ? null : panel;
+    _resizingMiniModePanel = true;
+    final playerSize = _miniModePanelLayout ?? _miniModeCompactSize;
+    setState(() {
+      _miniModeSizeDuringResize = playerSize;
+      _miniModePanel = null;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+    final layout = await _desktopFeatureService.setMiniModePanel(nextPanel);
+    await WidgetsBinding.instance.endOfFrame;
+    _resizingMiniModePanel = false;
+    if (!mounted || !_isMiniMode) {
+      await _desktopFeatureService.exitMiniMode();
+      return;
+    }
+    setState(() {
+      _miniModePanel = layout == null ? null : nextPanel;
+      _miniModePanelLayout = layout;
+      _miniModeSizeDuringResize = null;
+    });
   }
 
   Widget _layoutMiniMode(Widget player, WidgetRef ref, SmPlayerI18n i18n) {
@@ -54,32 +38,27 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
         if (layout == null && sizeDuringResize == null) {
           _miniModeCompactSize = constraints.biggest;
         }
-        final horizontal = layout?.axis == Axis.horizontal;
-        final playerWidth =
-            sizeDuringResize?.width ??
-            (horizontal ? layout!.playerSize.width : constraints.maxWidth);
         final playerHeight =
             sizeDuringResize == null
-                ? layout == null || horizontal
+                ? layout == null
                     ? constraints.maxHeight
-                    : min(layout.playerSize.height, constraints.maxHeight * 0.8)
+                    : min(layout.height, constraints.maxHeight * 0.8)
                 : min(sizeDuringResize.height, constraints.maxHeight);
         void closePanel() => _toggleMiniModePanel(_miniModePanel!, ref, i18n);
         return Stack(
           children: [
             Positioned(
-              left: layout?.panelLeft == true ? null : 0,
-              right: layout?.panelLeft == true ? 0 : null,
+              left: 0,
               top: 0,
-              width: playerWidth,
+              width: sizeDuringResize?.width ?? constraints.maxWidth,
               height: playerHeight,
               child: player,
             ),
             if (layout != null && panel != null)
               Positioned(
-                left: horizontal && !layout.panelLeft ? playerWidth : 0,
-                right: horizontal && layout.panelLeft ? playerWidth : 0,
-                top: horizontal ? 0 : playerHeight,
+                left: 0,
+                right: 0,
+                top: playerHeight,
                 bottom: 0,
                 child: Material(
                   color: Theme.of(context).colorScheme.surface,
@@ -91,9 +70,6 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
                     MiniModePanel.queue => ImmersiveModePage.queueSheet(
                       onClose: closePanel,
                       onLeaveImmersiveMode: _exitMiniMode,
-                    ),
-                    MiniModePanel.more => SizedBox.expand(
-                      key: _miniModeMenuAnchor,
                     ),
                   },
                 ),
@@ -163,9 +139,12 @@ extension _SmPlayerShellMiniModeActions on _SmPlayerShellPageState {
     BuildContext anchor,
     WidgetRef ref,
     SmPlayerI18n i18n,
-    Offset position, {
-    bool useNativeMenu = false,
-  }) async {
+  ) async {
+    final button = anchor.findRenderObject() as RenderBox;
+    final position = button.localToGlobal(
+      button.size.topRight(const Offset(0, -4)),
+    );
+    final useNativeMenu = Platform.isMacOS || Platform.isWindows;
     final items = _shellPlayerMenuItems(
       anchor,
       ref,

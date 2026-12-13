@@ -1,4 +1,5 @@
 #include "flutter_window.h"
+#include "popup_menu.h"
 #include "background_sharing.h"
 #include "application_data_path.h"
 #include "desktop_lyrics_glass.h"
@@ -510,6 +511,13 @@ void FlutterWindow::RegisterDesktopFeatureChannel() {
              result) {
         if (call.method_name() == "getApplicationDataPath") {
           GetApplicationDataPath(*result);
+          return;
+        }
+        if (call.method_name() == "showPopupMenu") {
+          ShowPopupMenu(GetHandle(),
+                        flutter_controller_->view()->GetNativeWindow(),
+                        std::get<flutter::EncodableMap>(*call.arguments()),
+                        *result);
           return;
         }
         if (call.method_name() == "pickDirectory") {

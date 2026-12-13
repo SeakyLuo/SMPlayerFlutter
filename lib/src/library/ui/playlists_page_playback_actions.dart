@@ -18,14 +18,14 @@ extension _PlaylistsPagePlaybackActions on _PlaylistsPageState {
     );
   }
 
-  void _playNext(LibraryContentData snapshot, int songId) {
+  void _playNext(LibraryContentData snapshot, LibrarySong song) {
     playSongNextWithUndo(
       context: context,
       ref: ref,
       i18n: context.smPlayerI18n,
       persistedSongIds: snapshot.nowPlaying.songIds,
-      songId: songId,
-      songTitle: snapshot.songs.firstWhere((song) => song.id == songId).title,
+      songId: song.id,
+      songTitle: song.title,
     );
   }
 }

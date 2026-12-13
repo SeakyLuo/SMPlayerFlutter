@@ -24,7 +24,8 @@ import 'package:smplayer_flutter/src/settings/settings_model.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../app/smplayer_glass.dart';
-import '../platform/macos_popup_menu.dart';
+import '../app/window_drag_provider.dart';
+import '../platform/desktop_popup_menu.dart';
 
 part 'mini_mode_button.dart';
 part 'mini_mode_controls.dart';
@@ -104,7 +105,7 @@ class MiniModeSurface extends ConsumerStatefulWidget {
 class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
   static const _macToolbarWidth = 102.0;
   static const _macToolbarHeight = 32.0;
-  static const _toolbarRight = 8.0;
+  static const _toolbarInset = 8.0;
   static const _animationDuration = Duration(milliseconds: 180);
 
   final _isMacOS = defaultTargetPlatform == TargetPlatform.macOS;
@@ -130,7 +131,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
     final center = await attachMacosMiniToolbar(
       width: _macToolbarWidth,
       height: _macToolbarHeight,
-      right: _toolbarRight,
+      right: _toolbarInset,
     );
     if (!mounted) return;
     setState(() => _macToolbarTop = max(0.0, center - _macToolbarHeight / 2));
@@ -219,6 +220,9 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
+    final windows = defaultTargetPlatform == TargetPlatform.windows;
+    final windowControls =
+        windows ? ref.watch(smPlayerWindowControlsProvider) : null;
     final playbackProgress = ref.watch(
       mediaControlControllerProvider.select(
         (controller) => (
@@ -290,7 +294,7 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
                 top: 0,
                 right:
                     _isMacOS && _controlsVisible
-                        ? _toolbarRight + _macToolbarWidth
+                        ? _toolbarInset + _macToolbarWidth
                         : 0,
                 left: 0,
                 height: 32,
@@ -302,7 +306,8 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
               ),
               Positioned(
                 top: _isMacOS ? _macToolbarTop : 7,
-                right: _toolbarRight,
+                left: windows ? _toolbarInset : null,
+                right: windows ? null : _toolbarInset,
                 child: _visibleControls(
                   _MiniModeToolbar(
                     i18n: i18n,
@@ -314,6 +319,26 @@ class _MiniModeSurfaceState extends ConsumerState<MiniModeSurface> {
                   ),
                 ),
               ),
+              if (windowControls != null)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  width: WindowsAppTitleBar.controlsWidth,
+                  height: 32,
+                  child: _visibleControls(
+                    WindowsAppTitleBar(
+                      isMaximized: windowControls.isMaximized,
+                      light: true,
+                      showDragRegion: false,
+                      onWindowDragStart: null,
+                      onWindowDragEnd: null,
+                      onTitlebarTap: null,
+                      onMinimize: windowControls.onMinimize,
+                      onToggleMaximize: windowControls.onToggleMaximize,
+                      onClose: windowControls.onClose,
+                    ),
+                  ),
+                ),
               Center(
                 child: _visibleControls(
                   Row(
