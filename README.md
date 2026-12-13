@@ -19,6 +19,7 @@ You may fork, modify, and redistribute this project for non-commercial purposes,
 2. Switch network Lyrics.
 3. 正在播放支持swipe delete/like
 4. Album properties.
+5. 自动更新本地文件夹
 
 ## FIXME
 1. 最小高度宽屏和窄屏下不对
