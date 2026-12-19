@@ -14,7 +14,11 @@ const _audioContentTypes = {
   '.wma': 'audio/x-ms-wma',
 };
 
-Future<void> _sendFile(HttpRequest request, File file, ContentType type) async {
+Future<void> sendMusicShareFile(
+  HttpRequest request,
+  File file,
+  ContentType type,
+) async {
   final response = request.response;
   final length = await file.length();
   var start = 0;

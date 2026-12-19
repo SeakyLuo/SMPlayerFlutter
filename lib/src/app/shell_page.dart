@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/platform/android_playback_service.dart';
 import 'package:window_manager/window_manager.dart';
 import '../remote/music_share_background_platform.dart';
 import 'package:smplayer_flutter/src/playback/source_quick_play.dart';
@@ -20,6 +21,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
+import '../playback/equalizer_controller.dart';
+import '../playback/equalizer_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sqlite3/sqlite3.dart' show SqlError, SqliteException;
 import 'package:smplayer_flutter/src/app/app_appearance_model.dart';
@@ -172,6 +175,8 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   var _syncingAudioPlayer = false;
   var _lastAudioState = const MediaControlState.empty();
   var _audioLoadSerial = 0;
+  int _remoteRetryCount = 0;
+  double _remoteRetryPosition = 0;
   Future<void> _pendingAudioSourceOperation = Future.value();
   int? _loadingAudioTrackId;
   String? _loadingAudioPath;
@@ -251,7 +256,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
     );
     _playerDialogNotifier = ValueNotifier(null);
     _playerDialogRefreshNotifier = ValueNotifier(0);
-    _audioPlayer = AudioPlayer();
+    _audioPlayer = _createAudioPlayer();
     _watchPlaybackNetwork();
     unawaited(
       ref.read(musicShareProvider).startup.catchError((
@@ -264,14 +269,15 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
       }),
     );
     _mediaControlController.addListener(_syncAudioPlayerFromController);
+    if (Platform.isAndroid) {
+      androidPlayback.attach(
+        _mediaControlController,
+        (forward) => _playFromTransport(forward: forward),
+      );
+    }
     if (Platform.isIOS) _carAudio.attach();
     _settingsController.addListener(_handleSettingsChanged);
-    _audioSubscriptions = [
-      _audioPlayer.positionStream.listen(_handleAudioPositionChanged),
-      _audioPlayer.durationStream.listen(_handleAudioDurationChanged),
-      _audioPlayer.playerStateStream.listen(_handleAudioPlayerStateChanged),
-      _audioPlayer.errorStream.listen(_handleAudioPlaybackError),
-    ];
+    _listenToAudioPlayer();
     _desktopFeatureService =
         widget.desktopFeatureService ??
         createDesktopFeatureService(
@@ -334,8 +340,16 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    SystemLog.playback(
+      'lifecycle=${state.name} playing=${_audioPlayer.playing} backend=${_audioPlayer.processingState.name}',
+    );
+  }
+
+  @override
   void dispose() {
     if (Platform.isMacOS) _macMenus.dispose();
+    if (Platform.isAndroid) androidPlayback.detach();
     if (Platform.isIOS) _carAudio.dispose();
     HardwareKeyboard.instance.removeHandler(_handlePlaybackShortcutKey);
     WidgetsBinding.instance.removeObserver(this);
@@ -561,7 +575,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
       onWindowDragEnd: _stopWindowDrag,
       onTitlebarTap: _dismissNavigationSurface,
     );
-    return ProviderScope(
+    final shell = ProviderScope(
       overrides: [
         mediaControlControllerProvider.overrideWith((ref) {
           return _mediaControlController;
@@ -620,25 +634,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
             _isImmersiveModeOverlayVisible ? null : layout.playerHeight,
         extendTrailingBackground: layout.duoBar != null,
         children: [
-          ShellWorkspaceHost(
-            layout: layout,
-            pageStorageBucket: _pageStorageBucket,
-            navigationMenuLabel: shellNavigationMenuLabel(
-              context: context,
-              navigationVisible: layout.isNavigationPaneVisible,
-            ),
-            onNavigationMenuPressed: _toggleNavigationPane,
-            immersiveOverlayVisible: _isImmersiveModeOverlayVisible,
-            child: widget.child ?? const SizedBox.shrink(),
-          ),
-          ShellNavigationDismissLayer(
-            visible:
-                layout.isNavigationOverlaySurface ||
-                _isNavigationSearchHistoryOpen,
-            leftInset: layout.sidebarSurfaceWidth,
-            onDismiss: _dismissNavigationSurface,
-          ),
-          if (!layout.hasDuoRail) navigation,
+          ..._navigationLayers(navigation),
           ShellNavigationPlayerBackdrop(layout: layout, colors: shellColors),
           ShellPlayerHost(
             immersiveOverlayVisible: _isImmersiveModeOverlayVisible,
@@ -751,6 +747,7 @@ class _SmPlayerShellPageState extends ConsumerState<SmPlayerShellPage>
         ],
       ),
     );
+    return _withAndroidBack(layout, shell);
   }
 
   bool _handlePlaybackShortcutKey(KeyEvent event) {

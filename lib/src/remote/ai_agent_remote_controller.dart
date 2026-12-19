@@ -8,6 +8,7 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
 
 import 'ai_agent_api.dart';
+import 'ai_agent_cache_mcp.dart';
 import 'ai_agent_background_bridge.dart';
 import 'ai_agent_discovery.dart';
 import 'music_share_background_host.dart';
@@ -20,6 +21,7 @@ class AiAgentControlBindings {
   const AiAgentControlBindings({
     required this.databasePath,
     required this.sharing,
+    required this.clearRemoteCache,
     required this.openPlayer,
     required this.updateSharing,
     required this.playerState,
@@ -39,6 +41,7 @@ class AiAgentControlBindings {
   });
 
   final String databasePath;
+  final Future<int> Function() clearRemoteCache;
   final Future<void> Function() openPlayer;
   final Future<Map<String, Object?>> Function() sharing;
   final Future<void> Function(Map<String, dynamic>) updateSharing;
@@ -251,6 +254,22 @@ class AiAgentRemoteController extends ChangeNotifier {
     final router =
         Router()
           ..get('/agent', _handleInfo)
+          ..get('/mcp', (_) => Response(405, headers: {'allow': 'POST'}))
+          ..post(
+            '/mcp',
+            (request) => handleCacheMcp(request, _bindings!.clearRemoteCache),
+          )
+          ..post('/cache/clear', (request) async {
+            try {
+              final bytes = await _bindings!.clearRemoteCache();
+              return _jsonResponse(200, {'ok': true, 'clearedBytes': bytes});
+            } on FileSystemException {
+              return _jsonResponse(500, {
+                'ok': false,
+                'error': 'cache_clear_failed',
+              });
+            }
+          })
           ..post('/app/open', (request) async {
             await _bindings!.openPlayer();
             return _jsonResponse(200, {'ok': true, 'playerReady': true});

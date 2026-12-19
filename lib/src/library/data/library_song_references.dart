@@ -23,61 +23,90 @@ extension LibrarySongReferences on LibraryRepository {
     });
   }
 
-  Future<Set<int>> playableQueueReferences(List<int> ids) async {
-    final references = await songReferences(ids, includeInactive: true);
-    final groups = <LibrarySource, List<int>>{};
-    for (final entry in references.entries) {
-      final source = LibrarySource.fromPath(entry.value);
-      if (source is RemoteLibrarySource &&
-          !activeMusicShareAccess!.isOnline(entry.value))
-        continue;
-      groups.putIfAbsent(source, () => []).add(entry.key);
-    }
-    final values = await Future.wait(
-      groups.entries.map(
-        (entry) => dataSource(entry.key).resolveSongIds(
-          LibraryDataQuery(LibraryQueryKind.songs, songIds: entry.value),
-        ),
-      ),
-    );
-    return values.expand((ids) => ids).toSet();
+  Future<List<LibrarySong>> resolveSongDetails(
+    List<int> ids, {
+    Map<int, String>? references,
+    bool refresh = true,
+  }) async {
+    final paths =
+        references ?? await songReferences(ids, includeInactive: true);
+    await loadRemoteSongDetails(paths, refresh: refresh);
+    final file = await _resolveDatabaseFile();
+    return const LibrarySnapshotService().readSongs(file.path, songIds: ids);
   }
 
-  Future<List<LibrarySong>> resolveSongDetails(List<int> ids) async {
-    final file = await _resolveDatabaseFile();
-    await LibrarySnapshotService.waitForPendingOperations();
-    final references = await Isolate.run(() {
-      final db = LibrarySnapshotService.openReadDatabase(file.path);
-      try {
-        return {
-          for (final row in db.select(
-            "SELECT Id, Path FROM Music WHERE Path LIKE 'smplayer-music://%' AND Id IN (SELECT value FROM json_each(?))",
-            [jsonEncode(ids)],
-          ))
-            row['Id'] as int: row['Path'] as String,
-        };
-      } finally {
-        db.dispose();
-      }
-    });
-    final groups = <String, List<int>>{};
-    for (final entry in references.entries) {
-      if (!activeMusicShareAccess!.isOnline(entry.value)) continue;
-      groups.putIfAbsent(Uri.parse(entry.value).host, () => []).add(entry.key);
+  Future<bool> loadRemoteSongDetails(
+    Map<int, String> paths, {
+    required bool refresh,
+  }) async {
+    final groups = <String, Map<int, String>>{};
+    for (final entry in paths.entries) {
+      if (!isRemoteMusicPath(entry.value)) continue;
+      final access = activeMusicShareAccess!;
+      if (!access.isOnline(entry.value)) continue;
+      final device = Uri.parse(entry.value).host;
+      groups.putIfAbsent(device, () => {})[entry.key] = entry.value;
     }
-    await Future.wait(
+    if (groups.isEmpty) return false;
+    final access = activeMusicShareAccess!;
+    final changes = await Future.wait(
       groups.entries.map(
-        (entry) => activeMusicShareAccess!.queryLibraryData(
+        (entry) =>
+            access.songRequests(entry.key).load(entry.value, (missing) async {
+              await access.queryLibraryData(
+                entry.key,
+                LibraryDataQuery(
+                  LibraryQueryKind.songs,
+                  source: entry.key,
+                  songIds: missing,
+                ),
+                references: entry.value,
+              );
+            }, refresh: refresh),
+      ),
+    );
+    return changes.contains(true);
+  }
+
+  Future<List<int>> searchQueue(Map<int, String> paths, String text) async {
+    final local = <int>[];
+    final remote = <String, List<int>>{};
+    for (final entry in paths.entries) {
+      final source = LibrarySource.fromPath(entry.value);
+      if (source is RemoteLibrarySource &&
+          !isNasMusicSource(source.deviceId) &&
+          !activeMusicShareAccess!
+              .songRequests(source.deviceId)
+              .contains(entry.key, entry.value)) {
+        remote.putIfAbsent(source.deviceId, () => []).add(entry.key);
+      } else {
+        local.add(entry.key);
+      }
+    }
+    final matches = await Future.wait([
+      if (local.isNotEmpty)
+        resolveLocalSongIds(
+          LibraryDataQuery(
+            LibraryQueryKind.queue,
+            songIds: local,
+            text: text,
+            substringSearch: true,
+          ),
+        ),
+      for (final entry in remote.entries)
+        activeMusicShareAccess!.resolveSongIds(
           entry.key,
           LibraryDataQuery(
             LibraryQueryKind.songs,
             source: entry.key,
             songIds: entry.value,
+            text: text,
+            substringSearch: true,
           ),
+          references: paths,
         ),
-      ),
-    );
-    return const LibrarySnapshotService().readSongs(file.path, songIds: ids);
+    ]);
+    return matches.expand((ids) => ids).toList();
   }
 
   Future<void> applyRemoteSongFavorites(
@@ -107,6 +136,26 @@ extension LibrarySongReferences on LibraryRepository {
           favorite ? const [] : ids,
         );
         db.execute('COMMIT');
+      } finally {
+        db.dispose();
+      }
+    });
+  }
+
+  Future<Map<int, int>> readNasCatalogReferences(String device) async {
+    final file = await _resolveDatabaseFile();
+    await LibrarySnapshotService.waitForPendingOperations();
+    return Isolate.run(() {
+      final db = LibrarySnapshotService.openReadDatabase(file.path);
+      try {
+        return {
+          for (final row in db.select(
+            'SELECT Id, Path FROM Music WHERE State = 1 AND Path LIKE ?',
+            ['$remoteMusicScheme://$device/%'],
+          ))
+            int.parse(Uri.parse(row['Path'] as String).pathSegments.single):
+                row['Id'] as int,
+        };
       } finally {
         db.dispose();
       }

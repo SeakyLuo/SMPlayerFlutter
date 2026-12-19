@@ -1,3 +1,4 @@
+import '../remote/music_share_controller.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -18,7 +19,7 @@ import 'package:smplayer_flutter/src/playback/media_control_model.dart';
 import 'package:smplayer_flutter/src/playback/media_control_provider.dart';
 import 'package:smplayer_flutter/src/playback/media_control_track_factory.dart';
 
-var _replaceQueueRevision = 0;
+Future<AppNotificationClosedReason>? _queueNotification;
 var _playMetadataRevision = 0;
 
 enum QueuePlayResult { played, unavailable, superseded, failed }
@@ -139,15 +140,14 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
   final repository = ref.read(libraryRepositoryProvider);
   final nextSongIds = songIds.toList();
   final queueChanged = !listEquals(previousSongIds, nextSongIds);
-  final replaceRevision = queueChanged ? ++_replaceQueueRevision : 0;
+  Future<RecentNowPlayingSnapshot?>? persistQueue;
   if (queueChanged) {
-    hideAppNotification();
+    queueOverrideController.state = nextSongIds;
+    persistQueue = repository.replaceNowPlaying(
+      nextSongIds,
+      recordHistory: true,
+    );
   }
-  queueOverrideController.state = nextSongIds;
-  final persistQueue = repository.replaceNowPlaying(
-    nextSongIds,
-    recordHistory: queueChanged,
-  );
   final playback = playQueueIndexFromSongs(
     ref: ref,
     songs: songs,
@@ -159,26 +159,30 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
     progressSeconds: progressSeconds,
     autoplay: autoplay,
   );
-  final saved = await _updateRecentQueueHistory(
+  if (persistQueue == null) {
+    await playback;
+    return;
+  }
+  final revision = _playMetadataRevision;
+  final history = await _updateRecentQueueHistory(
     container,
     context,
     i18n,
     persistQueue,
   );
   final result = await playback;
-  if (!saved ||
+  if (history == null ||
       !context.mounted ||
       result != QueuePlayResult.played ||
       !showQueueUpdatedNotification ||
-      !queueChanged ||
       previousSongIds.isEmpty ||
       previousMediaState.track.id == null ||
-      replaceRevision != _replaceQueueRevision ||
+      revision != _playMetadataRevision ||
       !listEquals(queueOverrideController.state, nextSongIds)) {
     return;
   }
 
-  showUndoableAppNotification(
+  _queueNotification = showUndoableAppNotification(
     i18n: i18n,
     message: i18n.t('notification.nowPlayingUpdated'),
     onUndo: () async {
@@ -199,7 +203,7 @@ Future<void> replaceNowPlayingQueueAndPlayIndexFromSongs({
   );
 }
 
-Future<bool> _updateRecentQueueHistory(
+Future<RecentNowPlayingSnapshot?> _updateRecentQueueHistory(
   ProviderContainer container,
   BuildContext context,
   SmPlayerI18n i18n,
@@ -222,7 +226,7 @@ Future<bool> _updateRecentQueueHistory(
         ),
       );
     }
-    return false;
+    return null;
   }
   if (history != null &&
       container.exists(recentPageDataProvider) &&
@@ -232,7 +236,7 @@ Future<bool> _updateRecentQueueHistory(
         .read(recentPageDataProvider.notifier)
         .updateQueueHistory(history);
   }
-  return true;
+  return history;
 }
 
 Future<QueuePlayResult> playQueueIndex({
@@ -299,15 +303,30 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
   bool restoringSession = false,
 }) async {
   final revision = ++_playMetadataRevision;
+  final notification = _queueNotification;
+  if (notification != null) {
+    hideAppNotification(notification);
+    _queueNotification = null;
+  }
   final context = ref.context;
   final container = ProviderScope.containerOf(context, listen: false);
   final MediaControlController controller =
       mediaController ?? container.read(mediaControlControllerProvider);
   try {
-    final ids = [
-      songIds[queueIndex],
-      if (queueIndex + 1 < songIds.length) songIds[queueIndex + 1],
-    ];
+    final ids = [songIds[queueIndex]];
+    var cursor = queueIndex;
+    for (var count = 0; count < 5; count++) {
+      final next = nextQueueIndexForPlayback(
+        queueLength: songIds.length,
+        currentIndex: cursor,
+        mode: controller.state.mode,
+        forward: true,
+        automatic: true,
+      );
+      if (next == null || next == queueIndex || next == cursor) break;
+      cursor = next;
+      if (!ids.contains(songIds[next])) ids.add(songIds[next]);
+    }
     final repository = container.read(libraryRepositoryProvider);
     final references = await repository.songReferences(
       ids,
@@ -316,19 +335,75 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
     if (revision != _playMetadataRevision || !context.mounted) {
       return QueuePlayResult.superseded;
     }
-    final currentPath = references[songIds[queueIndex]];
-    if (currentPath != null && isRemoteMusicPath(currentPath)) {
-      await container.read(musicShareProvider).initialConnection;
+    final currentId = songIds[queueIndex];
+    final currentPath = references[currentId];
+    final remote = currentPath != null && isRemoteMusicPath(currentPath);
+    final original = controller.state;
+    var retries = 0;
+    bool superseded() {
+      if (revision != _playMetadataRevision || !context.mounted) return true;
+      if (retries == 0) return false;
+      final now = controller.state;
+      return now.track.id != original.track.id ||
+          now.isPlaying != original.isPlaying ||
+          now.isProgressSeeking ||
+          now.progressSeconds < original.progressSeconds;
     }
-    if (revision != _playMetadataRevision || !context.mounted) {
-      return QueuePlayResult.superseded;
+
+    late final List<LibrarySong> loaded;
+    while (true) {
+      try {
+        final cached =
+            remote &&
+            container.read(musicShareProvider).hasCachedAudio(currentPath);
+        if (remote && !cached) {
+          final share = container.read(musicShareProvider);
+          await share.initialConnection;
+          if (superseded()) return QueuePlayResult.superseded;
+          if (!restoringSession) {
+            final peer = share.peerFor(currentPath);
+            if (peer.status == MusicPeerStatus.offline) {
+              await share.syncPeer(peer);
+            }
+          }
+        }
+        if (superseded()) return QueuePlayResult.superseded;
+        loaded = await repository.resolveSongDetails(
+          [currentId],
+          references: {
+            if (!cached && currentPath != null) currentId: currentPath,
+          },
+          refresh: false,
+        );
+        break;
+      } catch (error) {
+        final transient = switch (error) {
+          SocketException() || HttpException() || TimeoutException() => true,
+          MusicShareException(httpStatusCode: final code?) =>
+            code >= 500 || code == 408,
+          _ => false,
+        };
+        if (superseded()) return QueuePlayResult.superseded;
+        if (!remote ||
+            !transient ||
+            !autoplay ||
+            restoringSession ||
+            retries == 3) {
+          rethrow;
+        }
+        final delay = Duration(seconds: 1 << retries);
+        retries++;
+        SystemLog.playback(
+          'metadata retry index=$queueIndex attempt=$retries',
+          error: error,
+        );
+        await Future<void>.delayed(delay);
+        if (superseded()) return QueuePlayResult.superseded;
+      }
     }
-    final loaded = await repository.getLibrarySongs(songIds: ids);
-    if (revision != _playMetadataRevision || !context.mounted) {
-      return QueuePlayResult.superseded;
-    }
+    if (superseded()) return QueuePlayResult.superseded;
     await container.read(libraryLoadedDataProvider.notifier).addSongs(loaded);
-    if (revision != _playMetadataRevision || !context.mounted) {
+    if (!context.mounted || superseded()) {
       return QueuePlayResult.superseded;
     }
     final song =
@@ -357,6 +432,14 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
     }
     container.read(previousQueueTargetProvider.notifier).state =
         forward ? null : song.id;
+    final following = <int, String>{
+      for (final id in ids.skip(1))
+        if (references[id] case final path? when isRemoteMusicPath(path))
+          id: path,
+    };
+    container
+        .read(musicShareProvider)
+        .planAudioPrefetch(song.path, following.values);
     controller.playTrack(
       mediaControlTrackForSong(song, i18n),
       durationSeconds: song.duration.toDouble(),
@@ -364,8 +447,15 @@ Future<QueuePlayResult> playQueueIndexFromSongs({
       progressSeconds: progressSeconds,
       autoplay: autoplay,
     );
+    if (autoplay && following.isNotEmpty) {
+      unawaited(_prepareFollowingSongs(repository, following));
+    }
     return QueuePlayResult.played;
   } catch (error, stack) {
+    SystemLog.playback(
+      'metadata failed index=$queueIndex http=${error is MusicShareException ? error.httpStatusCode : null}',
+      error: error,
+    );
     SystemLog.error('Playback metadata request failed', error, stack);
     if (revision == _playMetadataRevision && context.mounted) {
       final messageKey = switch (error) {
@@ -489,4 +579,16 @@ int? nextPlayableQueueIndex({
     index = next;
   }
   return null;
+}
+
+Future<void> _prepareFollowingSongs(
+  LibraryRepository repository,
+  Map<int, String> paths,
+) async {
+  try {
+    await repository.loadRemoteSongDetails(paths, refresh: false);
+  } catch (error, stack) {
+    SystemLog.playback('metadata prefetch failed', error: error);
+    SystemLog.error('Next track metadata prefetch failed', error, stack);
+  }
 }

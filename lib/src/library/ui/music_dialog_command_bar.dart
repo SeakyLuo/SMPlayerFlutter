@@ -395,10 +395,7 @@ double _estimateMusicDialogCommandBarItemWidth(
     maxLines: 1,
     textDirection: Directionality.of(context),
   )..layout();
-  final iconWidth =
-      !child.loading && child.icon == null && child.iconWidget == null
-          ? 0.0
-          : 20.0;
+  final iconWidth = child.icon == null && child.iconWidget == null ? 0.0 : 20.0;
   final iconGap = iconWidth == 0 ? 0.0 : 8.0;
   final horizontalPadding = mobile ? 20.0 : 28.0;
   return math

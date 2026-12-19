@@ -1,4 +1,5 @@
 import 'source_random_play.dart';
+import 'equalizer_dialog.dart';
 import '../app/button_action_progress.dart';
 import 'package:smplayer_flutter/src/remote/music_share_access.dart';
 import 'dart:async';

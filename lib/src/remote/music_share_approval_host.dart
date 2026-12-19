@@ -160,7 +160,7 @@ class _MusicShareApprovalDialogState
         navLabel: title,
         navChildren: [Expanded(child: PopupDialogTitle(title))],
         fitContent: true,
-        fullScreenOnNarrow: false,
+        fullscreenOnNarrow: false,
         width: 480,
         canClose: !_submitting,
         onClose: () => unawaited(_answer(false)),

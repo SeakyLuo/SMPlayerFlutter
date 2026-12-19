@@ -148,9 +148,17 @@ Future<void> showMenuFlyout(
   bool scrollRoot = false,
   MenuFlyoutLayer layer = MenuFlyoutLayer.defaultLayer,
   MenuFlyoutDensity? density,
+  String? touchTitle,
 }) {
-  if (mobileControls(context) && (density == MenuFlyoutDensity.touch || usesTouchMenuDensity)) {
-    return _showTouchMenu(context, items, itemsListenable, loadItems);
+  if (mobileControls(context) &&
+      (density == MenuFlyoutDensity.touch || usesTouchMenuDensity)) {
+    return _showTouchMenu(
+      context,
+      items,
+      itemsListenable,
+      loadItems,
+      touchTitle,
+    );
   }
   final overlay = Overlay.of(context, rootOverlay: true);
   final overlayBox = overlay.context.findRenderObject() as RenderBox;
@@ -568,6 +576,11 @@ class _MenuFlyoutOverlayState extends State<_MenuFlyoutOverlay>
               .resolve(
                 size: size,
                 boundaryBottom: boundaryBottom,
+                anchorBelow:
+                    index == 0 &&
+                    widget.scrollRoot &&
+                    !widget.hasExplicitPosition &&
+                    widget.anchorPlacement == MenuFlyoutAnchorPlacement.below,
                 width: width,
                 maxWidth: widget.metrics.maxWidth,
                 metrics: widget.metrics,

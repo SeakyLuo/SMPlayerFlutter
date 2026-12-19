@@ -837,12 +837,31 @@ void FlutterWindow::UpdateDesktopLyricsWindow(
           : lyric_text.empty() ? fallback_text : lyric_text;
   const bool next_desktop_lyrics_playing = EncodableBool(state, "playing");
   const ULONGLONG now = ::GetTickCount64();
+  const auto song_key = EncodableString(state, "songKey");
+  const int line_index = EncodableInt(state, "lyricIndex", -1);
+  const double progress = EncodableDouble(state, "progressSeconds", 0);
+  if (song_key != desktop_lyrics_song_key_ || line_index != desktop_lyrics_line_index_) {
+    BOOL animations = TRUE;
+    ::SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+    const double delta = progress - desktop_lyrics_progress_;
+    const bool advances = animations && desktop_lyrics_double_line_ && next_desktop_lyrics_playing &&
+        song_key == desktop_lyrics_song_key_ && desktop_lyrics_line_index_ >= 0 &&
+        line_index == desktop_lyrics_line_index_ + 1 && delta >= 0 && delta < 2;
+    desktop_lyrics_outgoing_text_ = desktop_lyrics_text_;
+    desktop_lyrics_line_started_at_ = advances ? now : 0;
+  }
+  desktop_lyrics_song_key_ = song_key;
+  desktop_lyrics_line_index_ = line_index;
+  desktop_lyrics_progress_ = progress;
   if (desktop_lyrics_text_ != next_desktop_lyrics_text) {
     desktop_lyrics_text_started_at_ = now;
     desktop_lyrics_scroll_paused_at_ =
         next_desktop_lyrics_playing ? 0 : now;
   } else if (desktop_lyrics_playing_ != next_desktop_lyrics_playing) {
     if (next_desktop_lyrics_playing) {
+      if (desktop_lyrics_line_started_at_ != 0) {
+        desktop_lyrics_line_started_at_ += now - desktop_lyrics_scroll_paused_at_;
+      }
       desktop_lyrics_text_started_at_ +=
           now - desktop_lyrics_scroll_paused_at_;
       desktop_lyrics_scroll_paused_at_ = 0;
@@ -1206,7 +1225,7 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
     }
   };
   auto draw_alpha_text = [&](const std::wstring& text, RECT target,
-                             UINT format) {
+                             UINT format, double opacity = 1.0) {
     RECT clip_bounds;
     ::GetClipBox(hdc, &clip_bounds);
     RECT mask_bounds;
@@ -1233,7 +1252,7 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
     for (int y = mask_bounds.top; y < mask_bounds.bottom; y += 1) {
       for (int x = mask_bounds.left; x < mask_bounds.right; x += 1) {
         const int index = y * width + x;
-        const unsigned char coverage = mask_pixels[index * 4];
+        const unsigned char coverage = static_cast<unsigned char>(mask_pixels[index * 4] * opacity);
         if (coverage == 0) {
           continue;
         }
@@ -1393,12 +1412,26 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
                  toolbar_top - row_gap};
   const RECT all_text_rect = text_rect;
   const int line_count = desktop_lyrics_double_line_ ? 2 : 1;
-  bool any_scrolling = false;
-  for (int line_index = 0; line_index < line_count; ++line_index) {
-    const auto& line_text = line_index == 0 ? desktop_lyrics_text_ : desktop_lyrics_next_text_;
+  const ULONGLONG line_now = desktop_lyrics_playing_ ? ::GetTickCount64() : desktop_lyrics_scroll_paused_at_;
+  const double raw = desktop_lyrics_line_started_at_ == 0 ? 1.0 : std::clamp(
+      static_cast<double>(line_now - desktop_lyrics_line_started_at_) / 300.0, 0.0, 1.0);
+  const double transition = raw * raw * (3 - 2 * raw);
+  const bool moving = desktop_lyrics_double_line_ && transition < 1;
+  bool any_scrolling = moving && desktop_lyrics_playing_;
+  const int lyrics_clip = ::SaveDC(hdc);
+  ::IntersectClipRect(hdc, all_text_rect.left, all_text_rect.top, all_text_rect.right, all_text_rect.bottom);
+  for (int line_index = moving ? -1 : 0; line_index < line_count; ++line_index) {
+    const auto& line_text = line_index < 0 ? desktop_lyrics_outgoing_text_ : line_index == 0 ? desktop_lyrics_text_ : desktop_lyrics_next_text_;
+    const double row = line_index < 0 ? -transition : line_index + (moving ? 1 - transition : 0);
+    const double scale = !desktop_lyrics_double_line_ || line_index < 0 ? 1 : line_index == 0 ? (moving ? .72 + .28 * transition : 1) : .72;
+    const double opacity = line_index < 0 ? 1 - transition : line_index == 0 ? (moving ? .55 + .45 * transition : 1) : .55 * (moving ? transition : 1);
+    HFONT line_font = ::CreateFontW(static_cast<int>(font_height * scale), 0, 0, 0, FW_EXTRABOLD,
+        FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, desktop_lyrics_font_family_.c_str());
+    ::SelectObject(hdc, line_font);
     text_rect = all_text_rect;
     const int line_height = (all_text_rect.bottom - all_text_rect.top) / line_count;
-    text_rect.top += line_height * line_index;
+    text_rect.top += static_cast<int>(line_height * row);
     text_rect.bottom = text_rect.top + line_height;
   SIZE lyric_size = {};
   ::GetTextExtentPoint32W(
@@ -1436,12 +1469,12 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
           }
           RECT stroke_rect = target;
           ::OffsetRect(&stroke_rect, dx, dy);
-          draw_alpha_text(line_text, stroke_rect, format);
+          draw_alpha_text(line_text, stroke_rect, format, opacity);
         }
       }
     }
-    ::SetTextColor(hdc, line_textcolor_);
-    draw_alpha_text(line_text, target, format);
+    ::SetTextColor(hdc, desktop_lyrics_text_color_);
+    draw_alpha_text(line_text, target, format, opacity);
   };
   const bool lyrics_overflow = lyric_size.cx > text_width;
   if (lyrics_overflow) {
@@ -1478,7 +1511,10 @@ void FlutterWindow::PaintDesktopLyricsWindow() {
     draw_lyrics(text_rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE |
                                DT_END_ELLIPSIS);
   }
+    ::SelectObject(hdc, lyrics_font);
+    ::DeleteObject(line_font);
   }
+  ::RestoreDC(hdc, lyrics_clip);
   if (desktop_lyrics_double_line_) desktop_lyrics_lyric_hit_bounds_ = all_text_rect;
   if (desktop_lyrics_scrolling_ != any_scrolling) {
     desktop_lyrics_scrolling_ = any_scrolling;

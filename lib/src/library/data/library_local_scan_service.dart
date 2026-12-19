@@ -2,21 +2,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'library_audio_file_type.dart';
 import 'library_models.dart';
 
-const _audioFileExtensions = {
-  '.aac',
-  '.aiff',
-  '.alac',
-  '.ape',
-  '.flac',
-  '.m4a',
-  '.mp3',
-  '.ogg',
-  '.opus',
-  '.wav',
-  '.wma',
-};
+export 'library_audio_file_type.dart' show isScannableAudioFile;
 
 List<LocalMovedAudioFile> detectMovedLocalAudioFiles({
   required List<String> addedPaths,
@@ -136,11 +125,6 @@ Future<int> countScannableFolders(
   }
 
   return walk(Directory(folderPath));
-}
-
-bool isScannableAudioFile(String filePath) {
-  return !p.basename(filePath).startsWith('._') &&
-      _audioFileExtensions.contains(p.extension(filePath).toLowerCase());
 }
 
 bool _isHiddenFolderPath(String folderPath, List<String> hiddenFolderKeys) {

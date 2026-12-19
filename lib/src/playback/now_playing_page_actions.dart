@@ -236,6 +236,7 @@ extension _NowPlayingPageActions on _NowPlayingPageState {
     final currentTrackId = mediaState.track.id;
     await showMenuFlyout(
       context,
+      touchTitle: song.title,
       position: position,
       items: buildMusicMenuFlyoutItems(
         i18n: i18n,

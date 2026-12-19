@@ -29,19 +29,19 @@ class RemoveDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i18n = context.smPlayerI18n;
-    final actionLabel = submitting ? pendingText ?? confirmText : confirmText;
     return PopupDialog(
       navLabel: title,
       navChildren: [Expanded(child: PopupDialogTitle(title))],
       width: 480,
       fitContent: true,
-      fullScreenOnNarrow: false,
+      fullscreenOnNarrow: false,
       canClose: !submitting,
       onClose: onCancel,
       footer: PopupDialogActions(
         children: [
           PopupDialogActionButton(
-            label: actionLabel,
+            label: confirmText,
+            pendingLabel: pendingText,
             primary: true,
             destructive: destructive,
             loading: submitting,

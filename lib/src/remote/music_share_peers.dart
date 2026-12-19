@@ -7,6 +7,19 @@ import '../i18n/app_i18n.dart';
 import 'music_share_models.dart';
 import 'music_share_connect_button.dart';
 
+IconData musicDeviceIcon({
+  required MusicDeviceType deviceType,
+  bool isNas = false,
+}) {
+  if (isNas) return FluentIcons.hard_drive_24_regular;
+  return switch (deviceType) {
+    MusicDeviceType.desktop => FluentIcons.desktop_24_regular,
+    MusicDeviceType.mobile => FluentIcons.phone_24_regular,
+    MusicDeviceType.ipad ||
+    MusicDeviceType.tablet => FluentIcons.tablet_24_regular,
+  };
+}
+
 class MusicSharePeers extends StatelessWidget {
   const MusicSharePeers({
     super.key,
@@ -16,6 +29,8 @@ class MusicSharePeers extends StatelessWidget {
     this.connectingPeerId,
     required this.peers,
     this.showTitle = true,
+    this.onEditNas,
+    this.onRemoveNas,
   });
 
   final ValueChanged<String> onReauthorize;
@@ -24,6 +39,8 @@ class MusicSharePeers extends StatelessWidget {
   final String? connectingPeerId;
   final List<MusicPeer> peers;
   final bool showTitle;
+  final ValueChanged<MusicPeer>? onEditNas;
+  final ValueChanged<MusicPeer>? onRemoveNas;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +51,11 @@ class MusicSharePeers extends StatelessWidget {
       children: [
         if (showTitle)
           Text(
-            i18n.t('share.connectedComputers'),
+            i18n.t(
+              peers.first.nas != null
+                  ? 'share.pairedNas'
+                  : 'share.connectedComputers',
+            ),
             style: TextStyle(
               color: colors.textStrong,
               fontSize: 15,
@@ -45,7 +66,10 @@ class MusicSharePeers extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
-              FluentIcons.desktop_24_regular,
+              musicDeviceIcon(
+                deviceType: peer.deviceType,
+                isNas: peer.nas != null,
+              ),
               color: colors.textMuted,
             ),
             title: Text(
@@ -81,14 +105,38 @@ class MusicSharePeers extends StatelessWidget {
                 ),
               ],
             ),
+            onTap:
+                peer.nas == null || busy
+                    ? null
+                    : () =>
+                        peer.status == MusicPeerStatus.unauthorized
+                            ? onEditNas!(peer)
+                            : onConnect(peer),
             trailing:
-                peer.status == MusicPeerStatus.online
+                peer.nas != null
+                    ? PopupMenuButton<bool>(
+                      enabled: !busy,
+                      tooltip: i18n.t('player.more'),
+                      onSelected:
+                          (edit) =>
+                              edit ? onEditNas!(peer) : onRemoveNas!(peer),
+                      itemBuilder:
+                          (context) => [
+                            PopupMenuItem(
+                              value: true,
+                              child: Text(i18n.t('common.edit')),
+                            ),
+                            PopupMenuItem(
+                              value: false,
+                              child: Text(i18n.t('share.disconnect')),
+                            ),
+                          ],
+                    )
+                    : peer.status == MusicPeerStatus.online
                     ? null
                     : MusicShareConnectButton(
                       label: i18n.t(
-                        connectingPeerId == peer.id
-                            ? 'share.connecting'
-                            : peer.status == MusicPeerStatus.unauthorized
+                        peer.status == MusicPeerStatus.unauthorized
                             ? 'share.reauthorize'
                             : 'share.connect',
                       ),

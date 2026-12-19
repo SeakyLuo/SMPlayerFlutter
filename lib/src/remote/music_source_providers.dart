@@ -17,6 +17,9 @@ final ChangeNotifierProvider<MusicShareController> musicShareProvider =
         ref.read(libraryRepositoryProvider),
         (source) {
           dataRevision.state += 1;
+          ref.invalidate(
+            libraryQueryInvalidationProvider((LibraryQueryKind.queue, 'local')),
+          );
           invalidateLibraryQueries(ref.invalidate, source: source);
         },
         loadLibrary: () => ref.read(libraryContentDataProvider.future),
@@ -36,6 +39,7 @@ final ChangeNotifierProvider<MusicShareController> musicShareProvider =
             await refreshCachedSongDetails(
               ref.container,
               (song) => paths.contains(song.path),
+              refreshRemote: false,
             );
             invalidateSongMetadataQueries(ref.container, device);
           }

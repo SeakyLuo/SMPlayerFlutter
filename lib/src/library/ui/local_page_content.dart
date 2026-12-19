@@ -23,12 +23,8 @@ extension _LocalPageContent on _LocalPageState {
                         : () {
                           unawaited(_pickAndScanLibraryRoot(i18n));
                         },
-                icon:
-                    _pickingLibraryRoot ? null : FluentIcons.folder_20_regular,
-                label:
-                    _pickingLibraryRoot
-                        ? i18n.t('library.openingFolderPicker')
-                        : i18n.t('library.chooseFolder'),
+                icon: FluentIcons.folder_20_regular,
+                label: i18n.t('library.chooseFolder'),
                 loading: _pickingLibraryRoot,
               ),
             ),

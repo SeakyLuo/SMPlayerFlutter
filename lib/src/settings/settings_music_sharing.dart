@@ -170,3 +170,150 @@ class _SettingsMusicSharingState extends ConsumerState<_SettingsMusicSharing> {
     );
   }
 }
+
+class _RemoteAudioCacheRow extends ConsumerStatefulWidget {
+  const _RemoteAudioCacheRow();
+
+  @override
+  ConsumerState<_RemoteAudioCacheRow> createState() =>
+      _RemoteAudioCacheRowState();
+}
+
+class _RemoteAudioCacheRowState extends ConsumerState<_RemoteAudioCacheRow> {
+  bool _clearing = false;
+
+  Future<void> _clear() async {
+    setState(() => _clearing = true);
+    try {
+      await ref.read(musicShareProvider).audioCache.clear();
+    } on FileSystemException {
+      if (mounted) {
+        showAppNotification(
+          context: context,
+          message: context.smPlayerI18n.t('share.fileOperationFailed'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _clearing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cache = ref.watch(
+      musicShareProvider.select((share) => share.audioCache),
+    );
+    final i18n = context.smPlayerI18n;
+    final colors = SettingsPageColors.of(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: cache.bytes,
+      builder:
+          (context, size, _) => Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      i18n.t('share.audioCache'),
+                      style: TextStyle(
+                        color: colors.textStrong,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      formatSettingsBytes(size),
+                      style: TextStyle(color: colors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SettingsActionButton(
+                disabled: size == 0 || _clearing,
+                loading: _clearing,
+                onClick: _clear,
+                child: Text(i18n.t('share.clearCache')),
+              ),
+            ],
+          ),
+    );
+  }
+}
+
+class _RemoteAudioCacheLimit extends ConsumerStatefulWidget {
+  const _RemoteAudioCacheLimit();
+
+  @override
+  ConsumerState<_RemoteAudioCacheLimit> createState() =>
+      _RemoteAudioCacheLimitState();
+}
+
+class _RemoteAudioCacheLimitState
+    extends ConsumerState<_RemoteAudioCacheLimit> {
+  bool _saving = false;
+
+  Future<void> _save(int value) async {
+    setState(() => _saving = true);
+    try {
+      await ref.read(musicShareProvider).audioCache.setLimitMB(value);
+    } catch (error, stack) {
+      SystemLog.error('Unable to update playback cache limit', error, stack);
+      if (mounted) {
+        showAppNotification(
+          context: context,
+          message: context.smPlayerI18n.t(
+            error is FileSystemException
+                ? 'share.fileOperationFailed'
+                : 'share.cacheLimitFailed',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cache = ref.watch(
+      musicShareProvider.select((share) => share.audioCache),
+    );
+    return ValueListenableBuilder<int>(
+      valueListenable: cache.limitMB,
+      builder:
+          (context, value, _) => IgnorePointer(
+            ignoring: _saving,
+            child: SelectSettingRow<int>(
+              label: context.smPlayerI18n.t('share.cacheLimit'),
+              value: value,
+              options: [
+                for (final mb in [
+                  128,
+                  256,
+                  512,
+                  1024,
+                  2048,
+                  4096,
+                  8192,
+                  16384,
+                  32768,
+                  65536,
+                ])
+                  SelectSettingOption(
+                    value: mb,
+                    label: mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB',
+                  ),
+                SelectSettingOption(
+                  value: MusicShareAudioCache.unlimitedMB,
+                  label: context.smPlayerI18n.t('share.cacheUnlimited'),
+                ),
+              ],
+              onChange: _save,
+            ),
+          ),
+    );
+  }
+}

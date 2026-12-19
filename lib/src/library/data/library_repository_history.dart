@@ -9,6 +9,8 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
   }) async {
     final result = await operation;
     activeMusicShareAccess?.localDataChanged(scope);
+    final source = selectedHistorySource();
+    if (isNasMusicSource(source)) notifyLibraryHistoryChanges(source, [scope]);
     return result;
   }
 
@@ -18,7 +20,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<List<SearchHistoryEntry>> getRecentSearches() async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       final data = await remoteHistory(device, 'getSearches');
       return (data['searches'] as List)
           .cast<Map>()
@@ -36,7 +38,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
     String itemId,
   ) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       var target = itemId;
       if (type == RecentBrowseType.song) {
         target =
@@ -75,7 +77,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> removeRecentBrowses(List<int> entryIds) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       await remoteHistory(device, 'removeBrowses', {'ids': entryIds});
       return;
     }
@@ -88,7 +90,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> restoreRecentBrowses(List<int> entryIds) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       await remoteHistory(device, 'restoreBrowses', {'ids': entryIds});
       return;
     }
@@ -101,6 +103,20 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> clearRecentBrowses() async {
     final device = selectedHistorySource();
+    if (isNasMusicSource(device)) {
+      final data = await readLocalRecentBrowses(
+        this as LibraryRepository,
+        source: device,
+      );
+      await _localHistory(
+        LibraryRepository._browseHistoryService.remove(
+          await _resolveDatabaseFile(),
+          data.entries.map((entry) => entry.id).toList(),
+        ),
+        scope: browsedHistoryScope,
+      );
+      return;
+    }
     if (device != 'local') {
       await remoteHistory(device, 'clearBrowses', const <String, dynamic>{});
       return;
@@ -114,7 +130,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> removeRecentPlayed(List<int> songIds) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       await remoteHistory(device, 'removePlayed', {
         'ids':
             (await (this as LibraryRepository).songReferences(
@@ -137,6 +153,19 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> clearRecentPlayed() async {
     final device = selectedHistorySource();
+    if (isNasMusicSource(device)) {
+      final data = await readLocalRecentPlayed(
+        this as LibraryRepository,
+        source: device,
+      );
+      await _localHistory(
+        LibraryRepository._playbackHistoryService.removeRecentPlayed(
+          await _resolveDatabaseFile(),
+          data.songs.map((song) => song.id).toList(),
+        ),
+      );
+      return;
+    }
     if (device != 'local') {
       await remoteHistory(device, 'clearPlayed', const <String, dynamic>{});
       return;
@@ -149,7 +178,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> removeRecentSearches(List<int> entryIds) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       await remoteHistory(device, 'removeSearches', {'ids': entryIds});
       return;
     }
@@ -165,7 +194,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> restoreRecentSearches(List<SearchHistoryEntry> entries) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       await remoteHistory(device, 'restoreSearches', {
         'entries': entries.map(searchHistoryJson).toList(),
       });
@@ -183,7 +212,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> restoreRecentPlayed(List<int> songIds) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       await remoteHistory(device, 'restorePlayed', {
         'ids':
             (await (this as LibraryRepository).songReferences(
@@ -206,7 +235,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<void> clearRecentSearches() async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       await remoteHistory(device, 'clearSearches', const <String, dynamic>{});
       return;
     }
@@ -222,7 +251,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
     SearchHistoryType type = SearchHistoryType.sidebar,
   ]) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       final result = await remoteHistory(device, 'search', {
         'query': query,
         'type': type.index,
@@ -247,8 +276,8 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
         (await (this as LibraryRepository).songReferences([
           songId,
         ], includeInactive: true))[songId]!;
-    if (isRemoteMusicPath(path)) {
-      final uri = Uri.parse(path);
+    final uri = Uri.parse(path);
+    if (isRemoteMusicPath(path) && !isNasMusicSource(uri.host)) {
       await remoteHistory(uri.host, 'song', {
         'song': int.parse(uri.pathSegments.single),
       });
@@ -288,7 +317,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<RecentAlbumPlayback> recordAlbumPlayed(String album) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       final result = await remoteHistory(device, 'album', {'item': album});
       return RecentAlbumPlayback(
         id: result['id'] as int,
@@ -307,7 +336,7 @@ mixin _LibraryRepositoryHistory on _LibraryDataSources {
 
   Future<RecentArtistPlayback> recordArtistPlayed(String artist) async {
     final device = selectedHistorySource();
-    if (device != 'local') {
+    if (device != 'local' && !isNasMusicSource(device)) {
       final result = await remoteHistory(device, 'artist', {'item': artist});
       return RecentArtistPlayback(
         id: result['id'] as int,

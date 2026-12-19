@@ -121,7 +121,9 @@ class _CarAudioBridge {
 
   Future<List<LibrarySong>> _load(List<int> ids) async {
     if (ids.isEmpty) return const [];
-    return _ref.read(libraryRepositoryProvider).getLibrarySongs(songIds: ids);
+    return _ref
+        .read(libraryRepositoryProvider)
+        .resolveSongDetails(ids, refresh: false);
   }
 
   List<Map<String, Object>> _rows(

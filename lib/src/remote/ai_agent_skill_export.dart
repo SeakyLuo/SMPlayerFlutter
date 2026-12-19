@@ -63,6 +63,7 @@ Use the discovered routes and JSON body schemas:
 - Edit song information with `/song/update`, sending only the requested
   properties. Never write directly to SQLite or edit audio files yourself:
   the application owns metadata updates and cache synchronization.
+- When asked to clear remote playback cache, use the MCP tool `clear_remote_playback_cache` at `/mcp` or POST `/cache/clear` once. Both preserve downloads and local music. Report `clearedBytes`. Files in use are deleted when released.
 - Change preferences through `/settings/update`. First GET `/settings` for
   current values, editable properties, and allowed options; send only the
   requested properties. Do not edit settings files or database rows directly.

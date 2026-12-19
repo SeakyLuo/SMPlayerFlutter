@@ -17,6 +17,7 @@ extension MusicShareHostManagement on MusicShareController {
     identity: identity,
     repository: repository,
     name: () => name,
+    localMusicDeviceType: localMusicDeviceType,
     grants: grants,
     grantIdentities: grantIdentities,
     mobileGrants: mobileGrants,

@@ -110,7 +110,7 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
         _mediaControlController.state.mode == PlaybackMode.shuffle &&
         _settingsController.snapshot.shuffleAfterOneRound &&
         currentIndex >= playbackSongIds.length - 1) {
-      return _shuffleAndPlayNextRound(snapshot, playbackSongIds);
+      return _shuffleAndPlayNextRound(snapshot, playbackSongIds, onResolving);
     }
 
     final nextIndex = nextPlayableQueueIndex(
@@ -155,6 +155,7 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
   bool _shuffleAndPlayNextRound(
     LibraryContentData snapshot,
     List<int> playbackSongIds,
+    ValueChanged<Future<void>>? onResolving,
   ) {
     final nextSongIds = shuffleNextRoundSongIds(
       playbackSongIds,
@@ -170,7 +171,12 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
     );
     if (first == null) return false;
     setNowPlayingQueue(ref, nextSongIds);
-    return _playQueueSong(snapshot, nextSongIds, first);
+    return _playQueueSong(
+      snapshot,
+      nextSongIds,
+      first,
+      onResolving: onResolving,
+    );
   }
 
   List<int> _playbackSongIds(LibraryContentData snapshot) =>
@@ -238,37 +244,51 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
   ) async {
     final i18n = context.smPlayerI18n;
     try {
-      final available = await ref
-          .read(libraryRepositoryProvider)
-          .playableQueueReferences(songIds);
-      if (!mounted || revision != _queueLoadRevision) return;
       var index = queueIndex;
-      for (
-        var checked = 0;
-        checked < songIds.length && !available.contains(songIds[index]);
-        checked++
-      ) {
-        final next = nextQueueIndexForPlayback(
-          queueLength: songIds.length,
-          currentIndex: index,
-          mode:
-              _mediaControlController.state.mode == PlaybackMode.repeatOne
-                  ? PlaybackMode.once
-                  : _mediaControlController.state.mode,
-          forward: forward,
-          automatic: false,
-        );
-        if (next == null) break;
-        index = next;
-      }
-      if (!available.contains(songIds[index])) {
-        showAppNotification(
-          context: context,
-          message: i18n.t('random.noPlayableSongs'),
-        );
-        return;
-      }
+      // Playback already loads the following song. Avoid a second, queue-wide
+      // network request before refreshing the next pair of tracks.
+      final target =
+          snapshot.songs.where((song) => song.id == songIds[index]).firstOrNull;
+      if (target == null || !canPlayLibrarySong(target)) {
+        final paths = await ref.read(queueReferencesProvider)(songIds);
+        if (!mounted || revision != _queueLoadRevision) return;
+        bool available(int id) {
+          final path = paths[id];
+          return path != null &&
+              (!isRemoteMusicPath(path) ||
+                  activeMusicShareAccess!.isOnline(path) ||
+                  activeMusicShareAccess!.hasCachedAudio(path));
+        }
 
+        for (
+          var checked = 0;
+          checked < songIds.length && !available(songIds[index]);
+          checked++
+        ) {
+          final next = nextQueueIndexForPlayback(
+            queueLength: songIds.length,
+            currentIndex: index,
+            mode:
+                _mediaControlController.state.mode == PlaybackMode.repeatOne
+                    ? PlaybackMode.once
+                    : _mediaControlController.state.mode,
+            forward: forward,
+            automatic: false,
+          );
+          if (next == null) break;
+          index = next;
+        }
+        if (!available(songIds[index])) {
+          SystemLog.playback(
+            'no playable songs queue=${songIds.length} references=${paths.length}',
+          );
+          showAppNotification(
+            context: context,
+            message: i18n.t('random.noPlayableSongs'),
+          );
+          return;
+        }
+      }
       final startSeconds = resolveQueuePlaybackStartSeconds(
         currentTrackId: _mediaControlController.state.track.id,
         nextTrackId: songIds[index],
@@ -286,18 +306,27 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
         progressSeconds: startSeconds,
         forward: forward,
       );
+      SystemLog.playback(
+        'queue revision=$revision index=$index result=${result.name}',
+      );
       if (!mounted ||
           revision != _queueLoadRevision ||
-          result != QueuePlayResult.played)
+          result != QueuePlayResult.played) {
         return;
+      }
       _settingsController.savePlaybackSettingsImmediate(
         PlaybackSettingsUpdate(
           lastMusicIndex: index,
           musicProgress: startSeconds,
         ),
       );
-    } catch (error) {
-      if (mounted && revision == _queueLoadRevision)
+    } catch (error, stack) {
+      SystemLog.playback(
+        'queue resolution failed revision=$revision',
+        error: error,
+      );
+      SystemLog.error('Playback queue resolution failed', error, stack);
+      if (mounted && revision == _queueLoadRevision) {
         showAppNotification(
           context: context,
           message: context.smPlayerI18n.t(
@@ -306,6 +335,7 @@ extension _SmPlayerShellQueueMethods on _SmPlayerShellPageState {
                 : 'song.updateFailed',
           ),
         );
+      }
     }
   }
 

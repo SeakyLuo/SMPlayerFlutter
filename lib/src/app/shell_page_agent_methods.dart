@@ -17,6 +17,7 @@ extension _SmPlayerShellAgentMethods on _SmPlayerShellPageState {
     aiAgentRemoteController.attach(
       AiAgentControlBindings(
         databasePath: databasePath,
+        clearRemoteCache: () => ref.read(musicShareProvider).audioCache.clear(),
         openPlayer: () async {
           if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
             await windowManager.restore();
@@ -190,15 +191,13 @@ extension _SmPlayerShellAgentMethods on _SmPlayerShellPageState {
   }
 
   Future<bool> _playAgentQueue(List<int> songIds, int startIndex) async {
-    if (songIds.isEmpty || startIndex < 0 || startIndex >= songIds.length)
+    if (songIds.isEmpty || startIndex < 0 || startIndex >= songIds.length) {
       return false;
-    final repository = ref.read(libraryRepositoryProvider);
-    final songs = await repository.getLibrarySongs(songIds: songIds);
-    final found = songs.map((song) => song.id).toSet();
-    if (songIds.any((id) => !found.contains(id))) return false;
-    await ref.read(libraryLoadedDataProvider.notifier).addSongs(songs);
+    }
+    final paths = await ref.read(queueReferencesProvider)(songIds);
+    if (!mounted || songIds.any((id) => !paths.containsKey(id))) return false;
+    final snapshot = await ref.read(libraryLoadedDataProvider.future);
     if (!mounted) return false;
-    final snapshot = ref.read(libraryLoadedDataProvider).requireValue;
     await replaceNowPlayingQueueAndPlayIndex(
       ref: ref,
       snapshot: snapshot,

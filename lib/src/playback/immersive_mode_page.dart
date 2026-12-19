@@ -1,3 +1,4 @@
+import '../library/ui/library_scope_access.dart';
 import 'vinyl_swipe_target.dart';
 import 'source_group_play.dart';
 import 'source_random_play.dart';
@@ -9,6 +10,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smplayer_flutter/src/app/duo_shell_layout.dart';
 import 'package:smplayer_flutter/src/app/shell_actions.dart';
@@ -209,9 +211,10 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
       ),
     );
     // The queue route lives outside the shell scope that updates these callbacks.
-    final shellActions = closeQueueSheet == null
-        ? ref.watch(smPlayerShellActionsProvider)
-        : ref.read(smPlayerShellActionsProvider);
+    final shellActions =
+        closeQueueSheet != null && mobileControls(context)
+            ? ref.read(smPlayerShellActionsProvider)
+            : ref.watch(smPlayerShellActionsProvider);
     final i18n = context.smPlayerI18n;
 
     return snapshotValue.when(
@@ -259,28 +262,17 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
         );
         final songsById = {for (final song in songs) song.id: song};
         final queueOverride = ref.watch(nowPlayingQueueOverrideProvider);
-        final sourceQueueSongIds = queueOverride ?? snapshot.nowPlaying.songIds;
-        final queueSongs =
-            sourceQueueSongIds
-                .map((songId) => songsById[songId])
-                .whereType<LibrarySong>()
-                .toList();
-        final queueSongIds = queueSongs.map((song) => song.id).toList();
+        final queueSongIds = queueOverride ?? snapshot.nowPlaying.songIds;
+        final query = _watchQueuePage(queueSongIds, songsById);
+        final queueSongs = [for (final id in queueSongIds) songsById[id]];
         final currentTrackId = mediaState.track.id;
         final selectedQueueIndex = currentPlaybackQueueIndex(
-          sourceQueueSongIds,
+          queueSongIds,
           currentTrackId,
           mediaState.selectedQueueIndex ?? -1,
         );
         final visibleQueueIndex =
-            currentTrackId == null || selectedQueueIndex < 0
-                ? null
-                : matchingQueueIndexByOccurrence(
-                  currentTrackId,
-                  sourceQueueSongIds,
-                  selectedQueueIndex,
-                  queueSongIds,
-                );
+            selectedQueueIndex < 0 ? null : selectedQueueIndex;
         final currentSong = _resolveCurrentSong(
           mediaState.track,
           mediaState.durationSeconds,
@@ -311,6 +303,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             open: closeQueueSheet != null || _isPlaylistOpen,
             i18n: i18n,
             songs: queueSongs,
+            loadRow: (index) => _loadQueueRow(query, index),
             songIds: queueSongIds,
             currentTrackId: currentTrackId,
             selectedQueueIndex: visibleQueueIndex,
@@ -337,7 +330,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             onPlaySongs: _playQueueSongIds,
             onPlayTrack: _playQueueTrack,
             onTogglePlayPause: () {
-              _togglePlayPauseFromQueue(sourceQueueSongIds);
+              _togglePlayPauseFromQueue(queueSongIds);
             },
             onPlayNext: _playNext,
             onRemove: _removeQueueIndex,
@@ -432,17 +425,17 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             key: const ValueKey('ImmersiveMode.PlayerBar'),
             song: currentSong,
             disabled: currentSong == null,
-            hasQueue: sourceQueueSongIds.isNotEmpty,
+            hasQueue: queueSongIds.isNotEmpty,
             i18n: i18n,
             night: immersiveNightActive,
             onPrevious: () {
-              _playPreviousFromQueue(sourceQueueSongIds);
+              _playPreviousFromQueue(queueSongIds);
             },
             onNext: () {
-              _playNextFromQueue(sourceQueueSongIds);
+              _playNextFromQueue(queueSongIds);
             },
             onTogglePlayPause: () {
-              _togglePlayPauseFromQueue(sourceQueueSongIds);
+              _togglePlayPauseFromQueue(queueSongIds);
             },
             onQuickPlay: () => _quickPlay(),
             onToggleShuffle: _toggleShufflePlayback,
@@ -516,6 +509,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
             builder: (context) {
               final viewportWidth = MediaQuery.sizeOf(context).width;
               final useQueueSheet =
+                  mobileControls(context) ||
                   viewportWidth <= immersiveModeImmersiveCompactBreakpoint;
               final playerBarLayer = buildPlayerBarLayer(viewportWidth);
               final stagePadding = immersiveModeContentPadding(viewportWidth);
@@ -542,7 +536,7 @@ class _ImmersiveModePageState extends ConsumerState<ImmersiveModePage>
                                 song: currentSong,
                                 songInfoKey: _songInfoKey,
                                 onRecordSwipe: _prepareVinylSwipe(
-                                  sourceQueueSongIds,
+                                  queueSongIds,
                                   snapshot.songs,
                                   songsById,
                                   mediaControlState,

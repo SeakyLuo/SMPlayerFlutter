@@ -38,6 +38,7 @@ class PopupDialogActionButton extends StatelessWidget {
     this.destructive = false,
     this.loading = false,
     this.loadingProgress,
+    this.pendingLabel,
   });
 
   final String label;
@@ -48,6 +49,7 @@ class PopupDialogActionButton extends StatelessWidget {
   final bool destructive;
   final bool loading;
   final double? loadingProgress;
+  final String? pendingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +60,7 @@ class PopupDialogActionButton extends StatelessWidget {
         icon: icon,
         loading: loading,
         loadingProgress: loadingProgress,
+        pendingLabel: pendingLabel,
         disabled: onPressed == null,
         onPressed: onPressed,
         minWidth: 88,
@@ -71,7 +74,7 @@ class PopupDialogActionButton extends StatelessWidget {
     }
 
     return SmPlayerTextIconButtonTheme(
-      colors: _popupDialogActionButtonColors(
+      colors: popupDialogActionButtonColors(
         colors,
         primary: primary,
         destructive: destructive,
@@ -81,6 +84,7 @@ class PopupDialogActionButton extends StatelessWidget {
         icon: icon,
         loading: loading,
         loadingProgress: loadingProgress,
+        pendingLabel: pendingLabel,
         disabled: onPressed == null,
         onPressed: onPressed,
         minWidth: 88,
@@ -95,7 +99,7 @@ class PopupDialogActionButton extends StatelessWidget {
   }
 }
 
-SmPlayerTextIconButtonColors _popupDialogActionButtonColors(
+SmPlayerTextIconButtonColors popupDialogActionButtonColors(
   PopupDialogResolvedColors colors, {
   required bool primary,
   required bool destructive,

@@ -2,6 +2,7 @@ part of 'music_share_controller.dart';
 
 extension _MusicShareInitialization on MusicShareController {
   Future<void> _load() async {
+    localMusicDeviceType = await detectMusicDeviceType();
     final (snapshot, loadedIdentity, stored, storedHost) =
         await (
           loadLibrary(),
@@ -78,8 +79,29 @@ extension _MusicShareInitialization on MusicShareController {
     if (host == null) {
       await MusicShareConnectionStore.writeHost(_hostConfiguration);
     }
+    unawaited(audioCache.initialize());
     await _artworkCache.restore();
     initialized = true;
     _notify();
   }
+}
+
+Future<MusicDeviceType> detectMusicDeviceType() async {
+  if (Platform.isIOS) {
+    final info = await DeviceInfoPlugin().iosInfo;
+    return info.model == 'iPad' ? MusicDeviceType.ipad : MusicDeviceType.mobile;
+  } else if (Platform.isAndroid) {
+    final info = await DeviceInfoPlugin().androidInfo;
+    final display = PlatformDispatcher.instance.views.first.display;
+    final features = info.systemFeatures;
+    final foldable =
+        features.contains('android.hardware.sensor.hinge_angle') ||
+        info.model.toLowerCase().contains('fold');
+    final tablet =
+        display.size.shortestSide / display.devicePixelRatio >= 600 &&
+        !foldable &&
+        !features.contains('android.hardware.telephony.calling');
+    return tablet ? MusicDeviceType.tablet : MusicDeviceType.mobile;
+  }
+  return MusicDeviceType.desktop;
 }

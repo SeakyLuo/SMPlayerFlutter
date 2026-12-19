@@ -22,7 +22,10 @@ MusicShareRelayClients? activeMusicShareRelayClients;
 
 final musicShareRelayClientsProvider = Provider<MusicShareRelayClients>((ref) {
   final controller = ref.read(accountSessionProvider.notifier);
-  final clients = MusicShareRelayClients(controller.remoteAccessToken);
+  final clients = MusicShareRelayClients(
+    controller.remoteAccessToken,
+    () => ref.read(accountSessionProvider.future),
+  );
   ref.listen(
     accountSessionProvider.select((value) => value.valueOrNull?.email),
     (_, email) => clients.setAccount(email),
@@ -39,7 +42,9 @@ final musicShareRelayClientsProvider = Provider<MusicShareRelayClients>((ref) {
 });
 
 class MusicShareRelayClients {
-  MusicShareRelayClients(this._accessToken);
+  MusicShareRelayClients(this._accessToken, this._accountReady);
+
+  final Future<SignedInAccount?> Function() _accountReady;
 
   final RelayAccessToken _accessToken;
   final _clients = <String, (MusicShareRelayTransport, Future<Uri>)>{};
@@ -61,7 +66,9 @@ class MusicShareRelayClients {
   }
 
   Future<Uri> resolve(String deviceId) async {
-    if (_email == null) throw const SocketException('Account sign-in required');
+    // A restored library can issue requests while the saved session is refreshing.
+    if (!signedIn) await _accountReady();
+    if (!signedIn) throw const SocketException('Account sign-in required');
     final existing = _clients[deviceId];
     if (existing != null) return existing.$2;
 

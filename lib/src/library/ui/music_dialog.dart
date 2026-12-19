@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/button_action_progress.dart';
 import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import '../../app/loading_state.dart';
 import '../../remote/music_source_providers.dart';
@@ -417,6 +418,7 @@ class _MusicDialogState extends ConsumerState<MusicDialog> {
             navChildren: [
               PopupDialogTab(
                 label: _dialogTabLabel(i18n.t('context.seeMusicInfo')),
+                mobileLabel: i18n.t('song.tabInfo'),
                 iconWidget: const _ElectronIcon(_ElectronIconName.info),
                 selected: _mode == SongDialogMode.properties,
                 first: true,
@@ -424,12 +426,14 @@ class _MusicDialogState extends ConsumerState<MusicDialog> {
               ),
               PopupDialogTab(
                 label: _dialogTabLabel(i18n.t('context.seeLyrics')),
+                mobileLabel: i18n.t('song.tabLyrics'),
                 iconWidget: const _ElectronIcon(_ElectronIconName.lyrics),
                 selected: _mode == SongDialogMode.lyrics,
                 onPressed: () => _selectMode(SongDialogMode.lyrics),
               ),
               PopupDialogTab(
                 label: _dialogTabLabel(i18n.t('context.seeAlbumArt')),
+                mobileLabel: i18n.t('song.tabArtwork'),
                 iconWidget: const _ElectronIcon(_ElectronIconName.pictures),
                 selected: _mode == SongDialogMode.albumArt,
                 last: true,

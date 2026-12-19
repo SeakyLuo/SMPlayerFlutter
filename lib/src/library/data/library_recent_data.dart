@@ -8,7 +8,10 @@ import 'library_models.dart';
 import 'library_queries.dart';
 
 Future<({List<RecentBrowseEntry> entries, List<LibrarySong> songs})>
-readLocalRecentBrowses(LibraryRepository repository) async {
+readLocalRecentBrowses(
+  LibraryRepository repository, {
+  String source = 'local',
+}) async {
   final path = await repository.getDatabasePath();
   await LibrarySnapshotService.waitForPendingOperations();
   final entries = await Isolate.run(() {
@@ -30,9 +33,21 @@ readLocalRecentBrowses(LibraryRepository repository) async {
                 path,
                 songIds: ids.toList(),
               ))
-              .where((song) => song.isActive && song.source.deviceId == 'local')
+              .where((song) => song.isActive && song.source.deviceId == source)
               .toList();
-  return (entries: entries, songs: songs);
+  if (source == 'local') return (entries: entries, songs: songs);
+  final songIds = {for (final song in songs) song.id.toString()};
+  return (
+    entries:
+        entries
+            .where(
+              (entry) =>
+                  entry.type == RecentBrowseType.song &&
+                  songIds.contains(entry.itemId),
+            )
+            .toList(),
+    songs: songs,
+  );
 }
 
 Future<
@@ -45,7 +60,10 @@ Future<
     List<LibrarySong> queueSongs,
   })
 >
-readLocalRecentPlayed(LibraryRepository repository) async {
+readLocalRecentPlayed(
+  LibraryRepository repository, {
+  String source = 'local',
+}) async {
   final path = await repository.getDatabasePath();
   await LibrarySnapshotService.waitForPendingOperations();
   final data = await Isolate.run(() {
@@ -74,7 +92,7 @@ readLocalRecentPlayed(LibraryRepository repository) async {
           );
   final byId = {
     for (final song in songs)
-      if (song.isActive && song.source.deviceId == 'local') song.id: song,
+      if (song.isActive && song.source.deviceId == source) song.id: song,
   };
   return (
     songs: [
@@ -82,10 +100,23 @@ readLocalRecentPlayed(LibraryRepository repository) async {
         if (byId[entry.id] case final song?)
           RecentLibrarySong.fromSong(song, playedAt: entry.playedAt),
     ],
-    playlists: data.playlists,
-    albums: data.albums,
-    artists: data.artists,
-    nowPlaying: data.nowPlaying,
+    playlists:
+        source == 'local' ? data.playlists : const <RecentPlaylistPlayback>[],
+    albums: source == 'local' ? data.albums : const <RecentAlbumPlayback>[],
+    artists: source == 'local' ? data.artists : const <RecentArtistPlayback>[],
+    nowPlaying:
+        source == 'local'
+            ? data.nowPlaying
+            : [
+              for (final record in data.nowPlaying)
+                if (record.songIds.any(byId.containsKey))
+                  RecentNowPlayingSnapshot(
+                    id: record.id,
+                    playlistId: record.playlistId,
+                    songIds: record.songIds.where(byId.containsKey).toList(),
+                    createdAt: record.createdAt,
+                  ),
+            ],
     queueSongs: [
       for (final song in byId.values)
         if (queueIds.contains(song.id)) song,
@@ -118,5 +149,44 @@ Future<RecentPageData> readLocalRecentData(LibraryRepository repository) async {
               }.values.toList(),
         )
         .withPlaylists(playlists),
+  );
+}
+
+Future<RecentPageData> readNasRecentData(
+  LibraryRepository repository,
+  String device,
+) async {
+  final (added, played, browsed, searches) =
+      await (
+        repository.queryLibrary(
+          LibraryDataQuery(
+            LibraryQueryKind.songs,
+            source: device,
+            order: MusicLibrarySortCriterion.dateAdded,
+            descending: true,
+            limit: 500,
+          ),
+        ),
+        readLocalRecentPlayed(repository, source: device),
+        readLocalRecentBrowses(repository, source: device),
+        repository.getRecentSearches(),
+      ).wait;
+  return RecentPageData(
+    songs: added.songs,
+    recentSongs: played.songs,
+    recentPlaylists: const [],
+    recentAlbums: const [],
+    recentArtists: const [],
+    recentNowPlaying: played.nowPlaying,
+    recentQueueSongs: played.queueSongs,
+    recentBrowses: browsed.entries,
+    recentBrowseSongs: browsed.songs,
+    recentSearches: searches,
+    playlists: const [],
+    favoritePlaylistId: 0,
+    nowPlaying: added.nowPlaying,
+    showCount: added.showCount,
+    hideMultiSelectCommandBarAfterOperation:
+        added.hideMultiSelectCommandBarAfterOperation,
   );
 }

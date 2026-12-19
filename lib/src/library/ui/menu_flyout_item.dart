@@ -210,7 +210,17 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                 if (widget.showLeadingIconSpace) ...[
                   SizedBox(
                     width: widget.metrics.leadingWidth,
-                    child: _buildLeadingIcon(item, foreground),
+                    child:
+                        _busy
+                            ? Center(
+                              child: SizedBox.square(
+                                dimension: widget.metrics.trailingIconSize,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                            : _buildLeadingIcon(item, foreground),
                   ),
                   SizedBox(width: widget.metrics.contentGap),
                 ],
@@ -226,7 +236,7 @@ class _MenuFlyoutItemWidgetState extends State<_MenuFlyoutItemWidget> {
                     ),
                   ),
                 ),
-                if (_busy) ...[
+                if (_busy && !widget.showLeadingIconSpace) ...[
                   SizedBox(width: widget.metrics.contentGap),
                   SizedBox.square(
                     dimension: widget.metrics.trailingIconSize,
@@ -502,15 +512,22 @@ double _menuFlyoutPanelWidth(
     if (item.separator || item.content != null) {
       continue;
     }
-    final painter = TextPainter(
-      text: TextSpan(
-        text: item.pendingText ?? item.text,
-        style: TextStyle(fontSize: metrics.fontSize, height: 1),
-      ),
-      maxLines: 1,
-      textDirection: textDirection,
-      textScaler: textScaler,
-    )..layout();
+    double textWidth(String text) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(fontSize: metrics.fontSize, height: 1),
+        ),
+        maxLines: 1,
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      final measured = painter.width;
+      painter.dispose();
+      return measured;
+    }
+
+    final labelWidth = textWidth(item.text);
     final hasTrailingIcon =
         ((item.submenu.isNotEmpty || item.loadSubmenu != null) &&
             !item.disabled) ||
@@ -519,12 +536,19 @@ double _menuFlyoutPanelWidth(
         hasLeadingIconSpace ? metrics.leadingWidth + metrics.contentGap : 0.0;
     final trailingWidth =
         hasTrailingIcon ? metrics.contentGap + metrics.trailingIconSize : 0.0;
+    final contentWidth = labelWidth + trailingWidth;
+    final pendingWidth =
+        item.pendingText == null
+            ? contentWidth
+            : textWidth(item.pendingText!) +
+                (hasLeadingIconSpace
+                    ? trailingWidth
+                    : metrics.contentGap + metrics.trailingIconSize);
     final itemWidth =
         (metrics.padding + _menuFlyoutBorderWidth) * 2 +
         metrics.horizontalPadding * 2 +
         leadingWidth +
-        painter.width +
-        trailingWidth +
+        math.max(contentWidth, pendingWidth) +
         metrics.textWidthSlack;
     width = math.max(width, itemWidth);
   }

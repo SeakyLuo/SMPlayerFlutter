@@ -1,6 +1,104 @@
 part of 'shell_page.dart';
 
 extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
+  AudioPlayer _createAudioPlayer() => AudioPlayer(
+    audioLoadConfiguration: const AudioLoadConfiguration(
+      androidLoadControl: AndroidLoadControl(
+        minBufferDuration: Duration(seconds: 65),
+        maxBufferDuration: Duration(minutes: 5),
+      ),
+      darwinLoadControl: DarwinLoadControl(
+        preferredForwardBufferDuration: Duration(seconds: 90),
+      ),
+    ),
+  );
+
+  void _updateAudioPrefetch(Duration buffered) {
+    if (_loadingAudioTrackId != null ||
+        !_audioPlayer.playing ||
+        _audioPlayer.processingState != ProcessingState.ready)
+      return;
+    final duration = _audioPlayer.duration;
+    ref
+        .read(musicShareProvider)
+        .updateAudioPrefetch(
+          _loadedAudioPath,
+          buffered - _audioPlayer.position,
+          duration != null &&
+              duration > Duration.zero &&
+              buffered >= duration - const Duration(milliseconds: 250),
+        );
+  }
+
+  void _watchPlaybackNetwork() {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    final connectivity = Connectivity();
+    _playbackNetworkSubscription = connectivity.onConnectivityChanged
+        .map(
+          (networks) =>
+              networks.contains(ConnectivityResult.wifi)
+                  ? ConnectivityResult.wifi
+                  : networks.contains(ConnectivityResult.mobile)
+                  ? ConnectivityResult.mobile
+                  : ConnectivityResult.none,
+        )
+        .distinct()
+        .map((network) {
+          ref
+              .read(musicShareProvider)
+              .setPrefetchNetwork(
+                wifi: network == ConnectivityResult.wifi,
+                connected: network != ConnectivityResult.none,
+              );
+          return network;
+        })
+        .skip(1)
+        .listen((network) {
+          SystemLog.playback('network=${network.name}');
+          if (network == ConnectivityResult.none) return;
+          ref.read(musicShareRelayClientsProvider).resetConnections();
+          final recovery = ref
+              .read(musicShareProvider)
+              .reconnectAfterNetworkChange()
+              .catchError((Object error, StackTrace stack) {
+                SystemLog.error('Remote network recovery failed', error, stack);
+              });
+          _playbackNetworkRecovery = recovery;
+          unawaited(
+            recovery.whenComplete(() {
+              if (identical(_playbackNetworkRecovery, recovery)) {
+                _playbackNetworkRecovery = null;
+              }
+            }),
+          );
+          // Let buffered playback continue while the connection recovers.
+          // A stream error or stall will reload only if playback needs it.
+        });
+  }
+
+  void _listenToAudioPlayer() {
+    final equalizer = ref.read(equalizerProvider);
+    equalizer.onFailure = (message) {
+      if (mounted) {
+        showAppNotification(
+          context: context,
+          message: context.smPlayerI18n.t(message),
+        );
+      }
+    };
+    _audioSubscriptions = [
+      if (Platform.isAndroid)
+        _audioPlayer.androidAudioSessionIdStream.listen(
+          equalizer.sessionChanged,
+        ),
+      _audioPlayer.bufferedPositionStream.listen(_updateAudioPrefetch),
+      _audioPlayer.positionStream.listen(_handleAudioPositionChanged),
+      _audioPlayer.durationStream.listen(_handleAudioDurationChanged),
+      _audioPlayer.playerStateStream.listen(_handleAudioPlayerStateChanged),
+      _audioPlayer.errorStream.listen(_handleAudioPlaybackError),
+    ];
+  }
+
   Future<T> _runAudioSourceOperation<T>(
     String operation,
     Future<T> Function() run,
@@ -71,11 +169,56 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
     return true;
   }
 
-  Future<void> _loadAudioSong(LibrarySong song, MediaControlState state) async {
+  bool _retryRemoteAudio(LibrarySong song, String reason) {
+    final state = _mediaControlController.state;
+    if (!state.isPlaying ||
+        state.track.id != song.id ||
+        !isRemoteMusicPath(song.path) ||
+        _remoteRetryCount >= 3) {
+      return false;
+    }
+    _stopPlaybackStallTimer();
+    _loadedAudioPath = null;
+    _loadedAudioTrackId = null;
+    _pendingAudioSeekSeconds = null;
+    final delay = Duration(seconds: 1 << _remoteRetryCount);
+    _remoteRetryCount++;
+    _remoteRetryPosition = state.progressSeconds;
+    SystemLog.playback(
+      'remote retry attempt=$_remoteRetryCount reason=$reason position=$_remoteRetryPosition',
+    );
+    unawaited(_loadAudioSong(song, state, retryDelay: delay));
+    return true;
+  }
+
+  bool _retryPlayingRemote(String reason) {
+    final path = _loadedAudioPath;
+    if (path == null ||
+        !isRemoteMusicPath(path) ||
+        _loadingAudioTrackId != null) {
+      return false;
+    }
+    final song = _resolvePlayerSong(
+      _mediaControlController.state,
+      ref.read(libraryContentDataProvider).valueOrNull,
+    );
+    return song != null && song.path == path && _retryRemoteAudio(song, reason);
+  }
+
+  Future<void> _loadAudioSong(
+    LibrarySong song,
+    MediaControlState state, {
+    Duration? retryDelay,
+  }) async {
+    if (retryDelay == null) _remoteRetryCount = 0;
+    ref.read(musicShareProvider).pauseAudioPrefetch();
     final notifyOnFailure = !_restoringPlaybackTrack && state.isPlaying;
     final reloadingMovedFile = _hasRelocatedLocalAudio(song);
     final loadTimer = Stopwatch()..start();
     final loadSerial = ++_audioLoadSerial;
+    SystemLog.playback(
+      'load request=$loadSerial remote=${isRemoteMusicPath(song.path)} autoplay=${state.isPlaying}',
+    );
     SystemLog.info(
       'Loading audio: path=${song.path}; '
       'request=$loadSerial; autoplay=${state.isPlaying}; '
@@ -89,9 +232,23 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
     _syncingAudioPlayer = false;
     var stage = 'resolveSource';
     try {
+      if (retryDelay != null) {
+        stage = 'retry';
+        await _runAudioSourceOperation('stop failed stream', _audioPlayer.stop);
+        if (!_isCurrentAudioLoad(loadSerial)) return;
+        await Future<void>.delayed(retryDelay);
+        if (!_isCurrentAudioLoad(loadSerial)) return;
+        state = _mediaControlController.state;
+        if (!state.isPlaying || state.track.id != song.id) {
+          _setAudioTrackLoadFailed();
+          return;
+        }
+        stage = 'resolveSource';
+      }
       final Uri uri;
       if (isRemoteMusicPath(song.path)) {
-        if (_playbackNetworkRecovery case final recovery?) {
+        if (_playbackNetworkRecovery case final recovery?
+            when !ref.read(musicShareProvider).hasCachedAudio(song.path)) {
           await recovery;
           if (_skipStaleAudioLoad(loadSerial, stage)) return;
         }
@@ -114,7 +271,7 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
         return _audioPlayer.setAudioSource(
           AudioSource.uri(uri),
           initialPosition:
-              reloadingMovedFile
+              reloadingMovedFile || retryDelay != null
                   ? Duration(
                     milliseconds: (state.progressSeconds * 1000).round(),
                   )
@@ -122,6 +279,11 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
         );
       });
       if (_skipStaleAudioLoad(loadSerial, 'beforeApplyingLoadedSource')) return;
+      await ref.read(equalizerProvider).sourceLoaded();
+      if (_skipStaleAudioLoad(loadSerial, 'equalizer')) return;
+      SystemLog.playback(
+        'loaded request=$loadSerial ms=${loadTimer.elapsedMilliseconds}',
+      );
       _loadedAudioTrackId = song.id;
       _loadedAudioPath = song.path;
       SystemLog.info(
@@ -134,7 +296,9 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
       }
       _syncingAudioPlayer = true;
       _mediaControlController.syncPlaybackProgress(
-        state.progressSeconds,
+        retryDelay == null
+            ? state.progressSeconds
+            : _mediaControlController.state.progressSeconds,
         durationSeconds:
             duration?.inMilliseconds == null
                 ? state.durationSeconds
@@ -155,6 +319,10 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
       }
     } on Object catch (error, stackTrace) {
       if (!_isCurrentAudioLoad(loadSerial)) return;
+      SystemLog.playback(
+        'load failed request=$loadSerial stage=$stage ms=${loadTimer.elapsedMilliseconds}',
+        error: error,
+      );
       SystemLog.error(
         'Audio load failed: path=${song.path}; request=$loadSerial; stage=$stage; '
         'elapsedMs=${loadTimer.elapsedMilliseconds}',
@@ -166,7 +334,22 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
         '$error\n'
         '$stackTrace',
       );
-      if (notifyOnFailure && isRemoteMusicPath(song.path) && mounted) {
+      final permanent =
+          error is MusicShareException &&
+          (error.messageKey == 'share.authorizationRequired' ||
+              error.messageKey == 'share.songRemoved' ||
+              const {401, 403, 404}.contains(error.httpStatusCode));
+      if (notifyOnFailure &&
+          mounted &&
+          _mediaControlController.state.isPlaying &&
+          isRemoteMusicPath(song.path)) {
+        if (!permanent &&
+            (stage == 'resolveSource' ||
+                stage == 'setAudioSource' ||
+                stage == 'retry') &&
+            _retryRemoteAudio(song, stage)) {
+          return;
+        }
         showAppNotification(
           context: context,
           message: context.smPlayerI18n.t(
@@ -213,6 +396,7 @@ extension _SmPlayerShellAudioSource on _SmPlayerShellPageState {
   Future<void> _resumeAudioPlayer(int loadSerial) async {
     if (!_isCurrentAudioLoad(loadSerial)) return;
     try {
+      SystemLog.playback('play request=$loadSerial');
       await _audioPlayer.play();
     } on PlayerInterruptedException catch (error, stackTrace) {
       _logAudioInterruption('play', loadSerial, error, stackTrace);

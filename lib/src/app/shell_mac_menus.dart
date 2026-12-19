@@ -351,6 +351,7 @@ extension _ShellMacMenus on _SmPlayerShellPageState {
             item,
       ];
     }
+    final eq = ref.read(equalizerProvider);
     MenuFlyoutItem action(
       String key,
       String label,
@@ -389,6 +390,25 @@ extension _ShellMacMenus on _SmPlayerShellPageState {
           'player-playback-mode',
         }.contains(item.key))
           item,
+      MenuFlyoutItem(
+        key: 'equalizer',
+        text: i18n.t('eq.title'),
+        submenu: [
+          MenuFlyoutItem(
+            key: 'open',
+            text: '${i18n.t('common.open')}…',
+            disabled: eq.dialogOpen,
+            onPressedWithContext: (context) async {
+              if (_isMiniMode) _exitMiniMode();
+              await showEqualizer(context);
+            },
+          ),
+          if (eq.loaded) ...[
+            const MenuFlyoutItem.separator(key: 'presets'),
+            ...equalizerPresetItems(eq, i18n, includeOff: true),
+          ],
+        ],
+      ),
       const MenuFlyoutItem.separator(key: 'volume-actions'),
       action(
         'mute',

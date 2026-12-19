@@ -35,8 +35,11 @@ target 'Runner' do
   end
 end
 
+require_relative '../third_party/just_audio_equalizer/pods'
+
 post_install do |installer|
   installer.pods_project.targets.each do |target|
+    install_playback_equalizer(target) if target.name == 'just_audio'
     flutter_additional_ios_build_settings(target)
     target.build_configurations.each do |config|
       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'

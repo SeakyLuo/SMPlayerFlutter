@@ -116,6 +116,32 @@ void _watchLibraryCollectionQuery(Ref ref, LibraryDataQuery query) {
   }
 }
 
+// Keep just one local queue index. Search text and playback position do
+// not change its membership. Online status is checked when using a path.
+final queueReferencesProvider = Provider((ref) {
+  ref.watch(libraryDataRevisionProvider);
+  ref.watch(
+    libraryQueryInvalidationProvider((LibraryQueryKind.queue, 'local')),
+  );
+  final repository = ref.watch(libraryRepositoryProvider);
+  LibraryDataQuery? last;
+  late Future<Map<int, String>> paths;
+  return (List<int> ids) {
+    final key = LibraryDataQuery(LibraryQueryKind.queue, songIds: ids);
+    if (last != key) {
+      last = key;
+      paths = repository.songReferences(ids).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
+        if (identical(last, key)) last = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+    }
+    return paths;
+  };
+});
+
 final libraryQueryInvalidationProvider = Provider.autoDispose
     .family<Object, (LibraryQueryKind, String)>((ref, scope) => Object());
 
@@ -443,8 +469,9 @@ Future<List<LibrarySong>> refreshLibrarySongChanges(
 
 Future<List<LibrarySong>> refreshCachedSongDetails(
   ProviderContainer container,
-  bool Function(LibrarySong) changed,
-) async {
+  bool Function(LibrarySong) changed, {
+  bool refreshRemote = true,
+}) async {
   final recent =
       container.exists(recentPageDataProvider)
           ? container.read(recentPageDataProvider).valueOrNull
@@ -466,7 +493,7 @@ Future<List<LibrarySong>> refreshCachedSongDetails(
   if (visible.isEmpty) return const [];
   final songs = await container
       .read(libraryRepositoryProvider)
-      .getLibrarySongs(songIds: visible.toList());
+      .resolveSongDetails(visible.toList(), refresh: refreshRemote);
   final overrides = container.read(librarySongOverridesProvider.notifier);
   overrides.state = {
     ...overrides.state,

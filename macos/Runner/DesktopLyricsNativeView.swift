@@ -25,6 +25,7 @@ final class DesktopLyricsNativeView: NSView {
   private var lyricsTextStartedAt = Date()
   private var lyricsScrollPausedAt: Date?
   private var previousLyricsText = ""
+  private var lineTransition = DesktopLyricsLineTransition()
   private var scrollTimer: Timer?
   private var globalMouseMonitor: Any?
   private var localMouseMonitor: Any?
@@ -75,6 +76,7 @@ final class DesktopLyricsNativeView: NSView {
   }
 
   func apply(state: [String: Any]) {
+    lineTransition.update(previous: self.state, next: state)
     let nextLyricsText = DesktopLyricsNativeView.lyricsText(from: state)
     let wasPlaying = (self.state["playing"] as? Bool) == true
     let isPlaying = (state["playing"] as? Bool) == true
@@ -400,24 +402,29 @@ final class DesktopLyricsNativeView: NSView {
     let rect = lyricsTextRect()
     if (state["doubleLine"] as? Bool) == true {
       let height = rect.height / 2
-      drawLyricLine(lyricsText(), in: NSRect(x: rect.minX, y: rect.midY, width: rect.width, height: height))
-      drawLyricLine(state["nextLyricText"] as? String ?? "", in: NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: height))
+      NSGraphicsContext.saveGraphicsState()
+      NSBezierPath(rect: rect).addClip()
+      let now = (state["playing"] as? Bool) == true ? Date() : (lyricsScrollPausedAt ?? Date())
+      for (text, row, scale, opacity) in lineTransition.rows(current: lyricsText(), next: state["nextLyricText"] as? String ?? "", now: now) {
+        drawLyricLine(text, in: NSRect(x: rect.minX, y: rect.midY - row * height, width: rect.width, height: height), scale: scale, opacity: opacity)
+      }
+      NSGraphicsContext.restoreGraphicsState()
     } else {
       drawLyricLine(lyricsText(), in: rect)
     }
   }
 
-  private func drawLyricLine(_ text: String, in rect: NSRect) {
+  private func drawLyricLine(_ text: String, in rect: NSRect, scale: CGFloat = 1, opacity: CGFloat = 1) {
     if text.isEmpty {
       return
     }
-    let fontSize = CGFloat(numberValue("fontSize", defaultValue: 28))
+    let fontSize = CGFloat(numberValue("fontSize", defaultValue: 28)) * scale
     let font = lyricsFont(size: fontSize)
     let paragraph = NSMutableParagraphStyle()
     paragraph.alignment = .center
     paragraph.lineBreakMode = .byTruncatingTail
-    let textColor = desktopLyricsColor("textColor", defaultHex: "#4aa8ff", opacity: 1)
-    let strokeColor = desktopLyricsColor("strokeColor", defaultHex: "#111111", opacity: 1)
+    let textColor = desktopLyricsColor("textColor", defaultHex: "#4aa8ff", opacity: opacity)
+    let strokeColor = desktopLyricsColor("strokeColor", defaultHex: "#111111", opacity: opacity)
     let baseAttributes: [NSAttributedString.Key: Any] = [
       .font: font,
       .paragraphStyle: paragraph,

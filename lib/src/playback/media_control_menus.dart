@@ -386,7 +386,17 @@ List<MenuFlyoutItem> buildPlayerMoreMenuItems({
     ],
   ];
 
-  final windowItems = [
+  final trailingItems = [
+    if (Platform.isAndroid ||
+        Platform.isIOS ||
+        Platform.isMacOS ||
+        Platform.isWindows)
+      MenuFlyoutItem(
+        key: 'equalizer',
+        text: i18n.t('eq.title'),
+        icon: FluentIcons.options_20_regular,
+        onPressedWithContext: showEqualizer,
+      ),
     if (supportsDesktopWindowModes && onToggleWindowFullScreen != null)
       MenuFlyoutItem(
         key: isWindowFullScreen ? 'exit-full-screen' : 'full-screen',
@@ -407,10 +417,10 @@ List<MenuFlyoutItem> buildPlayerMoreMenuItems({
       ),
   ];
   if (currentSong == null) {
-    if (!isCompact && items.isNotEmpty && windowItems.isNotEmpty) {
+    if (!isCompact && items.isNotEmpty && trailingItems.isNotEmpty) {
       items.add(const MenuFlyoutItem.separator(key: 'play-actions-separator'));
     }
-    return items..addAll(windowItems);
+    return items..addAll(trailingItems);
   }
 
   final customPlaylists =
@@ -523,7 +533,7 @@ List<MenuFlyoutItem> buildPlayerMoreMenuItems({
           ),
       ],
     ),
-    ...windowItems,
+    ...trailingItems,
   ]);
 
   return items;

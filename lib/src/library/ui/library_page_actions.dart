@@ -47,7 +47,7 @@ Future<Map<int, LibrarySong>> _notificationSongMap(
   if (cached != null) return {songId: cached};
   final songs = await ref
       .read(libraryRepositoryProvider)
-      .getLibrarySongs(songIds: songIds);
+      .resolveSongDetails(songIds, refresh: false);
   return {for (final song in songs) song.id: song};
 }
 

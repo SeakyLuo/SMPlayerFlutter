@@ -176,7 +176,8 @@ Future<AppNotificationClosedReason> showAppNotification({
   );
 }
 
-void hideAppNotification() {
+void hideAppNotification(Future<AppNotificationClosedReason> notification) {
+  if (!identical(_currentNotification?.closed, notification)) return;
   _currentNotification?.close(AppNotificationClosedReason.hide);
 }
 

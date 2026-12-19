@@ -33,6 +33,7 @@ Future<RecentPageData> readRemoteRecentData(
   LibraryRepository repository,
   String device,
 ) async {
+  if (isNasMusicSource(device)) return readNasRecentData(repository, device);
   final json = await remoteHistory(device, 'get');
   final byHost = await _readRemoteHistorySongs(repository, device, json);
   final songs = byHost.values.toList();
@@ -178,7 +179,9 @@ List<RecentNowPlayingSnapshot> _recentQueueHistory(
 
 Future<({List<RecentBrowseEntry> entries, List<LibrarySong> songs})>
 readRecentBrowseSection(LibraryRepository repository, String device) async {
-  if (device == 'local') return readLocalRecentBrowses(repository);
+  if (device == 'local' || isNasMusicSource(device)) {
+    return readLocalRecentBrowses(repository, source: device);
+  }
   final json = await remoteHistory(device, 'getBrowses');
   final songs = await _readRemoteHistorySongs(repository, device, json);
   return (
@@ -198,7 +201,9 @@ Future<
   })
 >
 readRecentPlayedSection(LibraryRepository repository, String device) async {
-  if (device == 'local') return readLocalRecentPlayed(repository);
+  if (device == 'local' || isNasMusicSource(device)) {
+    return readLocalRecentPlayed(repository, source: device);
+  }
   final json = await remoteHistory(device, 'getPlayed');
   final songs = await _readRemoteHistorySongs(repository, device, json);
   return (

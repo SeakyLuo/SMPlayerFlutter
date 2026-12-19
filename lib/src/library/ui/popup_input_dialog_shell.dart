@@ -7,19 +7,21 @@ class _InputDialogShell extends StatelessWidget {
     required this.onClose,
     required this.footer,
     this.canClose = true,
+    this.fullscreenOnNarrow = false,
   });
   final String ariaLabel;
   final Widget child;
   final Widget footer;
   final VoidCallback onClose;
   final bool canClose;
+  final bool fullscreenOnNarrow;
   @override
   Widget build(BuildContext context) => PopupDialog(
     navLabel: ariaLabel,
     onClose: onClose,
     canClose: canClose,
     fitContent: true,
-    fullScreenOnNarrow: false,
+    fullscreenOnNarrow: fullscreenOnNarrow,
     width: 480,
     navChildren: [Expanded(child: PopupDialogTitle(ariaLabel))],
     footer: footer,

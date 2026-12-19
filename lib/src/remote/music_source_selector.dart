@@ -10,6 +10,7 @@ import 'music_share_authorized_devices.dart';
 import 'music_share_dialog.dart';
 import 'music_share_host_details.dart';
 import 'music_share_models.dart';
+import 'music_share_peers.dart' show musicDeviceIcon;
 import 'music_source_providers.dart';
 
 Future<void> runMusicShareAction(
@@ -75,7 +76,10 @@ MenuFlyoutItem? buildMusicSourceMenuItem(
           pendingText: i18n.t('nowPlaying.loading'),
           text: device.name,
           checked: share.selectedSource == device.id,
-          icon: FluentIcons.desktop_24_regular,
+          icon: musicDeviceIcon(
+            deviceType: device.deviceType,
+            isNas: device.nas != null,
+          ),
           onPressed: () => selectSource(device.id),
         ),
       const MenuFlyoutItem.separator(key: 'source-actions'),

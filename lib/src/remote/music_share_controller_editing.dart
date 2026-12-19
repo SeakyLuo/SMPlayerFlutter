@@ -63,6 +63,9 @@ extension MusicShareEditing on MusicShareController {
     Object? body,
   }) async {
     final peer = peerFor(path);
+    if (peer.nas != null) {
+      throw const MusicShareException('share.nasReadOnly');
+    }
     if (method != 'GET' && !peer.canWrite) {
       throw const MusicShareException('share.readOnlyPermission');
     }

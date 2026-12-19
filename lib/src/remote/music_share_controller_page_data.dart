@@ -35,6 +35,7 @@ extension MusicSharePageData on MusicShareController {
 
   /// Called by a page entry or its explicit retry, never by connection or WS events.
   Future<void> readPlaylistData(String device) async {
+    if (isNasMusicSource(device)) return;
     await ready;
     final peer = peers.firstWhere((peer) => peer.id == device);
     // Page reads do not wait for connection or notification maintenance.

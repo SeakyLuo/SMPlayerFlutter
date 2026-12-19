@@ -4,18 +4,20 @@ import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
     private var desktopFeatureChannel: MethodChannel? = null
     private var pendingSharingRegistration: MethodChannel.Result? = null
     private val pendingInitialExternalArguments = mutableListOf<String>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.plugins.add(PlaybackEqualizer())
+        flutterEngine.plugins.add(PlaybackWifi())
         MusicSharingConfiguration.register(this, flutterEngine.dartExecutor.binaryMessenger)
         desktopFeatureChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

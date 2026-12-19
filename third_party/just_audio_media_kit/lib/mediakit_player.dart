@@ -15,6 +15,8 @@ class MediaKitPlayer extends AudioPlayerPlatform {
   /// `package:media_kit`'s [Player]
   late final Player _player;
 
+  Future<void> setAudioFilter(String filter) => setProperty(_player, 'af', filter);
+
   /// The subscriptions that have to be disposed
   late final List<StreamSubscription> _streamSubscriptions;
 

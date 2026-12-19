@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 import '../app/smplayer_switch.dart';
+import '../app/two_way_switch.dart';
 import '../app/smplayer_auto_hide_scrollbar.dart';
 import '../library/ui/popup_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,9 @@ import 'music_share_pair_code.dart';
 import 'music_source_providers.dart';
 import 'music_source_selector.dart';
 
+part 'music_share_connect_computer.dart';
+part 'music_share_connect_nas.dart';
+
 class MusicShareConnect extends ConsumerStatefulWidget {
   const MusicShareConnect({super.key, required this.onConnected});
   final VoidCallback onConnected;
@@ -35,6 +39,9 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
   final _address = TextEditingController();
   final _scrollController = ScrollController(keepScrollOffset: false);
   var _discovering = true;
+  var _showNas = false;
+  MusicPeer? _editingNas;
+  int _nasFormRevision = 0;
   var _connecting = false;
   String? _connectingPeerId;
   var _connectingFromScan = false;
@@ -42,6 +49,16 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
   var _waitingApproval = false;
   String? _hostName;
   MusicShareTransport? _transport;
+
+  void _changeConnectionType(bool nas) => setState(() => _showNas = nas);
+
+  void _loadNasForm(MusicPeer? peer) => setState(() {
+    _showNas = true;
+    _editingNas = peer;
+    _nasFormRevision++;
+  });
+
+  void _setNasConnecting(bool busy) => setState(() => _connecting = busy);
 
   @override
   void initState() {
@@ -92,7 +109,8 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
           if (!mounted) return;
           peer.address = address;
         }
-        if (changeAddress ||
+        if (peer.nas != null ||
+            changeAddress ||
             share.selectedSource != peer.id ||
             peer.status != MusicPeerStatus.online) {
           await share.syncPeer(peer, rememberConnection: true);
@@ -241,7 +259,7 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
     final peer = ref
         .read(musicShareProvider)
         .peers
-        .firstWhere((peer) => peer.address == address);
+        .firstWhere((peer) => peer.nas == null && peer.address == address);
     unawaited(
       _connect(
         address,
@@ -344,7 +362,12 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
     super.dispose();
   }
 
-  Widget _deviceRow(String id, String name, VoidCallback onConnect) {
+  Widget _deviceRow(
+    String id,
+    String name,
+    VoidCallback onConnect, {
+    MusicDeviceType deviceType = MusicDeviceType.desktop,
+  }) {
     final i18n = context.smPlayerI18n;
     final colors = PopupDialogColors.resolve(context);
     return Padding(
@@ -352,7 +375,7 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       child: Row(
         children: [
           Icon(
-            FluentIcons.desktop_24_regular,
+            musicDeviceIcon(deviceType: deviceType),
             color: colors.textMuted,
             size: 24,
           ),
@@ -365,9 +388,7 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
           ),
           const SizedBox(width: 12),
           MusicShareConnectButton(
-            label: i18n.t(
-              _connectingPeerId == id ? 'share.connecting' : 'share.connect',
-            ),
+            label: i18n.t('share.connect'),
             loading: _connectingPeerId == id,
             enabled: !_connecting,
             onPressed: onConnect,
@@ -480,7 +501,8 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
       );
     }
     ref.listen(accountRemoteHostsProvider, (previous, next) {
-      if (next.hasError &&
+      if (!_showNas &&
+          next.hasError &&
           !next.isLoading &&
           !identical(previous?.error, next.error)) {
         showAppNotification(
@@ -508,13 +530,12 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
             .toList();
     final accountHostIds = accountHosts.map((host) => host.deviceId).toSet();
     final savedPeers =
-        share.peers
-            .where(
-              (peer) =>
-                  !nearbyAddresses.containsKey(peer.id) &&
-                  !accountHostIds.contains(peer.id),
-            )
-            .toList();
+        share.peers.where((peer) {
+          if (_showNas) return peer.nas != null;
+          return peer.nas == null &&
+              !nearbyAddresses.containsKey(peer.id) &&
+              !accountHostIds.contains(peer.id);
+        }).toList();
     final nearbyPeers =
         share.peers
             .where((peer) => nearbyAddresses.containsKey(peer.id))
@@ -522,88 +543,33 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
     final nearby =
         share.discovered.where((host) => !knownIds.contains(host.id)).toList();
     final devices = _buildScrollable(
-      page: 'devices',
+      page: _showNas ? 'nas' : 'devices',
       children: [
+        _connectionTypeSelector(),
+        const SizedBox(height: 12),
         Text(
-          i18n.t(signedIn ? 'share.accountConnectHint' : 'share.connectHint'),
+          _showNas
+              ? i18n.t('share.nasConnectHint')
+              : i18n.t(
+                signedIn ? 'share.accountConnectHint' : 'share.connectHint',
+              ),
           style: TextStyle(color: colors.textMuted, fontSize: 14),
         ),
-        const SizedBox(height: 20),
-        Text(
-          i18n.t('share.connectComputer'),
-          style: TextStyle(
-            color: colors.textStrong,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 42,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: PopupDialogTextField(
-                  controller: _address,
-                  enabled: !_connecting,
-                  prefixIcon:
-                      mobile
-                          ? IconButton(
-                            tooltip: i18n.t(
-                              _connectingFromScan
-                                  ? 'share.connecting'
-                                  : 'share.scanToConnect',
-                            ),
-                            onPressed: _connecting ? null : _scan,
-                            icon:
-                                _connectingFromScan
-                                    ? const SizedBox.square(
-                                      dimension: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                    : const Icon(
-                                      FluentIcons.scan_camera_24_regular,
-                                    ),
-                          )
-                          : null,
-                  placeholder:
-                      mobile ? null : i18n.t('share.addressPlaceholder'),
-                  onSubmitted: _connecting ? null : _connect,
-                ),
-              ),
-              const SizedBox(width: 10),
-              MusicShareConnectButton(
-                label: i18n.t(
-                  _connecting &&
-                          _connectingPeerId == null &&
-                          !_connectingFromScan
-                      ? 'share.connecting'
-                      : 'share.connect',
-                ),
-                loading:
-                    _connecting &&
-                    _connectingPeerId == null &&
-                    !_connectingFromScan,
-                enabled: !_connecting,
-                onPressed: () => _connect(_address.text),
-              ),
-            ],
-          ),
-        ),
-        if (mobile) ...[
-          const SizedBox(height: 8),
-          Text(
-            i18n.t('share.addressPlaceholder'),
-            style: TextStyle(
-              color: colors.textMuted,
-              fontSize: 13,
-              height: 1.5,
-            ),
-          ),
-        ],
+        const SizedBox(height: 12),
+        if (_showNas)
+          _NasConnectionFields(
+            key: ValueKey(_nasFormRevision),
+            editing: _editingNas,
+            busy: _connecting,
+            onCancel:
+                () => setState(() {
+                  _editingNas = null;
+                  _nasFormRevision++;
+                }),
+            onConnect: _connectNas,
+          )
+        else
+          ..._computerConnectionFields(mobile),
         if (savedPeers.isNotEmpty) ...[
           const SizedBox(height: 20),
           Divider(height: 1, color: colors.border),
@@ -614,115 +580,121 @@ class _MusicShareConnectState extends ConsumerState<MusicShareConnect> {
             onReauthorize: _reauthorize,
             onConnect: _connectKnown,
             connectingPeerId: _connectingPeerId,
+            onEditNas: _editNas,
+            onRemoveNas: _removeNas,
           ),
         ],
-        const SizedBox(height: 20),
-        Divider(height: 1, color: colors.border),
-        const SizedBox(height: 16),
-        Text(
-          i18n.t('share.nearbyDevices'),
-          style: TextStyle(
-            color: colors.textStrong,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        if (nearbyPeers.isNotEmpty)
-          MusicSharePeers(
-            peers: nearbyPeers,
-            showTitle: false,
-            busy: _connecting,
-            onReauthorize: _reauthorize,
-            onConnect:
-                (peer) =>
-                    _connectKnown(peer, address: nearbyAddresses[peer.id]!),
-            connectingPeerId: _connectingPeerId,
-          ),
-        for (final host in nearby)
-          _deviceRow(
-            host.id,
-            host.name,
-            () => _connect(host.address, peerId: host.id),
-          ),
-        if (accountHosts.isNotEmpty) ...[
+        if (!_showNas) ...[
           const SizedBox(height: 20),
           Divider(height: 1, color: colors.border),
           const SizedBox(height: 16),
           Text(
-            i18n.t('share.accountDevices'),
+            i18n.t('share.nearbyDevices'),
             style: TextStyle(
               color: colors.textStrong,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
           ),
-          for (final host in accountHosts)
-            _deviceRow(host.deviceId, host.deviceName, () async {
-              final address =
-                  Uri(
-                    scheme: musicShareRelayScheme,
-                    host: host.deviceId,
-                  ).toString();
-              final peer =
-                  share.peers
-                      .where((item) => item.id == host.deviceId)
-                      .firstOrNull;
-              if (peer != null && peer.status != MusicPeerStatus.unauthorized) {
-                await _connectKnown(peer, address: address);
-              } else {
-                await _connect(
-                  address,
-                  peerId: host.deviceId,
-                  fingerprint: peer?.fingerprint,
-                );
-              }
-            }),
-        ],
-        if (_discovering || remoteHosts.isLoading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: SizedBox.square(
-                dimension: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
+          if (nearbyPeers.isNotEmpty)
+            MusicSharePeers(
+              peers: nearbyPeers,
+              showTitle: false,
+              busy: _connecting,
+              onReauthorize: _reauthorize,
+              onConnect:
+                  (peer) =>
+                      _connectKnown(peer, address: nearbyAddresses[peer.id]!),
+              connectingPeerId: _connectingPeerId,
+            ),
+          for (final host in nearby)
+            _deviceRow(
+              host.id,
+              host.name,
+              () => _connect(host.address, peerId: host.id),
+              deviceType: host.deviceType,
+            ),
+          if (accountHosts.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Divider(height: 1, color: colors.border),
+            const SizedBox(height: 16),
+            Text(
+              i18n.t('share.accountDevices'),
+              style: TextStyle(
+                color: colors.textStrong,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ),
-        if (!_discovering &&
-            !remoteHosts.isLoading &&
-            share.discovered.isEmpty &&
-            accountHosts.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Column(
-              children: [
-                Icon(
-                  FluentIcons.desktop_24_regular,
-                  size: 32,
-                  color: colors.textMuted,
+            for (final host in accountHosts)
+              _deviceRow(host.deviceId, host.deviceName, () async {
+                final address =
+                    Uri(
+                      scheme: musicShareRelayScheme,
+                      host: host.deviceId,
+                    ).toString();
+                final peer =
+                    share.peers
+                        .where((item) => item.id == host.deviceId)
+                        .firstOrNull;
+                if (peer != null &&
+                    peer.status != MusicPeerStatus.unauthorized) {
+                  await _connectKnown(peer, address: address);
+                } else {
+                  await _connect(
+                    address,
+                    peerId: host.deviceId,
+                    fingerprint: peer?.fingerprint,
+                  );
+                }
+              }),
+          ],
+          if (_discovering || remoteHosts.isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  i18n.t(
-                    savedPeers.isEmpty
-                        ? 'share.noDevices'
-                        : 'share.noOtherDevices',
-                  ),
-                  style: TextStyle(
-                    color: colors.textStrong,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  i18n.t('share.noNearbyHint'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: colors.textMuted, fontSize: 13),
-                ),
-              ],
+              ),
             ),
-          ),
+          if (!_discovering &&
+              !remoteHosts.isLoading &&
+              share.discovered.isEmpty &&
+              accountHosts.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                children: [
+                  Icon(
+                    FluentIcons.desktop_24_regular,
+                    size: 32,
+                    color: colors.textMuted,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    i18n.t(
+                      savedPeers.isEmpty
+                          ? 'share.noDevices'
+                          : 'share.noOtherDevices',
+                    ),
+                    style: TextStyle(
+                      color: colors.textStrong,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    i18n.t('share.noNearbyHint'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.textMuted, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ],
     );
     return Column(

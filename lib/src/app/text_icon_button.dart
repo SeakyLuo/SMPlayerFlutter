@@ -51,6 +51,7 @@ class SmPlayerTextIconButton extends StatefulWidget {
     this.trailingIconWidget,
     this.loading = false,
     this.loadingProgress,
+    this.pendingLabel,
     this.active = false,
     this.activeSurface = true,
     this.activeMatchesHover = false,
@@ -88,6 +89,7 @@ class SmPlayerTextIconButton extends StatefulWidget {
   final Widget? trailingIconWidget;
   final bool loading;
   final double? loadingProgress;
+  final String? pendingLabel;
   final bool active;
   final bool activeSurface;
   final bool activeMatchesHover;
@@ -198,6 +200,25 @@ class _SmPlayerTextIconButtonInteractionState
             colors.controlBorder.a > 0);
     final iconOnlyWidth =
         config.minWidth > config.height ? config.minWidth : config.height;
+    final leading = switch (config.iconWidget) {
+      final custom? => IconTheme(
+        data: IconThemeData(size: config.iconSize, color: foreground),
+        child: custom,
+      ),
+      null => switch (config.icon) {
+        null => null,
+        final icon when isMultiSelectIcon(icon) => UniformMultiSelectIcon(
+          size: config.iconSize,
+          color: foreground,
+        ),
+        FluentIcons.play_20_regular => SmPlayerPlayIcon(
+          size: config.iconSize,
+          color: foreground,
+        ),
+        final icon => Icon(icon, size: config.iconSize, color: foreground),
+      },
+    };
+    final label = config.child ?? Text(config.label);
     final control = DecoratedBox(
       decoration: BoxDecoration(
         color: surfaceColor,
@@ -223,32 +244,16 @@ class _SmPlayerTextIconButtonInteractionState
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (loading)
-                SizedBox.square(
-                  dimension: config.iconSize,
-                  child: CircularProgressIndicator(
-                    value: config.loadingProgress,
-                    strokeWidth: 2,
-                    color: foreground,
-                  ),
-                )
-              else if (config.iconWidget case final iconWidget?)
-                IconTheme(
-                  data: IconThemeData(size: config.iconSize, color: foreground),
-                  child: iconWidget,
-                )
-              else if (config.icon case final icon?)
-                isMultiSelectIcon(icon)
-                    ? UniformMultiSelectIcon(
-                      size: config.iconSize,
-                      color: foreground,
+              if (leading != null)
+                loading
+                    ? buttonProgressIcon(
+                      leading,
+                      foreground,
+                      progress: config.loadingProgress,
                     )
-                    : icon == FluentIcons.play_20_regular
-                    ? SmPlayerPlayIcon(size: config.iconSize, color: foreground)
-                    : Icon(icon, size: config.iconSize, color: foreground),
+                    : leading,
               if (config.showLabel) ...[
-                if (loading || config.icon != null || config.iconWidget != null)
-                  SizedBox(width: config.iconGap),
+                if (leading != null) SizedBox(width: config.iconGap),
                 Flexible(
                   child: DefaultTextStyle.merge(
                     overflow: TextOverflow.ellipsis,
@@ -261,7 +266,18 @@ class _SmPlayerTextIconButtonInteractionState
                       height: 1,
                       decoration: TextDecoration.none,
                     ),
-                    child: config.child ?? Text(config.label),
+                    child:
+                        loading && leading == null
+                            ? buttonProgressLabel(
+                              label,
+                              foreground,
+                              progress: config.loadingProgress,
+                              pendingLabel:
+                                  config.pendingLabel == null
+                                      ? null
+                                      : Text(config.pendingLabel!),
+                            )
+                            : label,
                   ),
                 ),
                 if (config.trailingIconWidget != null ||

@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/platform/android_playback_service.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -45,6 +46,7 @@ void main(List<String> args) {
     crashReporter.register();
     if (Platform.isAndroid) {
       WidgetsBinding.instance.deferFirstFrame();
+      await androidPlayback.initialize();
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
     await SystemLog.initialize();

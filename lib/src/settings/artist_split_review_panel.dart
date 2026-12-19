@@ -1,3 +1,4 @@
+import 'package:smplayer_flutter/src/app/button_action_progress.dart';
 import 'package:smplayer_flutter/src/app/touch_actions.dart';
 import 'dart:async';
 
@@ -212,12 +213,9 @@ class _ArtistSplitReviewPanelState extends State<ArtistSplitReviewPanel> {
                       if (pendingSplits.isNotEmpty) ...[
                         const SizedBox(width: 10),
                         _ArtistSplitFooterButton(
-                          label:
-                              applying
-                                  ? i18n.t('local.applyingArtistSplits')
-                                  : i18n.t('local.applySelectedArtistSplits', {
-                                    'count': selectedSplits.length,
-                                  }),
+                          label: i18n.t('local.applySelectedArtistSplits', {
+                            'count': selectedSplits.length,
+                          }),
                           primary: true,
                           loading: applying,
                           onPressed:
@@ -378,23 +376,16 @@ class _ArtistSplitFooterButton extends StatelessWidget {
         }),
       ),
       onPressed: onPressed,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (loading) ...[
-            SizedBox.square(
-              dimension: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-                backgroundColor: Colors.white.withValues(alpha: 0.42),
-              ),
-            ),
-            const SizedBox(width: 7),
-          ],
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-        ],
-      ),
+      child:
+          loading
+              ? buttonProgressLabel(
+                Text(label),
+                foreground,
+                pendingLabel: Text(
+                  context.smPlayerI18n.t('local.applyingArtistSplits'),
+                ),
+              )
+              : Text(label),
     );
   }
 }

@@ -530,6 +530,11 @@ class CommandBarButton extends StatefulWidget {
   final FutureOr<void> Function(BuildContext context)? onPressedWithContext;
   final String? tooltip;
 
+  double _iconSize(_CommandBarStyleData style) => switch (iconWidget) {
+    ShuffleIcon(:final size) => size,
+    _ => style.iconSize,
+  };
+
   @override
   State<CommandBarButton> createState() => _CommandBarButtonState();
 }
@@ -573,7 +578,7 @@ class _CommandBarButtonState extends State<CommandBarButton> {
         maxWidth: widget.maxWidth ?? style.maxWidth,
         height: style.minHeight,
         horizontalPadding: widget.horizontalPadding ?? style.horizontalPadding,
-        iconSize: style.iconSize,
+        iconSize: widget._iconSize(style),
         iconGap: style.iconGap,
         opacityWhenDisabled: style.disabledOpacity,
         borderRadius: style.borderRadius,
@@ -765,7 +770,7 @@ double _estimateCommandBarItemWidth(BuildContext context, Widget child) {
     textDirection: Directionality.of(context),
   )..layout();
   final labelWidth = labelPainter.width;
-  return (style.iconSize +
+  return (child._iconSize(style) +
           style.iconGap +
           labelWidth +
           style.horizontalPadding * 2 +

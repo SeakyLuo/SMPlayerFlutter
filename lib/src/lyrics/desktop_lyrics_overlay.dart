@@ -1,4 +1,6 @@
-import '../platform/desktop_feature_service.dart' show desktopLyricsText;
+import 'desktop_lyrics_line_stack.dart';
+import '../platform/desktop_feature_service.dart'
+    show desktopLyricsText, desktopLyricsLineIndex;
 import '../app/button_action_progress.dart';
 import 'dart:async';
 import 'dart:io';
@@ -181,23 +183,55 @@ class _DesktopLyricsOverlayState extends State<DesktopLyricsOverlay> {
                         ],
                       ),
                     ),
-                  for (final text in [
-                    lyricText,
-                    if (settings.desktopLyricsDoubleLine)
-                      desktopLyricsText(
+                  if (settings.desktopLyricsDoubleLine)
+                    DesktopLyricsLineStack(
+                      current: lyricText,
+                      next: desktopLyricsText(
                         lyrics: _lyrics,
                         progressSeconds:
                             widget.progressSeconds +
                             widget.song.lyricsOffsetMs / 1000,
                         progressRatio:
                             widget.song.duration > 0
-                                ? widget.progressSeconds / widget.song.duration
+                                ? (widget.progressSeconds +
+                                        widget.song.lyricsOffsetMs / 1000) /
+                                    widget.song.duration
                                 : 0,
                         nextLine: true,
                       ),
-                  ])
+                      songKey: widget.song.path,
+                      index: desktopLyricsLineIndex(
+                        lyrics: _lyrics,
+                        progressSeconds:
+                            widget.progressSeconds +
+                            widget.song.lyricsOffsetMs / 1000,
+                        progressRatio:
+                            widget.song.duration > 0
+                                ? (widget.progressSeconds +
+                                        widget.song.lyricsOffsetMs / 1000) /
+                                    widget.song.duration
+                                : 0,
+                      ),
+                      progress: widget.progressSeconds,
+                      playing: widget.isPlaying,
+                      fontSize: settings.desktopLyricsFontSize.toDouble(),
+                      lineBuilder:
+                          (text, scale) => _ScrollingStrokeText(
+                            text: text,
+                            isPlaying: widget.isPlaying,
+                            textColor: textColor,
+                            strokeColor: strokeColor,
+                            fontFamily:
+                                settings.desktopLyricsFontFamily == 'system'
+                                    ? null
+                                    : settings.desktopLyricsFontFamily,
+                            fontSize: settings.desktopLyricsFontSize * scale,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    )
+                  else
                     _ScrollingStrokeText(
-                      text: text,
+                      text: lyricText,
                       isPlaying: widget.isPlaying,
                       textColor: textColor,
                       strokeColor: strokeColor,
@@ -519,7 +553,7 @@ class _DesktopLyricsTextButtonState extends State<_DesktopLyricsTextButton>
               actionPending ? null : () => runButtonAction(widget.onPressed),
           child:
               actionPending
-                  ? const _DesktopLyricsButtonSpinner()
+                  ? buttonProgressLabel(Text(widget.label), Colors.white)
                   : Text(widget.label),
         ),
       ),

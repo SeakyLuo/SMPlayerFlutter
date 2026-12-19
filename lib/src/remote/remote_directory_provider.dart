@@ -35,6 +35,9 @@ final remoteDirectoryProvider = FutureProvider.autoDispose
       final share = ref.read(musicShareProvider);
       await share.ready;
       final peer = share.peers.firstWhere((peer) => peer.id == device);
+      if (peer.nas != null) {
+        return RemoteDirectoryIndex(await share.storageDirectoryIndex(device));
+      }
       final transport = MusicShareTransport(
         peer.address,
         fingerprint: peer.fingerprint,

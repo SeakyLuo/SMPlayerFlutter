@@ -196,10 +196,10 @@ class _SettingsAccountState extends ConsumerState<_SettingsAccount> {
       },
       width: 420,
       fitContent: true,
+      fullscreenOnNarrow: false,
       borderRadius: 16,
       horizontalInset: 16,
       verticalInset: 16,
-      fullScreenOnNarrow: false,
       child: ListView.separated(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),

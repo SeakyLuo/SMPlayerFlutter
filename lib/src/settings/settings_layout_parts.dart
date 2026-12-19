@@ -579,7 +579,7 @@ class _SettingsProgressOverlay extends StatelessWidget {
       navChildren: [Expanded(child: PopupDialogTitle(label))],
       width: 480,
       fitContent: true,
-      fullScreenOnNarrow: false,
+      fullscreenOnNarrow: false,
       canClose: false,
       onClose: () {},
       child: const Padding(
@@ -620,10 +620,9 @@ class _ConfirmSettingsDialog extends StatelessWidget {
       content: content,
       confirmText: confirmText,
       pendingText:
-          progress == null
+          progress == null || progress == 0
               ? i18n.t('settings.smartMultiArtistFixPending')
-              : '${i18n.t('settings.smartMultiArtistFixPending')} '
-                  '${(progress! * 100).round()}%',
+              : '${(progress! * 100).round()}%',
       destructive: false,
       submitting: busy,
       submittingProgress: progress == 0 ? null : progress,

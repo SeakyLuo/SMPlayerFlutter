@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:math' show min;
 
 import '../remote/music_source_providers.dart';
 import '../remote/music_share_access.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smplayer_flutter/src/app/main_navigation_view.dart';
@@ -82,30 +84,30 @@ class ShellNavigationHost extends ConsumerWidget {
       top: layout.navigationSurfaceTop,
       bottom: layout.playerHeight,
       width: layout.sidebarSurfaceWidth,
-      child: ShellNavigationGlassSurface(
-        key: SmPlayerShellKeys.sidebar,
-        surface:
-            layout.isNavigationOverlaySurface
-                ? colors.navigationOverlaySurface
-                : colors.navigationSurface,
-        shadowColor:
-            layout.isNavigationOverlaySurface
-                ? layout.navigationMode == SmPlayerNavigationMode.minimal
-                    ? colors.navigationMinimalShadow
-                    : colors.navigationOverlayShadow
-                : Colors.transparent,
-        shadowBlur:
-            layout.navigationMode == SmPlayerNavigationMode.minimal ? 42 : 48,
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: EdgeInsets.only(top: layout.navigationContentTopInset),
-            child: _buildContent(),
-          ),
-        ),
-      ),
+      child: _buildSurface(overlay: layout.isNavigationOverlaySurface),
     );
   }
+
+  Widget _buildSurface({required bool overlay}) => ShellNavigationGlassSurface(
+    key: SmPlayerShellKeys.sidebar,
+    surface:
+        overlay ? colors.navigationOverlaySurface : colors.navigationSurface,
+    shadowColor:
+        overlay
+            ? layout.navigationMode == SmPlayerNavigationMode.minimal
+                ? colors.navigationMinimalShadow
+                : colors.navigationOverlayShadow
+            : Colors.transparent,
+    shadowBlur:
+        layout.navigationMode == SmPlayerNavigationMode.minimal ? 42 : 48,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.only(top: layout.navigationContentTopInset),
+        child: _buildContent(),
+      ),
+    ),
+  );
 
   Widget _buildContent() => _ShellNavigationContent(
     layout: layout,
@@ -214,7 +216,10 @@ class _ShellNavigationContent extends ConsumerWidget {
         ref.read(libraryPlaylistSidebarVisibleProvider.notifier).state =
             visible;
       },
-      isPaneOpen: layout.isNavigationPaneVisible,
+      isPaneOpen:
+          layout.isNavigationPaneVisible ||
+          (!layout.hasDuoRail &&
+              layout.navigationMode == SmPlayerNavigationMode.minimal),
       showTitlebar:
           !Platform.isAndroid &&
           !Platform.isIOS &&
@@ -274,7 +279,10 @@ class ShellNavigationDismissLayer extends StatelessWidget {
       bottom: 0,
       child: GestureDetector(
         key: SmPlayerShellKeys.navigationDismissLayer,
-        behavior: HitTestBehavior.translucent,
+        behavior:
+            Platform.isAndroid || Platform.isIOS
+                ? HitTestBehavior.opaque
+                : HitTestBehavior.translucent,
         onTap: onDismiss,
         child: const SizedBox.expand(),
       ),
@@ -307,6 +315,159 @@ class ShellNavigationPlayerBackdrop extends StatelessWidget {
         shadowColor: Colors.transparent,
         shadowBlur: 0,
         child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+class MobileShellNavigation extends StatefulWidget {
+  const MobileShellNavigation({
+    super.key,
+    required this.workspace,
+    required this.navigation,
+    required this.dismissLayer,
+    required this.searchHistoryOpen,
+    required this.immersive,
+  });
+
+  final Widget workspace;
+  final ShellNavigationHost navigation;
+  final ShellNavigationDismissLayer dismissLayer;
+  final bool searchHistoryOpen;
+  final bool immersive;
+
+  @override
+  State<MobileShellNavigation> createState() => _MobileShellNavigationState();
+}
+
+class _MobileShellNavigationState extends State<MobileShellNavigation>
+    with SingleTickerProviderStateMixin {
+  ShellLayoutState get _layout => widget.navigation.layout;
+  bool get _open => _layout.isNavigationPaneVisible;
+  bool get _minimal => _layout.navigationMode == SmPlayerNavigationMode.minimal;
+  bool get _enabled => !widget.immersive && !_layout.hasDuoRail;
+  double get _width =>
+      min(SmPlayerShellMetrics.sidebarWidth, MediaQuery.sizeOf(context).width);
+
+  late final AnimationController _slide;
+  double _distance = 0;
+  double _startPosition = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _slide = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      value: _open ? 1 : 0,
+    );
+  }
+
+  @override
+  void didUpdateWidget(MobileShellNavigation oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final previous = oldWidget.navigation.layout;
+    if (previous.navigationMode != _layout.navigationMode ||
+        previous.hasDuoRail != _layout.hasDuoRail ||
+        widget.immersive != oldWidget.immersive) {
+      _distance = 0;
+      _slide.value = _open ? 1 : 0;
+    } else if (previous.isNavigationPaneVisible != _open ||
+        oldWidget.searchHistoryOpen != widget.searchHistoryOpen) {
+      _settle();
+    }
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  void _settle() {
+    _distance = 0;
+    if (_minimal) {
+      _slide.animateTo(_open ? 1 : 0, curve: Curves.easeOutCubic);
+    }
+  }
+
+  void _start(DragStartDetails details) {
+    _distance = 0;
+    _startPosition = _slide.value;
+  }
+
+  void _drag(DragUpdateDetails details) {
+    _distance += details.delta.dx;
+    if (_minimal && !widget.searchHistoryOpen) {
+      _slide.value = (_startPosition + _distance / _width).clamp(0.0, 1.0);
+    }
+  }
+
+  void _end(DragEndDetails details) {
+    final direction = _open ? -1 : 1;
+    final velocity = details.velocity.pixelsPerSecond.dx * direction;
+    final travel = _distance * direction;
+    final change = velocity.abs() >= 450 ? velocity > 0 : travel >= 72;
+    if (!change || travel <= 0) {
+      _settle();
+      return;
+    }
+    if (widget.searchHistoryOpen || _layout.isNavigationOverlaySurface) {
+      widget.dismissLayer.onDismiss();
+    } else {
+      widget.navigation.onPaneToggle();
+    }
+  }
+
+  Widget _swipeArea(Widget child) => GestureDetector(
+    supportedDevices: const {PointerDeviceKind.touch},
+    excludeFromSemantics: true,
+    behavior: HitTestBehavior.translucent,
+    dragStartBehavior: DragStartBehavior.down,
+    onHorizontalDragStart: _enabled ? _start : null,
+    onHorizontalDragUpdate: _enabled ? _drag : null,
+    onHorizontalDragEnd: _enabled ? _end : null,
+    child: child,
+  );
+
+  Widget _drawer() => Positioned(
+    left: 0,
+    top: _layout.navigationSurfaceTop,
+    bottom: _layout.playerHeight,
+    width: _width,
+    child: AnimatedBuilder(
+      animation: _slide,
+      child: widget.navigation._buildSurface(overlay: true),
+      builder: (context, child) {
+        if (_slide.value == 0) return const SizedBox.shrink();
+        return FractionalTranslation(
+          translation: Offset(_slide.value - 1, 0),
+          child: IgnorePointer(ignoring: !_open, child: child),
+        );
+      },
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return _swipeArea(
+      Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.workspace,
+          // Let horizontal controls win everywhere except this narrow strip.
+          // Its translucent hit test still passes taps and vertical scrolls.
+          if (_enabled && _minimal && !_open)
+            Positioned(
+              left: MediaQuery.systemGestureInsetsOf(context).left,
+              width: 28,
+              top: _layout.workspaceTop,
+              bottom: _layout.playerHeight,
+              child: _swipeArea(const SizedBox.expand()),
+            ),
+          widget.dismissLayer,
+          if (!_layout.hasDuoRail) _minimal ? _drawer() : widget.navigation,
+        ],
       ),
     );
   }

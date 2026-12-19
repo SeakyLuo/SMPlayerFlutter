@@ -516,6 +516,25 @@ class _MainNavigationViewState extends State<MainNavigationView> {
                               const SizedBox(height: 8),
                           ],
                           if (!useMacOSTitlebarActions) ...[
+                            if (mobileControls(context) &&
+                                widget.canGoBack &&
+                                SmPlayerShellMetrics.navigationModeForWidth(
+                                      MediaQuery.sizeOf(context).width,
+                                    ) !=
+                                    SmPlayerNavigationMode.minimal)
+                              Semantics(
+                                button: true,
+                                label: widget.i18n.t('sidebar.back'),
+                                child: _NavigationIconButton(
+                                  key: const ValueKey(
+                                    'MainNavigationView.BackButton',
+                                  ),
+                                  icon: FluentIcons.arrow_left_24_regular,
+                                  tooltip: widget.i18n.t('sidebar.back'),
+                                  collapsedContext: contentCollapsed,
+                                  onPressed: widget.onGoBack!,
+                                ),
+                              ),
                             _NavigationIconButton(
                               key: const ValueKey(
                                 'MainNavigationView.TogglePaneButton',

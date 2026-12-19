@@ -29,6 +29,14 @@ List<ReleaseNoteEntry> getReleaseNotes(SmPlayerI18n i18n) {
 }
 
 const _releaseNoteDefinitions = [
+  _ReleaseNoteDefinition('4.4.0', [
+    'doubleLineDesktopLyrics',
+    'graphicEqualizer',
+    'autoLibraryUpdate',
+    'nasConnection',
+    'remotePlaybackSignIn',
+    'remoteAudioCache',
+  ]),
   _ReleaseNoteDefinition('4.3.0', [
     'limitedTimeRemotePlayback',
     'refinedAppearance',

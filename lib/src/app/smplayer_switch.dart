@@ -8,11 +8,13 @@ class SmPlayerSwitch extends StatefulWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.loading = false,
     this.trackKey = const ValueKey('smplayer-switch-track'),
     this.thumbKey = const ValueKey('smplayer-switch-thumb'),
   });
 
   final bool value;
+  final bool loading;
   final ValueChanged<bool> onChanged;
   final Key trackKey;
   final Key thumbKey;
@@ -76,7 +78,20 @@ class _SmPlayerSwitchState extends State<SmPlayerSwitch> {
             curve: Curves.easeOutCubic,
             alignment:
                 widget.value ? Alignment.centerRight : Alignment.centerLeft,
-            child: _SmPlayerSwitchThumb(key: widget.thumbKey, glass: _dragging),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                _SmPlayerSwitchThumb(key: widget.thumbKey, glass: _dragging),
+                if (widget.loading)
+                  const SizedBox.square(
+                    dimension: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xff0a84ff),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

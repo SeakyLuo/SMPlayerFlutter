@@ -129,6 +129,9 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                       builder: (targetContext) {
                                         _playlistCardContexts[playlist.id] =
                                             targetContext;
+                                        final mobile = mobileControls(
+                                          targetContext,
+                                        );
                                         return DragTarget<int>(
                                           onWillAcceptWithDetails: (details) {
                                             return details.data != playlist.id;
@@ -136,7 +139,10 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                           onMove: (details) {
                                             _previewPlaylistMoveToPoint(
                                               customPlaylistIds,
-                                              details.offset,
+                                              mobile
+                                                  ? details.offset +
+                                                      _playlistDragAnchorOffset
+                                                  : details.offset,
                                             );
                                           },
                                           onAcceptWithDetails: (_) {
@@ -151,7 +157,12 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                               );
                                             }
 
+                                            final editable = canEditPlaylist(
+                                              playlist,
+                                            );
                                             final card = GridViewHolder(
+                                              longPressMenuEnabled:
+                                                  !mobile || !editable,
                                               fillWidth: true,
                                               playlist: playlist,
                                               songs: playlistSongs,
@@ -184,8 +195,9 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                                 );
                                               },
                                               onPlay: () {
-                                                if (playlist.songIds.isEmpty)
+                                                if (playlist.songIds.isEmpty) {
                                                   return;
+                                                }
                                                 unawaited(
                                                   recordRecentPlaylistPlayback(
                                                     ref,
@@ -209,14 +221,16 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                                 );
                                               },
                                             );
-                                            final mobile = mobileControls(
-                                              context,
-                                            );
-                                            final drag = Draggable<int>(
+                                            if (mobile && !editable) {
+                                              return card;
+                                            }
+                                            return HoldMenuDraggable<int>(
+                                              onMenu:
+                                                  mobile
+                                                      ? card.onContextMenu
+                                                      : null,
                                               maxSimultaneousDrags:
-                                                  canEditPlaylist(playlist)
-                                                      ? 1
-                                                      : 0,
+                                                  editable ? 1 : 0,
                                               data: playlist.id,
                                               dragAnchorStrategy: (
                                                 draggable,
@@ -302,38 +316,14 @@ extension _PlaylistsPageGrid on _PlaylistsPageState {
                                                 }
                                                 _previewPlaylistMoveToPoint(
                                                   customPlaylistIds,
-                                                  details.offset,
+                                                  mobile
+                                                      ? details.offset +
+                                                          _playlistDragAnchorOffset
+                                                      : details.offset,
                                                 );
                                                 _commitPlaylistPreview();
                                               },
-                                              child:
-                                                  mobile
-                                                      ? const TouchReorderHandle()
-                                                      : card,
-                                            );
-                                            if (!mobile) return drag;
-                                            if (!canEditPlaylist(playlist)) {
-                                              return card;
-                                            }
-                                            return Stack(
-                                              fit: StackFit.expand,
-                                              children: [
-                                                card,
-                                                Positioned(
-                                                  top: 0,
-                                                  left: 0,
-                                                  child: Material(
-                                                    color: Colors.black54,
-                                                    shape: const CircleBorder(),
-                                                    child: IconTheme(
-                                                      data: const IconThemeData(
-                                                        color: Colors.white,
-                                                      ),
-                                                      child: drag,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
+                                              child: card,
                                             );
                                           },
                                         );

@@ -204,7 +204,6 @@ extension MusicShareConnections on MusicShareController {
       }
       return;
     }
-    final epoch = _peerDataEpochs[peer.id];
     final operation = _syncPeer(
       peer,
       heartbeat: heartbeat,
@@ -215,10 +214,6 @@ extension MusicShareConnections on MusicShareController {
       await operation;
     } finally {
       if (identical(_peerSyncs[peer.id], operation)) _peerSyncs.remove(peer.id);
-      if (_peerDataEpochs[peer.id] != epoch &&
-          _pendingCatalogPeers.contains(peer.id)) {
-        peer.catalogRevision = null;
-      }
       if (!_disposed &&
           peers.contains(peer) &&
           !_playlistClient.hasLoaded(peer.id)) {
@@ -232,6 +227,10 @@ extension MusicShareConnections on MusicShareController {
     required bool heartbeat,
     required bool rememberConnection,
   }) async {
+    if (peer.nas != null) {
+      await _syncNas(peer, heartbeat: heartbeat, remember: rememberConnection);
+      return;
+    }
     final transport = MusicShareTransport(
       peer.address,
       fingerprint: peer.fingerprint,
@@ -254,7 +253,10 @@ extension MusicShareConnections on MusicShareController {
         _notify();
       }
       final revision = status['revision'] as String;
-      if (peer.catalogRevision != revision) _invalidatePeerData(peer);
+      if (peer.catalogRevision != revision) {
+        _invalidatePeerData(peer);
+        peer.catalogRevision = revision;
+      }
       final recovering = _requestRecoveryPeers.contains(peer.id);
       if (_disposed || !peers.contains(peer)) return;
       reachable = true;
@@ -273,13 +275,18 @@ extension MusicShareConnections on MusicShareController {
         _remoteDataChanges.add(peer.id);
       }
       final updatedName = status['name'] as String;
-      if (updatedName != peer.name) {
+      final deviceType = MusicDeviceType.fromJson(status);
+      if (updatedName != peer.name || peer.deviceType != deviceType) {
+        peer.deviceType = deviceType;
         peer.name = updatedName;
         await save();
         _notify();
       }
       peer.status = MusicPeerStatus.online;
-      if (recovering || failedHeartbeats > 0) onCatalogChanged(peer.id);
+      if (recovering || failedHeartbeats > 0) {
+        _songRequests[peer.id]?.invalidate();
+        onCatalogChanged(peer.id);
+      }
       if (notifiedStatus != peer.status) {
         notifiedStatus = peer.status;
         SystemLog.info(
@@ -288,10 +295,8 @@ extension MusicShareConnections on MusicShareController {
         );
         _notify();
       }
-      final subscribing = !_events.containsKey(peer.id);
       try {
         await _connectEvents(peer);
-        if (subscribing) peer.catalogRevision = null;
       } catch (error, stack) {
         SystemLog.error(
           'Remote notification channel connection failed: device=${peer.name}',
@@ -309,6 +314,9 @@ extension MusicShareConnections on MusicShareController {
       if (previous != MusicPeerStatus.online ||
           recovered ||
           rememberConnection) {
+        SystemLog.playback(
+          'connected peer=${identityHashCode(peer)} recovered=$recovered ms=${elapsed.elapsedMilliseconds}',
+        );
         SystemLog.info(
           'Remote connection check completed: device=${peer.name}; '
           'address=${peer.address}; elapsedMs=${elapsed.elapsedMilliseconds}; '
@@ -322,6 +330,7 @@ extension MusicShareConnections on MusicShareController {
         _requestRecoveryPeers.remove(peer.id);
         _heartbeatSilence.remove(peer.id);
         _heartbeatFailures.remove(peer.id);
+        peer.audioSession = Object();
         peer.status = MusicPeerStatus.unauthorized;
         _disconnectEvents(peer.id);
       } else if (!reachable && heartbeat) {
@@ -363,6 +372,10 @@ extension MusicShareConnections on MusicShareController {
         '$stage:${peer.status.name}:$failures:${error.runtimeType}:$error';
     if (_connectionFailures[peer.id] == signature) return;
     _connectionFailures[peer.id] = signature;
+    SystemLog.playback(
+      'connection failed peer=${identityHashCode(peer)} stage=$stage status=${peer.status.name} failures=$failures ms=${elapsed.elapsedMilliseconds}',
+      error: error,
+    );
     SystemLog.error(
       'Remote connection check failed: device=${peer.name}; address=${peer.address}; '
       'stage=$stage; from=${previous.name}; to=${peer.status.name}; '

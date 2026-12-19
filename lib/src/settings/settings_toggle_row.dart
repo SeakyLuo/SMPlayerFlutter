@@ -60,22 +60,13 @@ class ToggleSettingRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 16),
-            if (loading) ...[
-              SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: colors.accent,
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
             IgnorePointer(
               ignoring: !enabled || loading,
               child: Opacity(
                 opacity: enabled ? 1 : 0.55,
                 child: SmPlayerSwitch(
                   value: checked,
+                  loading: loading,
                   onChanged: onChange,
                   trackKey: const ValueKey('settings-toggle-track'),
                   thumbKey: const ValueKey('settings-toggle-thumb'),

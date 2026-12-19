@@ -249,10 +249,8 @@ class _BatchSongPropertiesDialogState
       footer: PopupDialogActions(
         children: [
           PopupDialogActionButton(
-            label:
-                _saving
-                    ? i18n.t('song.batchEditing')
-                    : i18n.t('song.batchEditConfirm'),
+            label: i18n.t('song.batchEditConfirm'),
+            pendingLabel: i18n.t('song.batchEditing'),
             primary: true,
             loading: _saving,
             onPressed: _canSubmit ? _submit : null,

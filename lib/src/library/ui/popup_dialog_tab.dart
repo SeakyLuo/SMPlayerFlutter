@@ -4,6 +4,7 @@ class PopupDialogTab extends StatelessWidget {
   const PopupDialogTab({
     super.key,
     required this.label,
+    required this.mobileLabel,
     required this.selected,
     required this.onPressed,
     this.icon,
@@ -13,6 +14,7 @@ class PopupDialogTab extends StatelessWidget {
   });
 
   final String label;
+  final String mobileLabel;
   final IconData? icon;
   final Widget? iconWidget;
   final bool selected;
@@ -25,13 +27,31 @@ class PopupDialogTab extends StatelessWidget {
     final colors = PopupDialogColors.resolve(context);
     final mobile =
         MediaQuery.sizeOf(context).width <= popupDialogMobileBreakpoint;
+    final text = Text(
+      mobile ? mobileLabel : label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        fontVariations: [FontVariation.weight(650)],
+      ),
+    );
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        iconWidget ?? Icon(icon, size: 18),
+        SizedBox(width: mobile ? 4 : 8),
+        mobile ? text : Flexible(child: text),
+      ],
+    );
     final button = TextButton(
       style: TextButton.styleFrom(
         fixedSize: mobile ? null : const Size(138, 40),
         minimumSize: mobile ? const Size(0, 40) : const Size(138, 40),
         maximumSize:
             mobile ? const Size(double.infinity, 40) : const Size(138, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: EdgeInsets.symmetric(horizontal: mobile ? 6 : 14),
         foregroundColor: selected ? colors.activeButtonText : colors.text,
         backgroundColor:
             selected ? colors.activeButtonSurface : colors.buttonSurface,
@@ -46,24 +66,8 @@ class PopupDialogTab extends StatelessWidget {
         ),
       ),
       onPressed: onPressed,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          iconWidget ?? Icon(icon, size: 18),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                fontVariations: [FontVariation.weight(650)],
-              ),
-            ),
-          ),
-        ],
-      ),
+      child:
+          mobile ? FittedBox(fit: BoxFit.scaleDown, child: content) : content,
     );
     if (!mobile) {
       if (first) {

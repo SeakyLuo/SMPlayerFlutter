@@ -430,6 +430,8 @@ class DesktopLyricsDisplayState {
     required this.fontFamily,
     required this.textColor,
     required this.strokeColor,
+    this.lyricIndex = -1,
+    this.songKey = '',
     this.doubleLine = false,
     this.nextLyricText = '',
     required this.lyricText,
@@ -465,6 +467,10 @@ class DesktopLyricsDisplayState {
             : '${currentSong.title} - $artist';
     final offsetMs = currentSong?.lyricsOffsetMs ?? 0;
     final adjustedProgressSeconds = max(0.0, progressSeconds + offsetMs / 1000);
+    final lyricDuration =
+        durationSeconds > 0
+            ? durationSeconds
+            : (currentSong?.duration.toDouble() ?? 0);
     return DesktopLyricsDisplayState(
       visible: settings.desktopLyricsEnabled && currentSong != null,
       loading: lyricsLoading,
@@ -476,6 +482,13 @@ class DesktopLyricsDisplayState {
       fontFamily: settings.desktopLyricsFontFamily,
       textColor: settings.desktopLyricsColor,
       strokeColor: settings.desktopLyricsStrokeColor,
+      songKey: currentSong?.path ?? '',
+      lyricIndex: desktopLyricsLineIndex(
+        lyrics: lyrics,
+        progressSeconds: adjustedProgressSeconds,
+        progressRatio:
+            lyricDuration > 0 ? adjustedProgressSeconds / lyricDuration : 0,
+      ),
       doubleLine: settings.desktopLyricsDoubleLine,
       nextLyricText:
           settings.desktopLyricsDoubleLine
@@ -513,6 +526,8 @@ class DesktopLyricsDisplayState {
   final String fontFamily;
   final String textColor;
   final String strokeColor;
+  final int lyricIndex;
+  final String songKey;
   final bool doubleLine;
   final String nextLyricText;
   final String lyricText;
@@ -536,6 +551,8 @@ class DesktopLyricsDisplayState {
       fontFamily,
       textColor,
       strokeColor,
+      lyricIndex,
+      songKey,
       doubleLine,
       nextLyricText,
       lyricText,
@@ -560,6 +577,8 @@ class DesktopLyricsDisplayState {
       'fontFamily': fontFamily,
       'textColor': textColor,
       'strokeColor': strokeColor,
+      'lyricIndex': lyricIndex,
+      'songKey': songKey,
       'doubleLine': doubleLine,
       'nextLyricText': nextLyricText,
       'lyricText': lyricText,
@@ -672,6 +691,24 @@ String desktopLyricsText({
   if (lyrics == null || lyrics.lines.isEmpty) return '';
   final timed = lyrics.lines.where((line) => line.timestampMs != null).toList();
   final lines = timed.isEmpty ? lyrics.lines : timed;
+  var index = desktopLyricsLineIndex(
+    lyrics: lyrics,
+    progressSeconds: progressSeconds,
+    progressRatio: progressRatio,
+  );
+  if (nextLine) index++;
+  if (index < 0 || index >= lines.length) return '';
+  return _singleDisplayLyricLine(lines[index].text);
+}
+
+int desktopLyricsLineIndex({
+  required LyricsSnapshot? lyrics,
+  required double progressSeconds,
+  required double progressRatio,
+}) {
+  if (lyrics == null || lyrics.lines.isEmpty) return -1;
+  final timed = lyrics.lines.where((line) => line.timestampMs != null).toList();
+  final lines = timed.isEmpty ? lyrics.lines : timed;
   var index =
       timed.isEmpty
           ? min(
@@ -686,9 +723,7 @@ String desktopLyricsText({
       index = i;
     }
   }
-  if (nextLine) index++;
-  if (index < 0 || index >= lines.length) return '';
-  return _singleDisplayLyricLine(lines[index].text);
+  return index;
 }
 
 String _singleDisplayLyricLine(String text) {

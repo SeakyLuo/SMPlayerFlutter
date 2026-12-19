@@ -34,7 +34,11 @@ class MusicShareArtworkCache {
 
   File? cached(String path) => _files[_key(Uri.parse(path))];
 
-  Future<File?> load(String path, MusicPeer peer) {
+  Future<File?> load(
+    String path,
+    MusicPeer peer, {
+    Future<HttpClientResponse> Function()? open,
+  }) {
     final uri = Uri.parse(path);
     final key = _key(uri);
     final generation = _generations[peer.id] ?? 0;
@@ -43,7 +47,16 @@ class MusicShareArtworkCache {
     if (cachedFile != null) return Future.value(cachedFile);
     return _loads.putIfAbsent(key, () async {
       try {
-        final file = await _download(uri, key, _transport(peer), isCurrent);
+        final transport = open == null ? _transport(peer) : null;
+        final file = await _download(
+          uri,
+          key,
+          open ??
+              () =>
+                  transport!.open('/songs/${uri.pathSegments.single}/artwork'),
+          transport,
+          isCurrent,
+        );
         if (!isCurrent()) return null;
         if (file != null) _files[key] = file;
         return file;
@@ -75,7 +88,8 @@ class MusicShareArtworkCache {
   Future<File?> _download(
     Uri uri,
     String key,
-    MusicShareTransport transport,
+    Future<HttpClientResponse> Function() open,
+    MusicShareTransport? transport,
     bool Function() isCurrent,
   ) async {
     final file = File(p.join(directory.path, '$key.img'));
@@ -91,23 +105,24 @@ class MusicShareArtworkCache {
     );
     if (await previous.exists()) return previous.rename(file.path);
 
-    final response = await transport.open('/songs/$remoteId/artwork');
+    Future<void> run(Future<void> Function() operation) =>
+        transport == null
+            ? operation()
+            : transport.runNetworkOperation(operation);
+
+    final response = await open();
     if (response.statusCode == HttpStatus.notFound) {
-      await transport.runNetworkOperation(
-        () => response.timeout(_artworkIdleTimeout).drain<void>(),
-      );
+      await run(() => response.timeout(_artworkIdleTimeout).drain<void>());
       return null;
     }
     if (response.statusCode != HttpStatus.ok) {
-      await transport.runNetworkOperation(
-        () => response.timeout(_artworkIdleTimeout).drain<void>(),
-      );
+      await run(() => response.timeout(_artworkIdleTimeout).drain<void>());
       throw const MusicShareException('share.connectionFailed');
     }
     await directory.create(recursive: true);
     final pending = File('${file.path}.part');
     try {
-      await transport.runNetworkOperation(() async {
+      await run(() async {
         final sink = pending.openWrite();
         try {
           await sink.addStream(response.timeout(_artworkIdleTimeout));

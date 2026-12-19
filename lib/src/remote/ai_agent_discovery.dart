@@ -1,3 +1,5 @@
+import 'ai_agent_cache_mcp.dart';
+
 Map<String, Object?> aiAgentDiscovery(String databasePath, String endpoint) => {
   'endpoint': endpoint,
   'guidance':
@@ -9,7 +11,18 @@ Map<String, Object?> aiAgentDiscovery(String databasePath, String endpoint) => {
       'GET /settings returns editable values and allowed options. '
       'If the player is closed, POST /app/open first; use the returned endpoint '
       'for player operations. Follow HTTP 307 on sharing updates, preserving POST.',
+  'mcp': {
+    'path': '/mcp',
+    'transport': 'streamable-http',
+    'tools': [remoteCacheTool],
+  },
   'endpoints': {
+    'clearRemotePlaybackCache': {
+      'method': 'POST',
+      'path': '/cache/clear',
+      'description':
+          'Clear remote playback audio only. Keeps downloads and local music.',
+    },
     'info': {'method': 'GET', 'path': '/agent'},
     'openPlayer': {'method': 'POST', 'path': '/app/open'},
     'sharing': {'method': 'GET', 'path': '/sharing'},

@@ -102,6 +102,11 @@ class FlutterWindow : public Win32Window {
   std::map<UINT_PTR, DesktopLyricsTooltip> desktop_lyrics_tooltips_;
   std::wstring desktop_lyrics_text_;
   std::wstring desktop_lyrics_next_text_;
+  std::wstring desktop_lyrics_outgoing_text_;
+  std::wstring desktop_lyrics_song_key_;
+  int desktop_lyrics_line_index_ = -1;
+  double desktop_lyrics_progress_ = 0;
+  ULONGLONG desktop_lyrics_line_started_at_ = 0;
   bool desktop_lyrics_double_line_ = false;
   ULONGLONG desktop_lyrics_text_started_at_ = 0;
   ULONGLONG desktop_lyrics_scroll_paused_at_ = 0;

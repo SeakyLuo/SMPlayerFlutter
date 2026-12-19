@@ -1,6 +1,47 @@
 part of 'immersive_mode_page.dart';
 
 extension _ImmersiveModePageActions on _ImmersiveModePageState {
+  LibraryDataQuery _watchQueuePage(
+    List<int> ids,
+    Map<int, LibrarySong> songsById,
+  ) {
+    final query = LibraryDataQuery(
+      LibraryQueryKind.queue,
+      limit: 200,
+      useSongIds: true,
+      songIds: ids,
+    );
+    if ((widget.onCloseQueueSheet != null || _isPlaylistOpen) &&
+        ids.isNotEmpty) {
+      listenLibraryPageFailure(ref, query);
+      final page = ref.watch(libraryPagedQueryProvider(query)).valueOrNull;
+      if (page != null) {
+        final rows = applyFavoriteOverridesToSongs(
+          page.songRows.values.toList(),
+          ref.watch(libraryFavoriteOverridesProvider),
+          ref.watch(librarySongOverridesProvider),
+        );
+        for (final song in rows) {
+          songsById[song.id] = song;
+        }
+      }
+    }
+    return query;
+  }
+
+  void _loadQueueRow(LibraryDataQuery query, int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || (!_isPlaylistOpen && widget.onCloseQueueSheet == null))
+        return;
+      final provider = libraryPagedQueryProvider(query);
+      if (!ref.exists(provider) || !ref.read(provider).hasValue) return;
+      final pages = ref.read(provider.notifier);
+      if (!pages.hasWindow(index)) {
+        unawaited(runMusicShareAction(context, () => pages.loadWindow(index)));
+      }
+    });
+  }
+
   VoidCallback? _songDetailAction(
     LibrarySong? song,
     SmPlayerShellActions? shellActions, {

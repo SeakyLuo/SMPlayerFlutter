@@ -171,7 +171,7 @@ class RecentPageNotifier extends AutoDisposeAsyncNotifier<RecentPageData> {
             ? const <LibrarySong>[]
             : await ref
                 .read(libraryRepositoryProvider)
-                .getLibrarySongs(songIds: missing.toList());
+                .resolveSongDetails(missing.toList(), refresh: false);
     if (revision != _queueHistoryRevision) return;
     state = state.whenData((data) {
       final ordered = [record, ...data.recentNowPlaying]

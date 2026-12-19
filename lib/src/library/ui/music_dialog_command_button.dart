@@ -118,18 +118,19 @@ class _MusicDialogCommandButton extends StatelessWidget {
         fontVariations: [FontVariation.weight(commandBar ? 720 : 650)],
       ),
     );
+    final leading = icon == null ? iconWidget : Icon(icon, size: 20);
     final normalContent = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon case final IconData icon) ...[
-          Icon(icon, size: 20),
-          if (showLabel) const SizedBox(width: 8),
-        ] else if (iconWidget != null) ...[
-          iconWidget!,
+        if (leading != null) ...[
+          loading ? buttonProgressIcon(leading, foreground) : leading,
           if (showLabel) const SizedBox(width: 8),
         ],
-        if (showLabel) labelWidget,
+        if (showLabel)
+          loading && leading == null
+              ? buttonProgressLabel(labelWidget, foreground)
+              : labelWidget,
       ],
     );
 
@@ -172,27 +173,7 @@ class _MusicDialogCommandButton extends StatelessWidget {
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       onPressed: disabled ? null : onPressed,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Opacity(opacity: loading ? 0 : 1, child: normalContent),
-          if (loading)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: foreground,
-                  ),
-                ),
-                if (showLabel) ...[const SizedBox(width: 8), labelWidget],
-              ],
-            ),
-        ],
-      ),
+      child: normalContent,
     );
     final interactionLockedButton = AbsorbPointer(
       absorbing: loading,

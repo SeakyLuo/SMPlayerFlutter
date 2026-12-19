@@ -418,7 +418,11 @@ String _getFolderDisplayName(String relativePath, String rootPath) {
     return parts.isEmpty ? 'Library root' : parts.last;
   }
 
-  return relativePath.split('/').last;
+  final name = relativePath.split('/').last;
+  return isRemoteMusicPath(rootPath) &&
+          isNasMusicSource(Uri.parse(rootPath).host)
+      ? Uri.decodeComponent(name)
+      : name;
 }
 
 String getLocalFolderAbsolutePath(String relativePath, String rootPath) {

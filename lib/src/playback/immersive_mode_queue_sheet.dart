@@ -6,30 +6,40 @@ Future<void> showImmersiveModeQueueSheet(
 }) {
   final container = ProviderScope.containerOf(context, listen: false);
   final i18n = context.smPlayerI18n;
+  final mobile = mobileControls(context);
+  const corners = BorderRadius.vertical(top: Radius.circular(18));
   return showModalBottomSheet<void>(
     context: context,
-    useRootNavigator: true,
+    useRootNavigator: mobile,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     useSafeArea: true,
-    clipBehavior: Clip.antiAlias,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-    ),
-    builder:
-        (sheetContext) => UncontrolledProviderScope(
-          container: container,
-          child: SmPlayerI18nScope(
-            i18n: i18n,
-            child: SizedBox(
-              height: double.infinity,
-              child: ImmersiveModePage.queueSheet(
-                onClose: () => Navigator.of(sheetContext).pop(),
-                onLeaveImmersiveMode: onLeaveImmersiveMode,
-              ),
+    backgroundColor: mobile ? Colors.transparent : null,
+    elevation: mobile ? 0 : null,
+    clipBehavior: mobile ? Clip.none : Clip.antiAlias,
+    shape: const RoundedRectangleBorder(borderRadius: corners),
+    builder: (sheetContext) {
+      final content = UncontrolledProviderScope(
+        container: container,
+        child: SmPlayerI18nScope(
+          i18n: i18n,
+          child: SizedBox(
+            height: double.infinity,
+            child: ImmersiveModePage.queueSheet(
+              onClose: () => Navigator.of(sheetContext).pop(),
+              onLeaveImmersiveMode: onLeaveImmersiveMode,
             ),
           ),
         ),
+      );
+      if (!mobile) return content;
+      return ClipRRect(
+        borderRadius: corners,
+        child: ColoredBox(
+          color: Theme.of(sheetContext).colorScheme.surfaceContainerLow,
+          child: content,
+        ),
+      );
+    },
   );
 }
 

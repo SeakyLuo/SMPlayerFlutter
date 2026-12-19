@@ -205,6 +205,7 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
       return;
     }
 
+    _updateAudioPrefetch(_audioPlayer.bufferedPosition);
     final positionSeconds = position.inMilliseconds / 1000;
     final pendingSeekSeconds = _pendingAudioSeekSeconds;
     if (shouldIgnoreAudioPositionForPendingSeek(
@@ -227,6 +228,12 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
               : _audioPlayer.duration!.inMilliseconds / 1000,
     );
     _syncingAudioPlayer = false;
+    if (_remoteRetryCount > 0 && positionSeconds >= _remoteRetryPosition + 10) {
+      SystemLog.playback(
+        'remote playback stable after $_remoteRetryCount retries',
+      );
+      _remoteRetryCount = 0;
+    }
     _markPlaybackProgressForStallDetection(position);
   }
 
@@ -250,6 +257,9 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
   }
 
   void _handleAudioPlaybackError(PlayerException error) {
+    SystemLog.playback(
+      'backend error request=$_audioLoadSerial code=${error.code}',
+    );
     SystemLog.error(
       'Audio backend error: path=${_loadingAudioPath ?? _loadedAudioPath}; '
       'position=${_audioPlayer.position}; '
@@ -267,6 +277,7 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
     if (Platform.isWindows && error.message == 'Error decoding audio.') {
       return;
     }
+    if (_retryPlayingRemote('backend')) return;
     debugPrint('Simple Melody Player audio playback error: $error');
     final progressSeconds = _audioPlayer.position.inMilliseconds / 1000;
     if (state.isPlaying &&
@@ -350,6 +361,9 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
   }
 
   void _handleAudioPlayerStateChanged(PlayerState state) {
+    if (!state.playing || state.processingState != ProcessingState.ready) {
+      ref.read(musicShareProvider).pauseAudioPrefetch();
+    }
     if (_syncingAudioPlayer) {
       return;
     }
@@ -447,6 +461,9 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
       return;
     }
     _finishingAudioTrackId = activeTrackId;
+    SystemLog.playback(
+      'finished request=$_audioLoadSerial reason=$reason mode=${state.mode.name} index=${state.selectedQueueIndex}',
+    );
     SystemLog.info(
       'Audio track finished: reason=$reason; path=$_loadedAudioPath; '
       'position=${_audioPlayer.position}; duration=${_audioPlayer.duration}; '
@@ -454,6 +471,29 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
     );
 
     try {
+      final path = _loadedAudioPath;
+      if (path != null && isRemoteMusicPath(path)) {
+        final share = ref.read(musicShareProvider);
+        final device = Uri.parse(path).host;
+        final peer = share.peers.where((item) => item.id == device).firstOrNull;
+        SystemLog.playback('source status=${peer?.status.name}');
+        if (peer?.status == MusicPeerStatus.offline &&
+            !share.hasCachedAudio(path)) {
+          final serial = _audioLoadSerial;
+          try {
+            await share.syncPeer(peer!);
+            SystemLog.playback('reconnected before advance');
+          } catch (error, stack) {
+            SystemLog.playback('reconnect failed', error: error);
+            SystemLog.error('Playback reconnect failed', error, stack);
+          }
+          if (!mounted ||
+              serial != _audioLoadSerial ||
+              _mediaControlController.state.track.id != activeTrackId ||
+              !_mediaControlController.state.isPlaying)
+            return;
+        }
+      }
       if (activeTrackId != null) {
         unawaited(_recordFinishedAudioTrack(activeTrackId));
       }
@@ -463,8 +503,16 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
         }
         await _restartCompletedAudioTrack(activeTrackId);
       } else {
-        final advanced = _playNextFromCurrentQueue(automatic: true);
-        if (!advanced) {
+        Future<void>? resolving;
+        final advanced = _playQueueDirection(
+          forward: true,
+          automatic: true,
+          onResolving: (task) => resolving = task,
+        );
+        SystemLog.playback('advance scheduled=$advanced');
+        if (advanced) {
+          await resolving;
+        } else {
           _syncingAudioPlayer = true;
           _mediaControlController.completePlayback();
           _syncingAudioPlayer = false;
@@ -653,57 +701,20 @@ extension _SmPlayerShellPlaybackMethods on _SmPlayerShellPageState {
         )) {
           return;
         }
+        if (_loadingAudioTrackId != null || _retryPlayingRemote('stall')) {
+          return;
+        }
         _recoverFromStalledPlayback(currentProgressSeconds);
     }
-  }
-
-  void _watchPlaybackNetwork() {
-    if (!Platform.isAndroid && !Platform.isIOS) return;
-    final connectivity = Connectivity();
-    _playbackNetworkSubscription = connectivity.onConnectivityChanged
-        .map(
-          (networks) =>
-              networks.contains(ConnectivityResult.wifi)
-                  ? ConnectivityResult.wifi
-                  : networks.contains(ConnectivityResult.mobile)
-                  ? ConnectivityResult.mobile
-                  : ConnectivityResult.none,
-        )
-        .distinct()
-        .skip(1)
-        .listen((network) {
-          if (network == ConnectivityResult.none) return;
-          ref.read(musicShareRelayClientsProvider).resetConnections();
-          final recovery = ref
-              .read(musicShareProvider)
-              .reconnectAfterNetworkChange()
-              .catchError((Object error, StackTrace stack) {
-                SystemLog.error('Remote network recovery failed', error, stack);
-              });
-          _playbackNetworkRecovery = recovery;
-          unawaited(
-            recovery.whenComplete(() {
-              if (identical(_playbackNetworkRecovery, recovery)) {
-                _playbackNetworkRecovery = null;
-              }
-            }),
-          );
-          final state = _mediaControlController.state;
-          if (!state.isPlaying) return;
-          final song = _resolvePlayerSong(
-            state,
-            ref.read(libraryContentDataProvider).valueOrNull,
-          );
-          if (song == null || !isRemoteMusicPath(song.path)) return;
-          _stopPlaybackStallTimer();
-          unawaited(_loadAudioSong(song, state));
-        });
   }
 
   void _recoverFromStalledPlayback(double progressSeconds) {
     SystemLog.warning(
       'Audio playback stalled: path=$_loadedAudioPath; '
       'progress=$progressSeconds; processingState=${_audioPlayer.processingState}',
+    );
+    SystemLog.playback(
+      'stalled request=$_audioLoadSerial backend=${_audioPlayer.processingState.name}',
     );
     _stopPlaybackStallTimer();
     unawaited(_audioPlayer.pause());

@@ -1,7 +1,10 @@
+import 'music_share_song_requests.dart';
 import '../library/data/library_history_changes.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
+import 'package:device_info_plus/device_info_plus.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -16,9 +19,11 @@ import '../platform/device_display_name.dart';
 import 'music_share_access.dart';
 import 'ai_agent_remote_controller.dart';
 import 'music_share_artwork_cache.dart';
+import 'music_share_audio_cache.dart';
 import 'music_share_catalog.dart';
 import 'music_share_identity.dart';
 import 'music_share_models.dart';
+import 'nas_music_client.dart';
 import 'remote_directory_refresh.dart';
 import 'music_share_server.dart';
 import 'music_share_host.dart';
@@ -39,6 +44,9 @@ part 'music_share_controller_initialization.dart';
 part 'music_share_controller_reading.dart';
 part 'music_share_controller_editing.dart';
 part 'music_share_controller_storage.dart';
+part 'music_share_controller_nas.dart';
+part 'music_share_controller_proxy.dart';
+part 'music_share_controller_prefetch.dart';
 
 class MusicShareController extends ChangeNotifier
     with _MusicShareAuthorization
@@ -71,6 +79,11 @@ class MusicShareController extends ChangeNotifier
   }
 
   final LibraryRepository repository;
+  final _songRequests = <String, MusicShareSongRequests>{};
+  @override
+  MusicShareSongRequests songRequests(String device) =>
+      _songRequests.putIfAbsent(device, MusicShareSongRequests.new);
+
   final void Function(String source) onCatalogChanged;
   final Future<LibraryContentData> Function() loadLibrary;
   final void Function(List<LibraryPlaylist>) onPlaylistsChanged;
@@ -84,6 +97,7 @@ class MusicShareController extends ChangeNotifier
   late MusicShareHost server;
   late String databasePath;
   final peers = <MusicPeer>[];
+  late final MusicDeviceType localMusicDeviceType;
   final discovered = <DiscoveredMusicHost>[];
   final grants = <String, String>{};
   final grantIdentities = <String, String>{};
@@ -135,7 +149,11 @@ class MusicShareController extends ChangeNotifier
   final _heartbeatSilence = <String, Stopwatch>{};
   HttpServer? _proxy;
   final _proxySecret = newShareSecret();
+  final _ahead = _AudioLookahead();
+  final audioCache = MusicShareAudioCache();
   final _proxyTransports = <MusicShareTransport>{};
+  final _nasLibraries = <MusicPeer, Future<_NasLibrary>>{};
+  final _nasStreams = <NasMusicClient, MusicPeer>{};
   late final _artworkCache = MusicShareArtworkCache(
     Directory(p.join(p.dirname(databasePath), 'remote-artwork')),
     onNetworkError: _requestConnectionRecovery,
@@ -168,7 +186,9 @@ class MusicShareController extends ChangeNotifier
       _directoryOperation(device, path, operation, name: name, values: values);
   @override
   Future<Map<String, dynamic>> storageDirectoryIndex(String device) =>
-      _storageDirectoryIndex(device);
+      isNasMusicSource(device)
+          ? _nasDirectoryIndex(device)
+          : _storageDirectoryIndex(device);
   @override
   Future<Map<String, dynamic>> refreshStorageDirectory(
     String device,
@@ -189,6 +209,7 @@ class MusicShareController extends ChangeNotifier
   @override
   Future<List<LibraryPlaylist>> readPlaylists(String device) async {
     await ready;
+    if (isNasMusicSource(device)) return const [];
     if (!_playlistClient.isFresh(device)) await readPlaylistData(device);
     return _playlistClient.forDevice(device);
   }
@@ -203,8 +224,11 @@ class MusicShareController extends ChangeNotifier
   @override
   Future<LibraryContentData> queryLibraryData(
     String device,
-    LibraryDataQuery query,
-  ) => _queryLibraryData(device, query);
+    LibraryDataQuery query, {
+    Map<int, String>? references,
+  }) => songRequests(
+    device,
+  ).page(query, () => _queryLibraryData(device, query, references: references));
 
   @override
   Future<LibraryLyricsSearchPage> searchLyrics(
@@ -279,8 +303,13 @@ class MusicShareController extends ChangeNotifier
   }) => _analyzeArtists(device, onProgress: onProgress);
 
   @override
-  Future<List<int>> resolveSongIds(String device, LibraryDataQuery query) =>
-      _resolveSongIds(device, query);
+  Future<List<int>> resolveSongIds(
+    String device,
+    LibraryDataQuery query, {
+    Map<int, String>? references,
+  }) => songRequests(
+    device,
+  ).select(query, () => _resolveSongIds(device, query, references: references));
 
   @override
   Future<List<int>> readRandomSelectionIds(
@@ -407,6 +436,9 @@ class MusicShareController extends ChangeNotifier
   );
 
   @override
+  bool hasCachedAudio(String path) => _hasCachedAudio(path);
+
+  @override
   bool canWrite(String path) => peers.any(
     (peer) =>
         peer.id == Uri.parse(path).host &&
@@ -415,6 +447,7 @@ class MusicShareController extends ChangeNotifier
   );
 
   Future<void> forget(MusicPeer peer) async {
+    _releaseNasPeer(peer);
     _peerSyncs.remove(peer.id);
     for (final transport
         in _peerTransports.entries
@@ -426,6 +459,7 @@ class MusicShareController extends ChangeNotifier
     _pendingPlaylistPeers.remove(peer.id);
     _pendingCatalogPeers.remove(peer.id);
     _pendingPageChanges.remove(peer.id);
+    _songRequests.remove(peer.id)?.invalidate();
     _peerDataEpochs.remove(peer.id);
     _disconnectEvents(peer.id);
     _requestRecoveryPeers.remove(peer.id);
@@ -457,7 +491,7 @@ class MusicShareController extends ChangeNotifier
     final scanResults = <DiscoveredMusicHost>[];
     final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
     socket.broadcastEnabled = true;
-    var addressChanged = false;
+    var peerChanged = false;
     final subscription = socket.listen((event) {
       if (event != RawSocketEvent.read) return;
       final datagram = socket.receive();
@@ -481,11 +515,23 @@ class MusicShareController extends ChangeNotifier
             'from=${peer.address}; to=$address',
           );
           peer.address = address;
-          addressChanged = true;
+          peerChanged = true;
+        }
+        final deviceType = MusicDeviceType.fromJson(json);
+        if (peer != null &&
+            json.containsKey('deviceType') &&
+            peer.deviceType != deviceType) {
+          peer.deviceType = deviceType;
+          peerChanged = true;
         }
         if (scanResults.any((host) => host.id == id)) return;
         scanResults.add(
-          DiscoveredMusicHost(id, json['name'] as String, address),
+          DiscoveredMusicHost(
+            id,
+            json['name'] as String,
+            address,
+            deviceType: deviceType,
+          ),
         );
       } on FormatException {
         return;
@@ -508,7 +554,7 @@ class MusicShareController extends ChangeNotifier
       ..clear()
       ..addAll(scanResults);
     _notify();
-    if (addressChanged) await save();
+    if (peerChanged) await save();
   }
 
   Future<MusicPeer> finishPairing(
@@ -529,6 +575,7 @@ class MusicShareController extends ChangeNotifier
         final peer = MusicPeer(
           id: host['id'] as String,
           name: host['name'] as String,
+          deviceType: MusicDeviceType.fromJson(host),
           address: transport.address,
           fingerprint: transport.observedFingerprint!,
           token: state['token'] as String,
@@ -569,73 +616,6 @@ class MusicShareController extends ChangeNotifier
     );
   }
 
-  Future<void> _serveProxy(HttpRequest request) async {
-    MusicShareTransport? transport;
-    var streaming = false;
-    try {
-      final segments = request.uri.pathSegments;
-      if (segments.length != 3 ||
-          segments[0] != _proxySecret ||
-          request.headers.value('origin') != null ||
-          (request.method != 'GET' && request.method != 'HEAD')) {
-        request.response.statusCode = HttpStatus.forbidden;
-        return;
-      }
-      final peer = peerFor(
-        remoteMusicPath(segments[1], int.parse(segments[2])),
-      );
-      transport = MusicShareTransport(
-        peer.address,
-        fingerprint: peer.fingerprint,
-        token: peer.token,
-        onNetworkError:
-            (error, stack) => _requestConnectionRecovery(peer, error, stack),
-      );
-      _proxyTransports.add(transport);
-      final response = await transport.open(
-        '/songs/${segments[2]}/audio',
-        method: request.method,
-        range: request.headers.value(HttpHeaders.rangeHeader),
-      );
-      if ((response.statusCode == HttpStatus.ok ||
-              response.statusCode == HttpStatus.partialContent) &&
-          lastConnectedPeerId != peer.id) {
-        lastConnectedPeerId = peer.id;
-        unawaited(
-          save().catchError((Object error, StackTrace stack) {
-            SystemLog.error('Unable to remember audio device', error, stack);
-          }),
-        );
-      }
-      request.response.statusCode = response.statusCode;
-      for (final header in [
-        HttpHeaders.contentTypeHeader,
-        HttpHeaders.contentLengthHeader,
-        HttpHeaders.contentRangeHeader,
-        HttpHeaders.acceptRangesHeader,
-      ]) {
-        final value = response.headers.value(header);
-        if (value != null) request.response.headers.set(header, value);
-      }
-      streaming = true;
-      await request.response.addStream(
-        response.handleError((Object error, StackTrace stack) {
-          transport!.reportNetworkFailure(error, stack);
-          Error.throwWithStackTrace(error, stack);
-        }),
-      );
-    } catch (_) {
-      if (!streaming) request.response.statusCode = HttpStatus.badGateway;
-      // Closing an incomplete stream lets the backend report an interruption.
-    } finally {
-      if (transport != null) {
-        _proxyTransports.remove(transport);
-        transport.close();
-      }
-      await request.response.close();
-    }
-  }
-
   @override
   File? cachedArtwork(String path) =>
       initialized ? _artworkCache.cached(path) : null;
@@ -643,7 +623,12 @@ class MusicShareController extends ChangeNotifier
   @override
   Future<File?> artwork(String path) async {
     await ready;
-    return _artworkCache.load(path, peerFor(path));
+    final peer = peerFor(path);
+    return _artworkCache.load(
+      path,
+      peer,
+      open: peer.nas == null ? null : () => _openNasCover(peer, path),
+    );
   }
 
   @override
@@ -742,6 +727,14 @@ class MusicShareController extends ChangeNotifier
   Future<LyricsSnapshot> lyrics(String path) async {
     await ready;
     final peer = peerFor(path);
+    if (peer.nas != null) {
+      return const LyricsSnapshot(
+        source: LyricsSource.none,
+        isSynced: false,
+        rawText: '',
+        lines: [],
+      );
+    }
     final remoteId = Uri.parse(path).pathSegments.single;
     final transport = MusicShareTransport(
       peer.address,
@@ -773,6 +766,7 @@ class MusicShareController extends ChangeNotifier
   Future<void> shutdown() => _shutdownFuture ??= _shutdown();
 
   Future<void> _shutdown() async {
+    pauseAudioPrefetch();
     _disposed = true;
     // Startup may already have failed; shutdown must still release resources.
     await startup.then<void>((_) {}, onError: (Object _, StackTrace __) {});
@@ -785,6 +779,9 @@ class MusicShareController extends ChangeNotifier
     if (initialized) _artworkCache.dispose();
     for (final transport in _proxyTransports) {
       transport.close();
+    }
+    for (final client in _nasStreams.keys) {
+      client.close();
     }
     await aiAgentRemoteController.detach();
     await Future.wait([

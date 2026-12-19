@@ -23,6 +23,7 @@ dependencies:
   sqlite3: ^2.9.4
   sqlite3_flutter_libs: ^0.5.42
   crypto: ^3.0.7
+  xml: ^7.0.1
   basic_utils: ^5.8.2
   pointycastle: ^4.0.0
   flutter_secure_storage: ^9.2.4

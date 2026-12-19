@@ -3,6 +3,8 @@ import 'package:smplayer_flutter/src/app/smplayer_auto_hide_scrollbar.dart';
 import 'package:smplayer_flutter/src/i18n/app_i18n.dart';
 import 'package:smplayer_flutter/src/library/ui/popup_dialog.dart';
 import 'package:smplayer_flutter/src/settings/release_notes_model.dart';
+import 'package:smplayer_flutter/src/settings/settings_page.dart'
+    show showSmPlayerAccountDialog;
 
 class ReleaseNotesDialog extends StatefulWidget {
   const ReleaseNotesDialog({
@@ -110,6 +112,8 @@ class _ReleaseNoteItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = PopupDialogColors.resolve(context);
+    final parts = text.split('{signIn}');
+    final style = TextStyle(color: colors.textStrong, height: 1.35);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -130,9 +134,37 @@ class _ReleaseNoteItem extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(color: colors.textStrong, height: 1.35),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: parts.first),
+                  if (parts.length > 1) ...[
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.baseline,
+                      baseline: TextBaseline.alphabetic,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          foregroundColor: colors.accent,
+                          textStyle: DefaultTextStyle.of(
+                            context,
+                          ).style.copyWith(
+                            height: 1.35,
+                            decoration: TextDecoration.underline,
+                            decorationColor: colors.accent,
+                          ),
+                        ),
+                        onPressed: () => showSmPlayerAccountDialog(context),
+                        child: Text(context.smPlayerI18n.t('account.signIn')),
+                      ),
+                    ),
+                    TextSpan(text: parts.last),
+                  ],
+                ],
+              ),
+              style: style,
             ),
           ),
         ],

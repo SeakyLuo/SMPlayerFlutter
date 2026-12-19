@@ -6,6 +6,7 @@ Future<String?> showPopupTextDialog({
   required String initialValue,
   required String confirmLabel,
   SmPlayerI18n? i18n,
+  bool fullscreenOnNarrow = false,
   String? placeholder,
   String Function(String value)? validate,
   List<SearchHistoryEntry> searchHistoryEntries = const [],
@@ -24,6 +25,7 @@ Future<String?> showPopupTextDialog({
         i18n: dialogI18n,
         title: title,
         initialValue: initialValue,
+        fullscreenOnNarrow: fullscreenOnNarrow,
         confirmLabel: confirmLabel,
         placeholder: placeholder,
         validate: validate,
@@ -41,6 +43,7 @@ class _PopupTextDialog extends StatefulWidget {
     required this.i18n,
     required this.title,
     required this.initialValue,
+    required this.fullscreenOnNarrow,
     required this.confirmLabel,
     this.placeholder,
     this.validate,
@@ -53,6 +56,7 @@ class _PopupTextDialog extends StatefulWidget {
   final SmPlayerI18n i18n;
   final String title;
   final String initialValue;
+  final bool fullscreenOnNarrow;
   final String confirmLabel;
   final String? placeholder;
   final String Function(String value)? validate;
@@ -104,6 +108,7 @@ class _PopupTextDialogState extends State<_PopupTextDialog> {
     _syncHistoryDropdown();
     return _InputDialogShell(
       ariaLabel: widget.title,
+      fullscreenOnNarrow: widget.fullscreenOnNarrow,
       onClose: () => Navigator.of(context).pop(),
       footer: PopupDialogActions(
         children: [

@@ -28,20 +28,34 @@ void _registerDirectorySearch(Database db) {
   );
 }
 
-List<LibraryFolderSummary> _readFolderSummaries(
+void _registerSongDirectory(
   Database db,
-  String root, {
-  String text = '',
-}) {
+  Map<String, String>? remoteDirectories,
+) {
   db.createFunction(
     functionName: 'song_directory',
     argumentCount: const AllowedArgumentCount(1),
     deterministic: true,
-    function: (values) => p.dirname(values.single as String),
+    function: (values) {
+      final path = values.single as String;
+      return remoteDirectories == null
+          ? p.dirname(path)
+          : remoteDirectories[path];
+    },
   );
+}
+
+List<LibraryFolderSummary> _readFolderSummaries(
+  Database db,
+  String root, {
+  String text = '',
+  Map<String, String>? remoteDirectories,
+}) {
+  _registerSongDirectory(db, remoteDirectories);
+  final separator = remoteDirectories == null ? Platform.pathSeparator : '/';
   final arguments = <Object?>[
     root.length + 1,
-    '$root${Platform.pathSeparator}',
+    '$root$separator',
     if (text.isNotEmpty) text.toLowerCase(),
   ];
   _registerDirectorySearch(db);
@@ -50,12 +64,12 @@ List<LibraryFolderSummary> _readFolderSummaries(
   final rows = db.select(
     '''WITH $_directoryArtistTexts SELECT song_directory(Path) AS directory,
     COUNT(*) AS songs, SUM(Duration) AS duration, SUM(PlayCount) AS plays
-    $from WHERE Music.State = 1 AND substr(Path,1,?) = ? $textFilter GROUP BY directory''',
+    $from WHERE Music.State = 1 AND substr(Path,1,?) = ? AND song_directory(Path) IS NOT NULL $textFilter GROUP BY directory''',
     arguments,
   );
   final covers = db.select('''WITH $_directoryArtistTexts, Albums AS (
     SELECT song_directory(Path) AS directory, Album, MIN(Music.Id) AS artworkId
-    $from WHERE Music.State = 1 AND substr(Path,1,?) = ? $textFilter AND ThumbnailPath <> ''
+    $from WHERE Music.State = 1 AND substr(Path,1,?) = ? AND song_directory(Path) IS NOT NULL $textFilter AND ThumbnailPath <> ''
     GROUP BY directory, Album,
       CASE WHEN NULLIF(TRIM(Album), '') IS NULL THEN Music.Id END
   ), Ranked AS (
@@ -88,7 +102,10 @@ List<LibraryFolderSummary> _readFolderSummaries(
   for (final row in rows) {
     final directory = row['directory'] as String;
     var current = directory;
-    while (current == root || p.isWithin(root, current)) {
+    while (current == root ||
+        (remoteDirectories == null
+            ? p.isWithin(root, current)
+            : current.startsWith('$root$separator'))) {
       final previous =
           counts[current] ??
           (direct: 0, count: 0, duration: 0, plays: 0, covers: <int, String>{});
@@ -102,7 +119,11 @@ List<LibraryFolderSummary> _readFolderSummaries(
           {...previous.covers, ...?artwork[directory]}.entries.take(4),
         ),
       );
-      current = p.dirname(current);
+      if (current == root) break;
+      current =
+          remoteDirectories == null
+              ? p.dirname(current)
+              : current.substring(0, current.lastIndexOf(separator));
     }
   }
   return [
@@ -121,14 +142,10 @@ List<LibraryFolderSummary> _readFolderSummaries(
 
 Map<String, Map<int, LibrarySong>> _readDirectoryWindows(
   Database db,
-  LibraryDataQuery query,
-) {
-  db.createFunction(
-    functionName: 'song_directory',
-    argumentCount: const AllowedArgumentCount(1),
-    deterministic: true,
-    function: (values) => p.dirname(values.single as String),
-  );
+  LibraryDataQuery query, {
+  Map<String, String>? remoteDirectories,
+}) {
+  _registerSongDirectory(db, remoteDirectories);
   final keys = <String, ArtistTextSortKey>{};
   db.createCollation(
     name: 'library_text',

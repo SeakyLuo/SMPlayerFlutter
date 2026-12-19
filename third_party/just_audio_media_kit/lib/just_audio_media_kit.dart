@@ -13,6 +13,11 @@ import 'package:universal_platform/universal_platform.dart';
 class JustAudioMediaKit extends JustAudioPlatform {
   JustAudioMediaKit();
 
+  static Future<void> setAudioFilter(String filter) async {
+    final backend = JustAudioPlatform.instance as JustAudioMediaKit;
+    await Future.wait(backend._players.values.map((player) => player.setAudioFilter(filter)));
+  }
+
   /// The internal MPV player's logLevel
   static MPVLogLevel mpvLogLevel = MPVLogLevel.error;
 

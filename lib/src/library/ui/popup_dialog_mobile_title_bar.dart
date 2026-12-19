@@ -3,6 +3,7 @@ part of 'popup_dialog.dart';
 class _PopupDialogMobileTitleBar extends StatelessWidget {
   const _PopupDialogMobileTitleBar({
     required this.title,
+    required this.actions,
     required this.colors,
     required this.onClose,
     required this.onWindowDragStart,
@@ -10,8 +11,9 @@ class _PopupDialogMobileTitleBar extends StatelessWidget {
   });
 
   final String title;
+  final Widget? actions;
   final PopupDialogResolvedColors colors;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
   final VoidCallback? onWindowDragStart;
   final VoidCallback? onWindowDragEnd;
 
@@ -25,7 +27,8 @@ class _PopupDialogMobileTitleBar extends StatelessWidget {
       padding: EdgeInsets.only(left: leadingInset),
       child: Row(
         children: [
-          _PopupDialogMobileBackButton(colors: colors, onClose: onClose),
+          if (onClose case final close?)
+            _PopupDialogMobileBackButton(colors: colors, onClose: close),
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -59,6 +62,7 @@ class _PopupDialogMobileTitleBar extends StatelessWidget {
               ),
             ),
           ),
+          if (actions != null) actions!,
         ],
       ),
     );

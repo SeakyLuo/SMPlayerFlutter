@@ -28,15 +28,27 @@ extension _MusicShareReading on MusicShareController {
 
   Future<List<int>> _resolveSongIds(
     String device,
-    LibraryDataQuery query,
-  ) async {
+    LibraryDataQuery query, {
+    Map<int, String>? references,
+  }) async {
+    if (isNasMusicSource(device)) {
+      return repository.resolveLocalSongIds(
+        await _nasScopedQuery(device, query),
+      );
+    }
     await ready;
-    final hostIds =
-        query.songIds.isEmpty
-            ? const <int>[]
-            : (await repository.songReferences(query.songIds)).values
-                .map((path) => int.parse(Uri.parse(path).pathSegments.single))
-                .toList();
+    final paths =
+        references ??
+        (query.songIds.isEmpty
+            ? const <int, String>{}
+            : await repository.songReferences(query.songIds));
+    final localByHost = {
+      for (final id in query.songIds)
+        if (paths[id] case final path?)
+          int.parse(Uri.parse(path).pathSegments.single): id,
+    };
+    if (query.songIds.isNotEmpty && localByHost.isEmpty) return const [];
+    final hostIds = localByHost.keys.toList();
     final result = await _libraryReadRequest(
       device,
       Uri(
@@ -90,10 +102,11 @@ extension _MusicShareReading on MusicShareController {
         },
       ).toString(),
     );
-    return repository.cacheRemoteSongReferences(
-      device,
-      (result['ids'] as List).cast<int>(),
-    );
+    final matches = (result['ids'] as List).cast<int>();
+    if (references != null) {
+      return [for (final id in matches) localByHost[id]!];
+    }
+    return repository.cacheRemoteSongReferences(device, matches);
   }
 
   Future<ArtistSplitAnalysisResult> _analyzeArtists(
@@ -144,7 +157,7 @@ extension _MusicShareReading on MusicShareController {
     int offset = 0,
     MusicLibrarySortCriterion? order,
   }) async {
-    if (query.trim().runes.length < 2)
+    if (isNasMusicSource(device) || query.trim().runes.length < 2)
       return const LibraryLyricsSearchPage(matches: [], totalCount: 0);
     await ready;
     final peer = peerFor(remoteMusicPath(device, 0));
@@ -208,16 +221,30 @@ extension _MusicShareReading on MusicShareController {
 
   Future<LibraryContentData> _queryLibraryData(
     String device,
-    LibraryDataQuery query,
-  ) async {
+    LibraryDataQuery query, {
+    Map<int, String>? references,
+  }) async {
+    if (isNasMusicSource(device)) {
+      return _queryNasLibrary(device, query);
+    }
     await ready;
     final peer = peerFor(remoteMusicPath(device, 0));
-    final ids =
-        query.songIds.isEmpty
-            ? const <int>[]
-            : (await repository.songReferences(query.songIds)).values
-                .map((path) => int.parse(Uri.parse(path).pathSegments.single))
-                .toList();
+    final paths =
+        references ??
+        (query.songIds.isEmpty
+            ? const <int, String>{}
+            : await repository.songReferences(
+              query.songIds,
+              includeInactive: true,
+            ));
+    final ids = [
+      for (final id in query.songIds.toSet())
+        if (paths[id] case final path?)
+          int.parse(Uri.parse(path).pathSegments.single),
+    ];
+    if (query.songIds.isNotEmpty && ids.isEmpty) {
+      throw const MusicShareException('share.songRemoved');
+    }
     final result = await _libraryReadRequest(
       device,
       Uri(

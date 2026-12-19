@@ -51,6 +51,7 @@ extension MusicShareEvents on MusicShareController {
                 _notify();
               }
             case 'revoked':
+              peer.audioSession = Object();
               peer.status = MusicPeerStatus.unauthorized;
               peer.canWrite = false;
               _disconnectEvents(peer.id);
@@ -94,6 +95,9 @@ extension MusicShareEvents on MusicShareController {
     _MusicShareEventConnection connection,
   ) {
     if (!identical(_events[peer.id], connection)) return;
+    SystemLog.playback(
+      'event socket closed peer=${identityHashCode(peer)} code=${connection.socket?.closeCode}',
+    );
     _disconnectEvents(peer.id);
     _requestConnectionRecovery(
       peer,
@@ -114,9 +118,20 @@ extension MusicShareEvents on MusicShareController {
   }) {
     // The database catalog and playlist list are caches owned by this device.
     // Changes are recorded only; the next explicit page access reads them.
+    if (catalog || songIds.isNotEmpty) {
+      peer.audioSession = Object();
+      if (_ahead.next.any((path) => Uri.parse(path).host == peer.id)) {
+        pauseAudioPrefetch();
+        _ahead.index = 0;
+      }
+      _songRequests[peer.id]?.invalidate(
+        catalog
+            ? null
+            : {for (final id in songIds) remoteMusicPath(peer.id, id)},
+      );
+    }
     _peerDataEpochs.update(peer.id, (value) => value + 1, ifAbsent: () => 1);
     if (catalog) {
-      peer.catalogRevision = null;
       _pendingCatalogPeers.add(peer.id);
     }
     _pendingPageChanges

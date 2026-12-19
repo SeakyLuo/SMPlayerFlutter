@@ -28,7 +28,7 @@ class ImmersiveModeMultiSelectCommandBar extends StatelessWidget {
   });
 
   final SmPlayerI18n i18n;
-  final List<LibrarySong> songs;
+  final List<LibrarySong?> songs;
   final List<int> songIds;
   final List<MultiSelectCommandBarPlaylist> playlists;
   final String defaultNewPlaylistName;
@@ -57,14 +57,16 @@ class ImmersiveModeMultiSelectCommandBar extends StatelessWidget {
     List<int> selectedUnfavoritedSongIds() {
       return [
         for (var index = 0; index < songs.length; index += 1)
-          if (selection.selectedItems.contains(index) && !songs[index].favorite)
-            songs[index].id,
+          if (selection.selectedItems.contains(index) &&
+              songs[index]?.favorite == false)
+            songIds[index],
       ];
     }
 
     bool selectedSongsHaveUnfavorited() {
       for (var index = 0; index < songs.length; index += 1) {
-        if (selection.selectedItems.contains(index) && !songs[index].favorite) {
+        if (selection.selectedItems.contains(index) &&
+            songs[index]?.favorite == false) {
           return true;
         }
       }
@@ -86,7 +88,10 @@ class ImmersiveModeMultiSelectCommandBar extends StatelessWidget {
       onToggleFavorite: () {
         final selectedIds = selectedUnfavoritedSongIds();
         onToggleFavorite(selectedIds, true);
-        final songsById = {for (final song in songs) song.id: song};
+        final songsById = {
+          for (final song in songs)
+            if (song != null) song.id: song,
+        };
         showUndoableNotification(
           context: context,
           i18n: i18n,
@@ -113,7 +118,10 @@ class ImmersiveModeMultiSelectCommandBar extends StatelessWidget {
         final selectedIndexes = selection.selectedItems.toList()..sort();
         final removedSongIds = selectedSongIds();
         final insertIndex = selectedIndexes.first;
-        final songsById = {for (final song in songs) song.id: song};
+        final songsById = {
+          for (final song in songs)
+            if (song != null) song.id: song,
+        };
         final nextSongIds = [
           for (var index = 0; index < songIds.length; index += 1)
             if (!selectedIndexes.contains(index)) songIds[index],

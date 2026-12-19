@@ -7,6 +7,7 @@ import '../remote/music_share_background_platform.dart';
 import '../remote/music_share_relay_host.dart';
 import '../remote/music_share_dialog.dart';
 import '../remote/music_share_access.dart';
+import '../remote/music_share_audio_cache.dart';
 import '../remote/music_share_download_settings.dart';
 import '../remote/music_share_models.dart';
 import 'dart:async';

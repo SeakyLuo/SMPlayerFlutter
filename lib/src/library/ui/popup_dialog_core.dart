@@ -12,11 +12,12 @@ class PopupDialog extends StatefulWidget {
     this.ariaLabel,
     this.overlayClassName = '',
     this.afterNav,
+    this.mobileTitleActions,
     this.footer,
     this.closeOnBackdrop = false,
     this.canClose = true,
     this.fitContent = false,
-    this.fullScreenOnNarrow = true,
+    this.fullscreenOnNarrow = true,
     this.width = 780,
     this.height = 760,
     this.horizontalInset = 48,
@@ -34,13 +35,14 @@ class PopupDialog extends StatefulWidget {
   final String overlayClassName;
   final List<Widget> navChildren;
   final Widget? afterNav;
+  final Widget? mobileTitleActions;
   final Widget child;
   final Widget? footer;
   final VoidCallback onClose;
   final bool closeOnBackdrop;
   final bool canClose;
   final bool fitContent;
-  final bool fullScreenOnNarrow;
+  final bool fullscreenOnNarrow;
   final double width;
   final double height;
   final double horizontalInset;
@@ -194,10 +196,12 @@ class _PopupDialogState extends State<PopupDialog> {
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final mobile =
-                        widget.fullScreenOnNarrow &&
+                        widget.fullscreenOnNarrow &&
                         constraints.maxWidth <= popupDialogMobileBreakpoint;
                     final useMobileTitle =
                         mobile && (Platform.isAndroid || Platform.isIOS);
+                    final titleActions =
+                        useMobileTitle ? widget.mobileTitleActions : null;
                     final view = View.of(context);
                     // The root overlay covers the full view, even when its
                     // caller has already consumed the MediaQuery safe padding.
@@ -273,7 +277,8 @@ class _PopupDialogState extends State<PopupDialog> {
                               mobile
                                   ? EdgeInsets.fromLTRB(
                                     12,
-                                    44 + topSafeInset,
+                                    (titleActions == null ? 44 : 52) +
+                                        topSafeInset,
                                     12,
                                     useMobileTitle && navChildren.isEmpty
                                         ? 0
@@ -302,7 +307,8 @@ class _PopupDialogState extends State<PopupDialog> {
                       child: SizedBox(
                         key: const ValueKey('popup-dialog-shell'),
                         width: dialogWidth,
-                        height: widget.fitContent ? null : dialogHeight,
+                        height:
+                            widget.fitContent && !mobile ? null : dialogHeight,
                         child: Container(
                           key: const ValueKey('popup-dialog-surface'),
                           constraints: BoxConstraints(maxHeight: dialogHeight),
@@ -330,17 +336,30 @@ class _PopupDialogState extends State<PopupDialog> {
                           child:
                               widget.fitContent
                                   ? Column(
-                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisSize:
+                                        mobile
+                                            ? MainAxisSize.max
+                                            : MainAxisSize.min,
                                     children: [
                                       navBar,
                                       if (widget.afterNav != null)
                                         widget.afterNav!,
                                       Flexible(
+                                        fit:
+                                            mobile
+                                                ? FlexFit.tight
+                                                : FlexFit.loose,
                                         child: SingleChildScrollView(
                                           child: widget.child,
                                         ),
                                       ),
                                       if (widget.footer != null) widget.footer!,
+                                      if (mobile)
+                                        SizedBox(
+                                          height:
+                                              view.padding.bottom /
+                                              view.devicePixelRatio,
+                                        ),
                                     ],
                                   )
                                   : mobile
@@ -425,14 +444,15 @@ class _PopupDialogState extends State<PopupDialog> {
                             top: topSafeInset,
                             left: 0,
                             right: useMobileTitle ? 0 : 138,
-                            height: 32,
+                            height: titleActions == null ? 32 : 48,
                             child: _PopupDialogMobileTitleBar(
+                              actions: titleActions,
                               title:
                                   useMobileTitle
                                       ? widget.navLabel
                                       : i18n.t('app.shell'),
                               colors: colors,
-                              onClose: _closeHandler,
+                              onClose: widget.canClose ? _closeHandler : null,
                               onWindowDragStart: onWindowDragStart,
                               onWindowDragEnd: onWindowDragEnd,
                             ),

@@ -77,13 +77,11 @@ You may fork, modify, and redistribute this project for non-commercial purposes,
 # MIGHT DO
 1. Allow music artist and album in immersive mode
 2. Play video
-3. Album properties
-4. Switch network Lyrics.
-5. From NAS.
-6. Stats.
+3. Switch network Lyrics.
+4. Stats.
 
 ## TODO
-1. 自定义音效/均衡器
+1. Album properties
 
 ## FIXME
 1. 最小高度宽屏和窄屏下不对

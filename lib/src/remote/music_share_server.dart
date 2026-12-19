@@ -41,6 +41,7 @@ class MusicShareServer implements MusicShareHost {
     required this.identity,
     required this.repository,
     required this.name,
+    this.localMusicDeviceType = MusicDeviceType.desktop,
     required this.grants,
     required this.grantIdentities,
     required this.mobileGrants,
@@ -55,6 +56,7 @@ class MusicShareServer implements MusicShareHost {
   final MusicShareIdentity identity;
   final LibraryRepository repository;
   final String Function() name;
+  final MusicDeviceType localMusicDeviceType;
   final Map<String, String> grants;
   final Map<String, String> grantIdentities;
   final Set<String> mobileGrants;
@@ -173,6 +175,7 @@ class MusicShareServer implements MusicShareHost {
               'id': identity.id,
               'name': name(),
               'port': _server!.port,
+              'deviceType': localMusicDeviceType.name,
             }),
           ),
           datagram.address,

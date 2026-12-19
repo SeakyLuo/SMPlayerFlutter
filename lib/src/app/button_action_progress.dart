@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 mixin ButtonActionProgress<T extends StatefulWidget> on State<T> {
   var _runningAction = false;
@@ -27,4 +27,52 @@ mixin ButtonActionProgress<T extends StatefulWidget> on State<T> {
       if (mounted && actionPending) setState(() => _actionPending = false);
     }
   }
+}
+
+/// Only the idle content participates in layout, including intrinsic measurement.
+Widget buttonProgressIcon(Widget icon, Color color, {double? progress}) {
+  return Stack(
+    children: [
+      Opacity(opacity: 0, child: icon),
+      Positioned.fill(
+        child: CircularProgressIndicator(
+          value: progress,
+          strokeWidth: 2,
+          color: color,
+        ),
+      ),
+    ],
+  );
+}
+
+Widget buttonProgressLabel(
+  Widget label,
+  Color color, {
+  double? progress,
+  Widget? pendingLabel,
+}) {
+  return Stack(
+    clipBehavior: Clip.none,
+    children: [
+      if (pendingLabel == null)
+        label
+      else ...[
+        Opacity(opacity: 0, child: label),
+        Positioned.fill(
+          child: FittedBox(fit: BoxFit.scaleDown, child: pendingLabel),
+        ),
+      ],
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: -4,
+        child: LinearProgressIndicator(
+          value: progress,
+          minHeight: 2,
+          color: color,
+          backgroundColor: color.withValues(alpha: 0.2),
+        ),
+      ),
+    ],
+  );
 }

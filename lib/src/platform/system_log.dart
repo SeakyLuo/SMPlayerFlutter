@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
@@ -16,6 +17,10 @@ class SystemLog {
   static String? _lastDate;
 
   static Future<void> initialize() async {
+    if (Platform.isAndroid) {
+      playback('session started');
+      return;
+    }
     if (!_enabled) return;
     final package = await PackageInfo.fromPlatform();
     info(
@@ -43,8 +48,25 @@ class SystemLog {
     );
   }
 
+  // Android records playback events only. Never include raw exceptions, URIs
+  // or peer details in the diagnostic file.
+  static void playback(String event, {Object? error}) {
+    if (!Platform.isAndroid) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState?.name;
+    final failure = error == null ? '' : ' error=${error.runtimeType}';
+    final code = error is SocketException ? error.osError?.errorCode : null;
+    _append(
+      'Playback',
+      'pid=$pid app=$lifecycle $event$failure${code == null ? '' : ' errno=$code'}',
+    );
+  }
+
   static void _write(String level, String message) {
     if (!_enabled) return;
+    _append(level, message);
+  }
+
+  static void _append(String level, String message) {
     final now = DateTime.now();
     final date = now.toIso8601String().substring(0, 10);
     final line = '${now.toIso8601String()} [$level] $message\n';

@@ -69,3 +69,30 @@ class _HeldItem extends Drag {
   @override
   void cancel() => _drag?.cancel();
 }
+
+class HoldMenuDraggable<T extends Object> extends Draggable<T> {
+  const HoldMenuDraggable({
+    super.key,
+    required super.data,
+    required this.onMenu,
+    required super.feedback,
+    required super.child,
+    super.maxSimultaneousDrags,
+    super.dragAnchorStrategy,
+    super.onDragStarted,
+    super.onDragUpdate,
+    super.onDragEnd,
+    super.onDraggableCanceled,
+  });
+
+  final ValueChanged<Offset>? onMenu;
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) {
+    final openMenu = onMenu;
+    if (openMenu == null) return super.createRecognizer(onStart);
+    return HoldMenuDragRecognizer(onMenu: openMenu)..onStart = onStart;
+  }
+}

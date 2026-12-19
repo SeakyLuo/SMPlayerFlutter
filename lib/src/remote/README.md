@@ -63,6 +63,10 @@ closes. The port is configurable in Settings and defaults to `29643`.
   Open the player first and preserve the POST method/body when following it.
 - `GET /agent` returns the active SQLite database path, the `Music.Id` song
   identifier mapping, and supported actions.
+- Connect a local Streamable HTTP MCP client to `/mcp` while the player is open.
+  Call `clear_remote_playback_cache` without arguments or use `POST /cache/clear`.
+  Both return `clearedBytes` for remote audio removed from the cache index.
+  Active readers release their files later. Downloads and local songs are preserved.
 - `GET /player/state` returns playback state and the current queue.
 - `GET /settings` returns current editable preferences and their schema,
   including enum choices, installed fonts and numeric ranges.

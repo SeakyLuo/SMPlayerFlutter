@@ -16,6 +16,7 @@ class _MenuFlyoutPanelState {
   _MenuFlyoutPanelState resolve({
     required Size size,
     required double boundaryBottom,
+    required bool anchorBelow,
     required double width,
     required double maxWidth,
     required _MenuFlyoutMetrics metrics,
@@ -26,11 +27,21 @@ class _MenuFlyoutPanelState {
       _menuFlyoutMargin,
       size.width - resolvedWidth - _menuFlyoutMargin,
     );
+    // Scroll long dropdowns below their trigger instead of pushing it off the top.
+    final minTop =
+        anchorBelow && defaultTargetPlatform == TargetPlatform.macOS
+            ? 32.0
+            : _menuFlyoutMargin;
+    final reserved =
+        anchorBelow ? math.min(height, 120.0 + _menuFlyoutMargin) : height;
     final top = position.dy.clamp(
-      _menuFlyoutMargin,
-      boundaryBottom - height.clamp(0.0, boundaryBottom - _menuFlyoutMargin),
+      minTop,
+      math.max(minTop, boundaryBottom - reserved),
     );
-    return _MenuFlyoutPanelState(items: items, position: Offset(left, top));
+    return _MenuFlyoutPanelState(
+      items: items,
+      position: Offset(left, top.toDouble()),
+    );
   }
 }
 
@@ -103,7 +114,7 @@ class _MenuFlyoutPanelWidgetState extends State<_MenuFlyoutPanel> {
             widget.state.position.dy -
             _menuFlyoutMargin)
         .clamp(120.0, boundaryBottom - _menuFlyoutMargin);
-    final itemsContentHeight = _menuFlyoutItemsContentHeight(
+    final itemsHeight = _menuFlyoutItemsHeight(
       widget.state.items,
       widget.metrics,
     );
@@ -111,7 +122,7 @@ class _MenuFlyoutPanelWidgetState extends State<_MenuFlyoutPanel> {
         (widget.depth > 0 ||
             widget.scrollRoot ||
             widget.metrics.density == MenuFlyoutDensity.touch) &&
-        itemsContentHeight > maxHeight;
+        itemsHeight > maxHeight;
     final showLeadingIconSpace = widget.state.items.any(
       _menuFlyoutItemHasLeadingIcon,
     );

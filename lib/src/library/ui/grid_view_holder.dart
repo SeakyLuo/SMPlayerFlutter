@@ -28,6 +28,7 @@ class GridViewHolder extends ConsumerStatefulWidget {
     this.sorting = false,
     this.selectionMode = false,
     this.showDragHandle = true,
+    this.longPressMenuEnabled = true,
     this.fillWidth = false,
     this.dragTooltip,
     this.cardKey,
@@ -46,6 +47,7 @@ class GridViewHolder extends ConsumerStatefulWidget {
   final bool sorting;
   final bool selectionMode;
   final bool showDragHandle;
+  final bool longPressMenuEnabled;
   final bool fillWidth;
   final String? dragTooltip;
   final Key? cardKey;
@@ -136,7 +138,8 @@ class _GridViewHolderState extends ConsumerState<GridViewHolder> {
         child: GestureDetector(
           onTap: widget.onOpen,
           onLongPress:
-              mobileControls(context) &&
+              widget.longPressMenuEnabled &&
+                      mobileControls(context) &&
                       !widget.selectionMode &&
                       widget.onContextMenu != null
                   ? () => unawaited(_openContextMenu(touchMenuAnchor(context)))

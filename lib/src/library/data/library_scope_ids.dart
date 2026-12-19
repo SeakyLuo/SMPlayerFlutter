@@ -50,7 +50,11 @@ extension LibraryScopeIds on LibraryRepository {
                   .map((row) => row['ItemId'] as int)
                   .toList();
         } else {
-          ids = query.songIds.isEmpty ? null : query.songIds;
+          ids =
+              (isNasMusicSource(query.source) && query.useSongIds) ||
+                      query.songIds.isNotEmpty
+                  ? query.songIds
+                  : null;
         }
         final selected = LibraryRepository._readService.readSongIds(
           db,
@@ -58,7 +62,7 @@ extension LibraryScopeIds on LibraryRepository {
           usePlaylistOrder: query.usePlaylistOrder,
           preserveOccurrences: sortQueue,
           includeInactive: sortQueue,
-          source: query.kind == LibraryQueryKind.queue ? null : 'local',
+          source: query.kind == LibraryQueryKind.queue ? null : query.source,
           album:
               query.kind == LibraryQueryKind.album &&
                       query.albumNames.isEmpty &&

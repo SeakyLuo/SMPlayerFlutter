@@ -5,21 +5,29 @@ Future<void> _showTouchMenu(
   List<MenuFlyoutItem> items,
   ValueListenable<List<MenuFlyoutItem>>? updates,
   Future<List<MenuFlyoutItem>> Function()? load,
+  String? title,
 ) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     useSafeArea: true,
     isScrollControlled: true,
-    showDragHandle: true,
+    showDragHandle: title == null,
     clipBehavior: Clip.antiAlias,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => _TouchMenuSheet(context, items, updates, load),
+    builder: (_) => _TouchMenuSheet(context, items, updates, load, title),
   );
 }
 
 class _TouchMenuSheet extends StatefulWidget {
-  const _TouchMenuSheet(this.anchor, this.items, this.updates, this.load);
+  const _TouchMenuSheet(
+    this.anchor,
+    this.items,
+    this.updates,
+    this.load,
+    this.title,
+  );
+  final String? title;
   final BuildContext anchor;
   final List<MenuFlyoutItem> items;
   final ValueListenable<List<MenuFlyoutItem>>? updates;
@@ -74,6 +82,7 @@ class _TouchMenuSheetState extends State<_TouchMenuSheet> {
   @override
   Widget build(BuildContext context) {
     final root = _levels.isEmpty;
+    final title = root ? widget.title : _levels.last.$1;
     final items =
         root
             ? _loaded ?? widget.updates?.value ?? widget.items
@@ -97,19 +106,22 @@ class _TouchMenuSheetState extends State<_TouchMenuSheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!root)
+                if (title != null)
                   Row(
                     children: [
-                      BackButton(onPressed: _back),
+                      BackButton(onPressed: root ? _close : _back),
                       Expanded(
                         child: Text(
-                          _levels.last.$1,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
-                      CloseButton(onPressed: _close),
+                      if (!root)
+                        CloseButton(onPressed: _close)
+                      else
+                        const SizedBox(width: 16),
                     ],
                   ),
                 if (root && widget.load != null && _loaded == null)

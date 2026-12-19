@@ -21,9 +21,16 @@ mixin _LocalLibraryReading {
 
   Future<LibraryContentData> query(LibraryDataQuery query) async {
     final page = await repository._readDatabaseQuery(query);
-    if (!page.songs.any((song) => song.source is RemoteLibrarySource))
+    final remote = {
+      for (final song in page.songs)
+        if (isRemoteMusicPath(song.path)) song.id: song.path,
+    };
+    if (remote.isEmpty ||
+        !await repository.loadRemoteSongDetails(remote, refresh: false)) {
       return page;
-    final songs = await repository.getLibrarySongs(
+    }
+    final songs = await const LibrarySnapshotService().readSongs(
+      page.databasePath,
       songIds: page.songs.map((song) => song.id).toList(),
     );
     final byId = {for (final song in songs) song.id: song};
@@ -84,6 +91,16 @@ mixin _RemoteLibraryReading {
   }
 
   Future<List<LibrarySelectionKind>> selectionModes(int limit) async {
+    if (isNasMusicSource(source.deviceId)) {
+      return const [
+        LibrarySelectionKind.library,
+        LibrarySelectionKind.artist,
+        LibrarySelectionKind.album,
+        LibrarySelectionKind.recentAdded,
+        LibrarySelectionKind.mostPlayed,
+        LibrarySelectionKind.leastPlayed,
+      ];
+    }
     final result = await access.randomPlayRequest(source.deviceId, {
       'kind': 'options',
       'limit': '$limit',
@@ -95,6 +112,18 @@ mixin _RemoteLibraryReading {
   }
 
   Future<List<int>> selectSongIds(LibrarySelectionRequest request) async {
+    if (isNasMusicSource(source.deviceId)) {
+      await query(const LibraryDataQuery(LibraryQueryKind.songs, limit: 1));
+      return repository.selectLocalSongIds(
+        request.kind == LibrarySelectionKind.quick
+            ? LibrarySelectionRequest(
+              LibrarySelectionKind.library,
+              limit: request.limit,
+            )
+            : request,
+        source: source.deviceId,
+      );
+    }
     final List<int> hostIds;
     if (request.kind == LibrarySelectionKind.selection) {
       final paths = await repository.songReferences(request.songIds);

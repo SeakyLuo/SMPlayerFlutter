@@ -257,53 +257,66 @@ extension _PlaylistsPageCrudActions on _PlaylistsPageState {
     LibraryPlaylist playlist,
     Offset position,
   ) async {
-    await showMenuFlyout(
-      context,
-      position: position,
-      items: [
-        if (mobileControls(context) && playlist.songIds.isNotEmpty)
-          MenuFlyoutItem(
-            key: 'play-playlist',
-            text: i18n.t('context.play'),
-            icon: FluentIcons.play_20_regular,
-            onPressed: () {
-              unawaited(recordRecentPlaylistPlayback(ref, playlist.id));
-              _playTrack(
-                snapshot,
-                i18n,
-                playlist.songIds.first,
-                playlist.songIds,
-              );
-            },
-          ),
+    final showPlay = mobileControls(context) && playlist.songIds.isNotEmpty;
+    List<MenuFlyoutItem> menuItems(bool writable) => [
+      if (showPlay)
         MenuFlyoutItem(
-          key: 'rename-playlist',
-          disabled: !canEditPlaylist(playlist),
-          text: i18n.t('playlists.rename'),
-          icon: FluentIcons.edit_20_regular,
+          key: 'play-playlist',
+          text: i18n.t('context.play'),
+          icon: FluentIcons.play_20_regular,
           onPressed: () {
-            unawaited(_renamePlaylist(context, i18n, snapshot, playlist));
+            unawaited(recordRecentPlaylistPlayback(ref, playlist.id));
+            _playTrack(
+              snapshot,
+              i18n,
+              playlist.songIds.first,
+              playlist.songIds,
+            );
           },
         ),
-        MenuFlyoutItem(
-          key: 'duplicate-playlist',
-          pendingText: i18n.t('nowPlaying.loading'),
-          disabled: !canEditPlaylist(playlist),
-          text: i18n.t('playlists.duplicate'),
-          icon: FluentIcons.copy_20_regular,
-          onPressed: () => _duplicatePlaylist(snapshot, playlist),
-        ),
-        MenuFlyoutItem(
-          key: 'delete-playlist',
-          disabled: !canEditPlaylist(playlist),
-          text: i18n.t('playlists.delete'),
-          icon: FluentIcons.delete_20_regular,
-          onPressed: () {
-            unawaited(_deletePlaylist(context, i18n, playlist));
-          },
-        ),
-      ],
+      MenuFlyoutItem(
+        key: 'rename-playlist',
+        disabled: !writable,
+        text: i18n.t('playlists.rename'),
+        icon: FluentIcons.edit_20_regular,
+        onPressed: () {
+          unawaited(_renamePlaylist(context, i18n, snapshot, playlist));
+        },
+      ),
+      MenuFlyoutItem(
+        key: 'duplicate-playlist',
+        pendingText: i18n.t('nowPlaying.loading'),
+        disabled: !writable,
+        text: i18n.t('playlists.duplicate'),
+        icon: FluentIcons.copy_20_regular,
+        onPressed: () => _duplicatePlaylist(snapshot, playlist),
+      ),
+      MenuFlyoutItem(
+        key: 'delete-playlist',
+        disabled: !writable,
+        text: i18n.t('playlists.delete'),
+        icon: FluentIcons.delete_20_regular,
+        onPressed: () {
+          unawaited(_deletePlaylist(context, i18n, playlist));
+        },
+      ),
+    ];
+    final items = ValueNotifier(menuItems(canEditPlaylist(playlist)));
+    final subscription = ref.listenManual(
+      musicShareProvider.select((_) => canEditPlaylist(playlist)),
+      (_, writable) => items.value = menuItems(writable),
     );
+    try {
+      await showMenuFlyout(
+        context,
+        position: position,
+        items: items.value,
+        itemsListenable: items,
+      );
+    } finally {
+      subscription.close();
+      items.dispose();
+    }
   }
 
   Future<void> _duplicatePlaylist(

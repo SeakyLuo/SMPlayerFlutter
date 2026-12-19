@@ -13,7 +13,12 @@ extension _MusicShareServerHttp on MusicShareServer {
       }
       final path = request.uri.path;
       if (request.method == 'GET' && path == '/hello') {
-        _json(response, {'id': identity.id, 'name': name(), 'version': 1});
+        _json(response, {
+          'id': identity.id,
+          'name': name(),
+          'version': 1,
+          'deviceType': localMusicDeviceType.name,
+        });
         return;
       }
       if (path == '/pair' && request.method == 'POST') {
@@ -142,6 +147,7 @@ extension _MusicShareServerHttp on MusicShareServer {
         }
         _json(response, {
           'name': name(),
+          'deviceType': localMusicDeviceType.name,
           'revision': catalogRevision,
           'canWrite': writeGrants.contains(hash),
           'playlistSupport': true,
@@ -521,7 +527,11 @@ extension _MusicShareServerHttp on MusicShareServer {
         (_streams[hash] ??= {}).add(response);
         try {
           sendingFile = true;
-          await _sendFile(
+          if (kind == 'audio') {
+            final modified = (await file.lastModified()).microsecondsSinceEpoch;
+            response.headers.set(HttpHeaders.etagHeader, '"${song.id}-$modified"');
+          }
+          await sendMusicShareFile(
             request,
             file,
             kind == 'audio'

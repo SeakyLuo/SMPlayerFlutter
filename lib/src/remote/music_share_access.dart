@@ -1,3 +1,4 @@
+import 'music_share_song_requests.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -7,13 +8,18 @@ import '../library/data/library_repository.dart';
 import 'music_share_models.dart';
 
 abstract class MusicShareAccess {
+  MusicShareSongRequests songRequests(String device);
   Future<Map<String, dynamic>> historyRequest(
     String device,
     String operation,
     Map<String, dynamic> values,
   );
   String get selectedSource;
-  Future<List<int>> resolveSongIds(String device, LibraryDataQuery query);
+  Future<List<int>> resolveSongIds(
+    String device,
+    LibraryDataQuery query, {
+    Map<int, String>? references,
+  });
   Future<ArtistSplitAnalysisResult> analyzeArtists(
     String device, {
     void Function(double)? onProgress,
@@ -32,8 +38,9 @@ abstract class MusicShareAccess {
   List<LibraryPlaylist> get remotePlaylists;
   Future<LibraryContentData> queryLibraryData(
     String device,
-    LibraryDataQuery query,
-  );
+    LibraryDataQuery query, {
+    Map<int, String>? references,
+  });
   Future<Map<String, dynamic>> directoryOperation(
     String device,
     String path,
@@ -86,6 +93,7 @@ abstract class MusicShareAccess {
     Map<String, dynamic> values,
   );
   bool isOnline(String path);
+  bool hasCachedAudio(String path);
   bool canWrite(String path);
   Future<Map<String, dynamic>> songRequest(
     String path,
@@ -126,4 +134,5 @@ bool canPlayLibrarySong(LibrarySong song) =>
     song.isActive &&
     (!isRemoteMusicPath(song.path) ||
         activeMusicShareAccess != null &&
-            activeMusicShareAccess!.isOnline(song.path));
+            (activeMusicShareAccess!.isOnline(song.path) ||
+                activeMusicShareAccess!.hasCachedAudio(song.path)));

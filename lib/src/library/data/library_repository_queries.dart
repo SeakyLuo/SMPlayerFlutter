@@ -24,7 +24,15 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
     }
   }
 
-  Future<LibraryContentData> _readDatabaseQuery(LibraryDataQuery query) async {
+  Future<LibraryContentData> readCachedRemoteCatalog(
+    LibraryDataQuery query, {
+    Map<String, String>? remoteDirectories,
+  }) => _readDatabaseQuery(query, remoteDirectories: remoteDirectories);
+
+  Future<LibraryContentData> _readDatabaseQuery(
+    LibraryDataQuery query, {
+    Map<String, String>? remoteDirectories,
+  }) async {
     final file = await _resolveDatabaseFile();
     final queuePath = _resolveNowPlayingFile(file).path;
     final remotePlaylists =
@@ -91,7 +99,11 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
                     .expand((p) => p.songIds)
                     .toSet()
                     .toList(),
-          _ => query.songIds.isEmpty ? null : query.songIds,
+          _ =>
+            (isNasMusicSource(query.source) && query.useSongIds) ||
+                    query.songIds.isNotEmpty
+                ? query.songIds
+                : null,
         };
         final summaries =
             {
@@ -108,7 +120,11 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
         final directoryRows =
             query.directWindows.isEmpty
                 ? const <String, Map<int, LibrarySong>>{}
-                : _readDirectoryWindows(db, query);
+                : _readDirectoryWindows(
+                  db,
+                  query,
+                  remoteDirectories: remoteDirectories,
+                );
         if (query.includeDirectoryQuickJump &&
             query.directWindows.length == 1) {
           quickJump = _readDirectoryQuickJump(db, query);
@@ -207,7 +223,10 @@ mixin _LibraryRepositoryQueries on _LibraryDataSources {
                     query.kind == LibraryQueryKind.directoryIndex
                 ? _readFolderSummaries(
                   db,
-                  settings.rootPath,
+                  remoteDirectories == null
+                      ? settings.rootPath
+                      : '$remoteMusicScheme://${query.source}',
+                  remoteDirectories: remoteDirectories,
                   text:
                       query.kind == LibraryQueryKind.folders ? query.text : '',
                 )

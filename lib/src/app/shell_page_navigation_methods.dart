@@ -234,6 +234,29 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     await _desktopFeatureService.closeWindow();
   }
 
+  Widget _withAndroidBack(ShellLayoutState layout, Widget shell) {
+    if (!Platform.isAndroid) return shell;
+    final navigationOpen =
+        layout.isNavigationOverlaySurface || _isNavigationSearchHistoryOpen;
+    return PopScope(
+      canPop:
+          !navigationOpen &&
+          !_isImmersiveModeOverlayVisible &&
+          !layout.canGoBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (navigationOpen) {
+          _dismissNavigationSurface();
+        } else if (_isImmersiveModeOverlayVisible) {
+          if (!closeTopPopupDialog()) _exitImmersiveMode();
+        } else if (layout.canGoBack) {
+          _goBack();
+        }
+      },
+      child: shell,
+    );
+  }
+
   void _goBack() {
     if (closeTopPopupDialog()) {
       return;
@@ -285,6 +308,40 @@ extension _SmPlayerShellNavigationMethods on _SmPlayerShellPageState {
     _isMinimalNavigationOpen = false;
     _isNavigationPaneOpen = nextNavigationMode == SmPlayerNavigationMode.wide;
     _saveNavigationCollapsed(nextNavigationMode != SmPlayerNavigationMode.wide);
+  }
+
+  List<Widget> _navigationLayers(ShellNavigationHost navigation) {
+    final layout = navigation.layout;
+    final workspace = ShellWorkspaceHost(
+      layout: layout,
+      pageStorageBucket: _pageStorageBucket,
+      navigationMenuLabel: shellNavigationMenuLabel(
+        context: context,
+        navigationVisible: layout.isNavigationPaneVisible,
+      ),
+      onNavigationMenuPressed: _toggleNavigationPane,
+      onGoBack: _goBack,
+      immersiveOverlayVisible: _isImmersiveModeOverlayVisible,
+      child: widget.child ?? const SizedBox.shrink(),
+    );
+    final dismissLayer = ShellNavigationDismissLayer(
+      visible:
+          layout.isNavigationOverlaySurface || _isNavigationSearchHistoryOpen,
+      leftInset: layout.sidebarSurfaceWidth,
+      onDismiss: _dismissNavigationSurface,
+    );
+    if (Platform.isAndroid || Platform.isIOS) {
+      return [
+        MobileShellNavigation(
+          workspace: workspace,
+          navigation: navigation,
+          dismissLayer: dismissLayer,
+          searchHistoryOpen: _isNavigationSearchHistoryOpen,
+          immersive: _isImmersiveModeOverlayVisible,
+        ),
+      ];
+    }
+    return [workspace, dismissLayer, if (!layout.hasDuoRail) navigation];
   }
 
   void _toggleNavigationPane() {

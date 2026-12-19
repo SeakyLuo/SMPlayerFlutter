@@ -212,6 +212,14 @@ extension _SettingsPageSections on _SettingsPageState {
                 );
               },
             ),
+            ToggleSettingRow(
+              label: i18n.t('settings.desktopLyricsDoubleLine'),
+              checked: _snapshot.desktopLyricsDoubleLine,
+              onChange:
+                  (value) => _updateSettings(
+                    AppSettingsUpdate(desktopLyricsDoubleLine: value),
+                  ),
+            ),
             ColorSettingRow(
               label: i18n.t('settings.desktopLyricsColor'),
               value: _snapshot.desktopLyricsColor,
@@ -242,14 +250,6 @@ extension _SettingsPageSections on _SettingsPageState {
                   );
                 },
               ),
-            ToggleSettingRow(
-              label: i18n.t('settings.desktopLyricsDoubleLine'),
-              checked: _snapshot.desktopLyricsDoubleLine,
-              onChange:
-                  (value) => _updateSettings(
-                    AppSettingsUpdate(desktopLyricsDoubleLine: value),
-                  ),
-            ),
             SelectSettingRow<String>(
               label: i18n.t('settings.desktopLyricsFontFamily'),
               value: _snapshot.desktopLyricsFontFamily,
@@ -276,6 +276,19 @@ extension _SettingsPageSections on _SettingsPageState {
                 );
               },
             ),
+            if (_snapshot.desktopLyricsDoubleLine)
+              _SettingsRowFrame(
+                label: i18n.t('settings.desktopLyricsNextFontSize'),
+                child: Text(
+                  i18n.t('settings.desktopLyricsNextFontValue', {
+                    'size': (_snapshot.desktopLyricsFontSize * 0.72)
+                        .toStringAsFixed(1),
+                  }),
+                  style: TextStyle(
+                    color: SettingsPageColors.of(context).textMuted,
+                  ),
+                ),
+              ),
             RangeSettingRow(
               label: i18n.t('settings.desktopLyricsOpacity'),
               min: 45,
@@ -512,9 +525,16 @@ extension _SettingsPageSections on _SettingsPageState {
                   key: _remoteSettingsKey,
                   child: const _SettingsMusicSharing(),
                 ),
-                const _SettingsDownloadLocation(),
               ],
             ),
+      ),
+      SettingsCard(
+        title: i18n.t('settings.downloadsAndCache'),
+        children: const [
+          _SettingsDownloadLocation(),
+          _RemoteAudioCacheLimit(),
+          _RemoteAudioCacheRow(),
+        ],
       ),
     ];
   }

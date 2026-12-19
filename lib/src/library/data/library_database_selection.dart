@@ -4,6 +4,7 @@ extension LibraryDatabaseSelection on LibraryRepository {
   Future<List<int>> selectLocalSongIds(
     LibrarySelectionRequest request, {
     String? folder,
+    String source = 'local',
     bool initializePreferences = true,
   }) async {
     final file = await _resolveDatabaseFile();
@@ -11,7 +12,7 @@ extension LibraryDatabaseSelection on LibraryRepository {
         request.kind == LibrarySelectionKind.quick
             ? quickPlayDatabasePlan(
               await getPreferenceSettings(
-                source: 'local',
+                source: source,
                 initialize: initializePreferences,
                 unknownAlbumName: request.unknownAlbumName,
               ),
@@ -32,9 +33,14 @@ extension LibraryDatabaseSelection on LibraryRepository {
         db.execute('CREATE TEMP TABLE SelectionScope (Id INTEGER PRIMARY KEY)');
         db.execute(
           '''INSERT INTO SelectionScope SELECT Id FROM Music WHERE State = 1
-          ${request.kind == LibrarySelectionKind.selection && folder == null ? '' : "AND Path NOT LIKE 'smplayer-music://%'"}
+          ${source != 'local'
+              ? 'AND Path LIKE ?'
+              : request.kind == LibrarySelectionKind.selection && folder == null
+              ? ''
+              : "AND Path NOT LIKE 'smplayer-music://%'"}
           ${folder == null ? '' : 'AND substr(Path, 1, ?) = ?'}''',
           [
+            if (source != 'local') '$remoteMusicScheme://$source/%',
             if (folder != null) ...[
               folder.length + 1,
               '$folder${Platform.pathSeparator}',

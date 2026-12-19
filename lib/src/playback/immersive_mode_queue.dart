@@ -68,6 +68,7 @@ class ImmersiveModePlaylist extends StatefulWidget {
     required this.open,
     required this.i18n,
     required this.songs,
+    required this.loadRow,
     required this.songIds,
     required this.currentTrackId,
     required this.selectedQueueIndex,
@@ -110,7 +111,8 @@ class ImmersiveModePlaylist extends StatefulWidget {
 
   final bool open;
   final SmPlayerI18n i18n;
-  final List<LibrarySong> songs;
+  final ValueChanged<int> loadRow;
+  final List<LibrarySong?> songs;
   final List<int> songIds;
   final int? currentTrackId;
   final int? selectedQueueIndex;
@@ -168,7 +170,7 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
   int? _draggedQueueIndex;
 
   SmPlayerI18n get i18n => widget.i18n;
-  List<LibrarySong> get songs => widget.songs;
+  List<LibrarySong?> get songs => widget.songs;
   List<int> get songIds => widget.songIds;
   int? get currentTrackId => widget.currentTrackId;
   int? get selectedQueueIndex => widget.selectedQueueIndex;
@@ -242,7 +244,7 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
       return selectedQueueIndex;
     }
     final trackId = currentTrackId;
-    final trackIndex = songs.indexWhere((song) => song.id == trackId);
+    final trackIndex = songIds.indexWhere((id) => id == trackId);
     return trackIndex == -1 ? null : trackIndex;
   }
 
@@ -519,6 +521,13 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
       itemCount: songs.length,
       itemBuilder: (context, index) {
         final song = songs[index];
+        if (song == null) {
+          widget.loadRow(index);
+          return const SizedBox(
+            height: immersiveModeQueueRowHeight,
+            child: Center(child: SmPlayerSkeletonBlock(height: 16)),
+          );
+        }
         final current =
             selectedQueueIndex == null
                 ? song.id == currentTrackId
@@ -645,7 +654,7 @@ class ImmersiveModePlaylistState extends State<ImmersiveModePlaylist> {
                           ? (position) => _showQueueContextMenu(
                             context,
                             position,
-                            songs[index],
+                            song,
                             index,
                           )
                           : null,

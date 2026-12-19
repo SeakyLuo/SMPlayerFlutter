@@ -9,6 +9,7 @@ import '../library/data/library_providers.dart';
 import '../library/data/library_repository.dart';
 import '../library/ui/library_page_actions.dart';
 import 'music_share_download_settings.dart';
+import 'music_share_controller.dart';
 import 'music_share_identity.dart';
 import 'music_share_models.dart';
 import 'music_source_providers.dart';
@@ -20,30 +21,40 @@ Future<void> downloadRemoteMusic(
   List<int>? songs,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  final peer = container
-      .read(musicShareProvider)
-      .peerFor(remoteMusicPath(device, 0));
+  final share = container.read(musicShareProvider);
+  final peer = share.peerFor(remoteMusicPath(device, 0));
   final library = container.read(libraryContentDataProvider).requireValue;
-  final transport = MusicShareTransport(
-    peer.address,
-    fingerprint: peer.fingerprint,
-    token: peer.token,
-  );
+  final transport =
+      peer.nas == null
+          ? MusicShareTransport(
+            peer.address,
+            fingerprint: peer.fingerprint,
+            token: peer.token,
+          )
+          : null;
+  final nasClient = transport == null ? HttpClient() : null;
   var count = 0;
   final i18n = context.smPlayerI18n;
   try {
     final destination = await container
         .read(musicShareDownloadSettingsProvider)
         .resolveDirectory(libraryRoot: library.rootPath);
-    final manifest = await transport.json(
-      Uri(
-        path: '/downloads',
-        queryParameters: {
-          if (folder != null) 'folder': folder,
-          if (songs != null) 'songs': songs.join(','),
-        },
-      ).toString(),
-    );
+    final manifest =
+        transport == null
+            ? await share.nasDownloadManifest(
+              peer,
+              folder: folder,
+              songs: songs,
+            )
+            : await transport.json(
+              Uri(
+                path: '/downloads',
+                queryParameters: {
+                  if (folder != null) 'folder': folder,
+                  if (songs != null) 'songs': songs.join(','),
+                },
+              ).toString(),
+            );
     final name = manifest['name'] as String;
     if (name.contains('/') ||
         name.contains('\\') ||
@@ -107,7 +118,14 @@ Future<void> downloadRemoteMusic(
       }
       final temporary = File('$target.${newShareSecret()}.part');
       try {
-        final response = await transport.open('/songs/${entry['song']}/audio');
+        final response =
+            transport != null
+                ? await transport.open('/songs/${entry['song']}/audio')
+                : await (await nasClient!.getUrl(
+                  await share.audioUri(
+                    remoteMusicPath(device, entry['song'] as int),
+                  ),
+                )).close();
         if (response.statusCode != HttpStatus.ok) {
           await response.drain<void>();
           throw const MusicShareException('share.fileChanged');
@@ -152,6 +170,7 @@ Future<void> downloadRemoteMusic(
     }
     rethrow;
   } finally {
-    transport.close();
+    transport?.close();
+    nasClient?.close(force: true);
   }
 }

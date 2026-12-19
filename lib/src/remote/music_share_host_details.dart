@@ -80,7 +80,7 @@ Future<void> showMusicShareConnectionInfo(
                 navChildren: [Expanded(child: PopupDialogTitle(title))],
                 width: 480,
                 fitContent: true,
-                fullScreenOnNarrow: false,
+                fullscreenOnNarrow: false,
                 onClose: close,
                 closeTarget: closeTarget,
                 child: const Padding(

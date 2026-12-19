@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'touch_actions.dart';
 import 'package:smplayer_flutter/src/app/shell_layout_state.dart';
 import 'package:smplayer_flutter/src/app/shell_models.dart';
 import 'package:smplayer_flutter/src/app/shell_workspace.dart';
@@ -11,6 +12,7 @@ class ShellWorkspaceHost extends StatelessWidget {
     required this.pageStorageBucket,
     required this.navigationMenuLabel,
     required this.onNavigationMenuPressed,
+    required this.onGoBack,
     required this.immersiveOverlayVisible,
     required this.child,
   });
@@ -19,6 +21,7 @@ class ShellWorkspaceHost extends StatelessWidget {
   final PageStorageBucket pageStorageBucket;
   final String navigationMenuLabel;
   final VoidCallback onNavigationMenuPressed;
+  final VoidCallback onGoBack;
   final bool immersiveOverlayVisible;
   final Widget child;
 
@@ -43,6 +46,7 @@ class ShellWorkspaceHost extends StatelessWidget {
       navigationMenuLabel: navigationMenuLabel,
       onNavigationMenuPressed:
           layout.hasDuoRail ? null : onNavigationMenuPressed,
+      onGoBack: mobileControls(context) && layout.canGoBack ? onGoBack : null,
       duoBar: layout.duoBar,
       duoWorkspaceInset: reservedWidth,
       navigationAppBarTopInset:

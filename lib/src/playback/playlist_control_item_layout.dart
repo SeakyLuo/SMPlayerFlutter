@@ -375,7 +375,10 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
     final addToLabel =
         widget.addToPlaylistLabel ?? i18n.t('context.addToPlaylist');
     final playNextLabel = widget.playNextLabel ?? i18n.t('context.playNext');
-    final removeLabel = widget.removeLabel ?? i18n.t('nowPlaying.remove');
+    final removeLabel =
+        widget.variant == PlaylistControlItemVariant.headeredPlaylist
+            ? i18n.t('nowPlaying.remove')
+            : widget.removeLabel ?? i18n.t('nowPlaying.remove');
     final moreLabel = widget.moreLabel ?? i18n.t('player.more');
     final addActions = <Widget>[
       if (widget.onAddToPlaylistClick != null)
@@ -424,8 +427,10 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
         _QueueSwipeAction(
           label: playNextLabel,
           icon: const SmPlayerPlayNextIcon(size: 19),
-          foregroundColor: neutralSwipeForeground,
-          backgroundColor: neutralSwipeBackground,
+          foregroundColor:
+              dark ? const Color(0xff94f1db) : const Color(0xff006552),
+          backgroundColor:
+              dark ? const Color(0xff153e37) : const Color(0xffcdf2e8),
           onPressed: () {
             _resetSwipe();
             widget.onPlayNextClick!();
@@ -466,8 +471,9 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
           },
         ),
     ];
+    // Let the enclosing mobile reorder listener receive the same pointer down.
     final row = MouseRegion(
-      opaque: false,
+      opaque: mobile,
       onEnter: (_) => _setHovered(true),
       onExit: (_) => _setHovered(false),
       child: Listener(
@@ -500,44 +506,6 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
               height: rowHeight,
               child: Stack(
                 children: [
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      ignoring: _swipeOffset >= 0,
-                      child: AnimatedOpacity(
-                        opacity: _swipeOffset < 0 ? 1 : 0,
-                        duration:
-                            disableAnimations
-                                ? Duration.zero
-                                : const Duration(milliseconds: 90),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: _QueueSwipeActionRail(
-                            width: _endSwipeExtent,
-                            actions: endSwipeActions,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      ignoring: _swipeOffset <= 0,
-                      child: AnimatedOpacity(
-                        opacity: _swipeOffset > 0 ? 1 : 0,
-                        duration:
-                            disableAnimations
-                                ? Duration.zero
-                                : const Duration(milliseconds: 90),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: _QueueSwipeActionRail(
-                            width: _startSwipeExtent,
-                            actions: startSwipeActions,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                   TweenAnimationBuilder<double>(
                     tween: Tween<double>(end: _swipeOffset),
                     duration:
@@ -547,11 +515,45 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
                             ? const Duration(milliseconds: 170)
                             : Duration.zero,
                     curve: Curves.easeOut,
-                    builder:
-                        (context, offset, child) => Transform.translate(
-                          offset: Offset(offset * _physicalSwipeDirection, 0),
-                          child: child,
-                        ),
+                    builder: (context, offset, child) {
+                      final start = offset > 0;
+                      final alignment =
+                          start
+                              ? AlignmentDirectional.centerStart
+                              : AlignmentDirectional.centerEnd;
+                      final extent =
+                          start ? _startSwipeExtent : _endSwipeExtent;
+                      return Stack(
+                        children: [
+                          if (offset != 0)
+                            PositionedDirectional(
+                              start: start ? 0 : null,
+                              end: start ? null : 0,
+                              top: 0,
+                              bottom: 0,
+                              width: offset.abs(),
+                              child: ClipRect(
+                                child: OverflowBox(
+                                  alignment: alignment,
+                                  minWidth: extent,
+                                  maxWidth: extent,
+                                  child: _QueueSwipeActionRail(
+                                    width: extent,
+                                    actions:
+                                        start
+                                            ? startSwipeActions
+                                            : endSwipeActions,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Transform.translate(
+                            offset: Offset(offset * _physicalSwipeDirection, 0),
+                            child: child,
+                          ),
+                        ],
+                      );
+                    },
                     child: displayContent,
                   ),
                   if (dropPosition != null)
@@ -578,7 +580,7 @@ extension _PlaylistControlItemLayout on _PlaylistControlItemState {
     return Semantics(
       button: true,
       child: MouseRegion(
-        opaque: false,
+        opaque: mobile,
         cursor:
             widget.current || available
                 ? SystemMouseCursors.click

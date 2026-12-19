@@ -111,8 +111,33 @@ final class RemoteLibraryDataSource
     await _playlist('reorder', id: id, songIds: songIds, criterion: criterion);
   }
 
+  SongPropertiesSnapshot _cachedProperties(LibrarySong song) =>
+      SongPropertiesSnapshot(
+        songId: song.id,
+        path: song.path,
+        title: song.title,
+        subtitle: '',
+        artist: song.artist,
+        artists: song.artists,
+        album: song.album,
+        albumArtist: '',
+        publisher: '',
+        trackNumber: 0,
+        year: 0,
+        genre: '',
+        composers: '',
+        duration: song.duration,
+        bitrate: 0,
+        fileSize: 0,
+        dateCreated: '',
+        dateModified: '',
+        fileType: '',
+        playCount: song.playCount,
+      );
+
   @override
   Future<SongPropertiesSnapshot> getProperty(LibrarySong song) async {
+    if (isNasMusicSource(source.deviceId)) return _cachedProperties(song);
     final json = await access.songRequest(song.path, 'properties');
     return sharedPropertiesFromJson(json, song.id, song.path);
   }
@@ -135,6 +160,10 @@ final class RemoteLibraryDataSource
   Future<List<SongPropertiesSnapshot>> getProperties(
     Map<int, String> songs,
   ) async {
+    if (isNasMusicSource(source.deviceId)) {
+      final values = await repository.resolveSongDetails(songs.keys.toList());
+      return values.map(_cachedProperties).toList();
+    }
     final result = await access.songsRequest(
       songs.values.toList(),
       'properties',
